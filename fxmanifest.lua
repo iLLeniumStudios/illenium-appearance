@@ -83,6 +83,7 @@ shared_scripts {
   "locales/it.lua",
   "locales/ja.lua",
   "locales/nl.lua",
+  "locales/pt.lua",
   "locales/pt-BR.lua",
   "locales/ro-RO.lua",
   "locales/id.lua",
