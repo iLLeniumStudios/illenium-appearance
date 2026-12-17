@@ -3,7 +3,11 @@ if not Framework.Ox() then return end
 local Ox = require '@ox_core.lib.init'
 
 function Framework.GetPlayerID(playerId)
-    return Ox.GetPlayer(playerId).charId
+    local player = Ox.GetPlayer(playerId)
+    if player and player.charId then
+        -- citizenid columns are varchar; use the same type so SQL filters and Lua comparisons match
+        return tostring(player.charId)
+    end
 end
 
 function Framework.HasMoney(playerId, item, amount)
@@ -20,6 +24,10 @@ end
 
 function Framework.GetGang()
     return ---@todo
+end
+
+function Framework.IsBoss()
+    return false
 end
 
 function Framework.SaveAppearance(appearance, charId)

@@ -216,6 +216,10 @@ Locales["en"] = {
                 title = "Save Failed",
                 description = "Outfit with this name already exists"
             },
+            limit = {
+                title = "Save Failed",
+                description = "You cannot have more than %s saved outfits"
+            },
             success = {
                 title = "Success",
                 description = "Outfit %s has been saved"

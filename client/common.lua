@@ -3,15 +3,16 @@ function CheckDuty()
 end
 
 function IsPlayerAllowedForOutfitRoom(outfitRoom)
-    local isAllowed = false
-    local count = #outfitRoom.citizenIDs
-    for i = 1, count, 1 do
-        if Framework.IsPlayerAllowed(outfitRoom.citizenIDs[i]) then
-            isAllowed = true
-            break
+    local citizenIDs = outfitRoom.citizenIDs
+    if not citizenIDs or #citizenIDs == 0 then
+        return true
+    end
+    for i = 1, #citizenIDs, 1 do
+        if Framework.IsPlayerAllowed(citizenIDs[i]) then
+            return true
         end
     end
-    return isAllowed or not outfitRoom.citizenIDs or count == 0
+    return false
 end
 
 function GetPlayerJobOutfits(job)
@@ -22,7 +23,7 @@ function GetPlayerJobOutfits(job)
 
     if Config.BossManagedOutfits then
         local mType = job and "Job" or "Gang"
-        local result = lib.callback.await("illenium-appearance:server:getManagementOutfits", false, mType, gender)
+        local result = lib.callback.await("illenium-appearance:server:getManagementOutfits", false, mType, gender) or {}
         for i = 1, #result, 1 do
             outfits[#outfits + 1] = {
                 type = mType,

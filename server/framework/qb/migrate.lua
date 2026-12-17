@@ -1,6 +1,7 @@
 if not Framework.QBCore() then return end
 
 local continue = false
+local pendingMigration -- skin currently sent to the admin's client for conversion
 
 local function MigrateFivemAppearance(source)
     local allPlayers = Database.Players.GetAll()
@@ -37,6 +38,10 @@ local function MigrateQBClothing(source)
                 position = Config.NotifyOptions.position
             })
         else
+            pendingMigration = {
+                source = source,
+                citizenid = allPlayerSkins[i].citizenid
+            }
             TriggerClientEvent("illenium-appearance:client:migration:load-qb-clothing-skin", source, allPlayerSkins[i])
             while not continue do
                 Wait(10)
@@ -45,6 +50,7 @@ local function MigrateQBClothing(source)
             migrated = migrated + 1
         end
     end
+    pendingMigration = nil
     TriggerClientEvent("illenium-appearance:client:reloadSkin", source)
 
     lib.notify(source, {
@@ -55,8 +61,18 @@ local function MigrateQBClothing(source)
     })
 end
 
-RegisterNetEvent("illenium-appearance:server:migrate-qb-clothing-skin", function(citizenid, appearance)
+RegisterNetEvent("illenium-appearance:server:migrate-qb-clothing-skin", function(_, appearance)
     local src = source
+    -- Only the admin running /migrateskins may answer, and only for the skin the server sent; never trust a client citizenid
+    if not pendingMigration or pendingMigration.source ~= src or not IsPlayerAceAllowed(src, "command.migrateskins") then
+        return
+    end
+    local citizenid = pendingMigration.citizenid
+    pendingMigration = nil
+    if type(appearance) ~= "table" or type(appearance.model) ~= "string" then
+        continue = true
+        return
+    end
     Database.PlayerSkins.DeleteByCitizenID(citizenid)
     Database.PlayerSkins.Add(citizenid, appearance.model, json.encode(appearance), 1)
     continue = true

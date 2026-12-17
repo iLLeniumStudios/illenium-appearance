@@ -29,6 +29,15 @@ function Framework.GetGang(src)
     return Player.PlayerData.gang
 end
 
+function Framework.IsBoss(src, type)
+    local Player = QBCore.Functions.GetPlayer(src)
+    if not Player then
+        return false
+    end
+    local group = type == "Gang" and Player.PlayerData.gang or Player.PlayerData.job
+    return group ~= nil and group.isboss == true
+end
+
 function Framework.SaveAppearance(appearance, citizenID)
     Database.PlayerSkins.UpdateActiveField(citizenID, 0)
     Database.PlayerSkins.DeleteByModel(citizenID, appearance.model)

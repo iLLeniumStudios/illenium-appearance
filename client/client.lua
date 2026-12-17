@@ -11,7 +11,7 @@ local function LoadPlayerUniform(reset)
             return
         end
         if Config.BossManagedOutfits then
-            local result = lib.callback.await("illenium-appearance:server:getManagementOutfits", false, uniformData.type, Framework.GetGender())
+            local result = lib.callback.await("illenium-appearance:server:getManagementOutfits", false, uniformData.type, Framework.GetGender()) or {}
             local uniform = nil
             for i = 1, #result, 1 do
                 if result[i].name == uniformData.name then
@@ -59,20 +59,19 @@ end
 function InitAppearance()
     Framework.UpdatePlayerData()
     lib.callback("illenium-appearance:server:getAppearance", false, function(appearance)
-        if not appearance then
-            return
+        if appearance then
+            client.setPlayerAppearance(appearance)
+            if Config.PersistUniforms then
+                LoadPlayerUniform()
+            end
         end
-
-        client.setPlayerAppearance(appearance)
-        if Config.PersistUniforms then
-            LoadPlayerUniform()
-        end
+        -- Restore only after the (possible) model swap above has completed
+        RestorePlayerStats()
     end)
     ResetBlips()
     if Config.BossManagedOutfits then
         Management.AddItems()
     end
-    RestorePlayerStats()
 end
 
 AddEventHandler("onResourceStart", function(resource)
@@ -137,12 +136,18 @@ function OpenShop(config, isPedMenu, shopType)
             return
         end
 
+        -- Look on entering the shop (may be an unsaved uniform); restored if the purchase fails
+        local appearanceBeforeShop = client.getPedAppearance(cache.ped)
+
         client.startPlayerCustomization(function(appearance)
             if appearance then
-                if not isPedMenu then
-                    TriggerServerEvent("illenium-appearance:server:chargeCustomer", shopType)
+                if isPedMenu then
+                    TriggerServerEvent("illenium-appearance:server:saveAppearance", appearance)
+                elseif not lib.callback.await("illenium-appearance:server:purchaseAppearance", false, appearance, shopType) then
+                    BackupPlayerStats()
+                    client.setPlayerAppearance(appearanceBeforeShop)
+                    RestorePlayerStats()
                 end
-                TriggerServerEvent("illenium-appearance:server:saveAppearance", appearance)
             else
                 lib.notify({
                     title = _L("cancelled.title"),
@@ -259,6 +264,7 @@ RegisterNetEvent("illenium-appearance:client:saveOutfit", function()
     if outfitName then
         Wait(500)
         lib.callback("illenium-appearance:server:getOutfits", false, function(outfits)
+            outfits = outfits or {}
             local outfitExists = false
             for i = 1, #outfits, 1 do
                 if outfits[i].name:lower() == outfitName:lower() then
@@ -290,6 +296,7 @@ RegisterNetEvent('illenium-appearance:client:updateOutfit', function(outfitID)
     if not outfitID then return end
 
     lib.callback("illenium-appearance:server:getOutfits", false, function(outfits)
+        outfits = outfits or {}
         local outfitExists = false
         for i = 1, #outfits, 1 do
             if outfits[i].id == outfitID then
@@ -413,7 +420,7 @@ local function RegisterDeleteOutfitMenu(id, parent, outfits, deleteEvent)
 end
 
 RegisterNetEvent("illenium-appearance:client:OutfitManagementMenu", function(args)
-    local outfits = lib.callback.await("illenium-appearance:server:getManagementOutfits", false, args.type, Framework.GetGender())
+    local outfits = lib.callback.await("illenium-appearance:server:getManagementOutfits", false, args.type, Framework.GetGender()) or {}
     local managementMenuID = "illenium_appearance_outfit_management_menu"
     local changeManagementOutfitMenuID = "illenium_appearance_change_management_outfit_menu"
     local deleteManagementOutfitMenuID = "illenium_appearance_delete_management_outfit_menu"
@@ -538,7 +545,7 @@ function OpenMenu(isPedMenu, menuType, menuData)
     }
     local menuItems = {}
 
-    local outfits = lib.callback.await("illenium-appearance:server:getOutfits", false)
+    local outfits = lib.callback.await("illenium-appearance:server:getOutfits", false) or {}
     local changeOutfitMenuID = "illenium_appearance_change_outfit_menu"
     local updateOutfitMenuID = "illenium_appearance_update_outfit_menu"
     local deleteOutfitMenuID = "illenium_appearance_delete_outfit_menu"
@@ -643,8 +650,8 @@ RegisterNetEvent("illenium-appearance:client:changeOutfit", function(data)
     if pedModel ~= data.model then
         local p = promise.new()
         lib.callback("illenium-appearance:server:getAppearance", false, function(appearance)
-            BackupPlayerStats()
             if appearance then
+                BackupPlayerStats()
                 client.setPlayerAppearance(appearance)
                 RestorePlayerStats()
             else
@@ -719,12 +726,12 @@ RegisterNetEvent("illenium-appearance:client:reloadSkin", function(bypassChecks)
     end
 
     reloadSkinTimer = GetGameTimer()
-    BackupPlayerStats()
 
     lib.callback("illenium-appearance:server:getAppearance", false, function(appearance)
         if not appearance then
             return
         end
+        BackupPlayerStats()
         client.setPlayerAppearance(appearance)
         if Config.PersistUniforms then
             LoadPlayerUniform(bypassChecks)

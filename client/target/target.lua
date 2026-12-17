@@ -1,10 +1,8 @@
 if not Config.UseTarget then return end
 
-local TargetPeds = {
-    Store = {},
-    ClothingRoom = {},
-    PlayerOutfitRoom = {}
-}
+local TargetPeds = {}
+local TargetZones = {}
+local FailedPedModels = {}
 
 Target = {}
 
@@ -16,35 +14,13 @@ function Target.IsQB()
     return GetResourceState("qb-target") ~= "missing"
 end
 
-local function RemoveTargetPeds(peds)
-    for i = 1, #peds, 1 do
-        DeletePed(peds[i])
-    end
-end
-
 local function RemoveTargets()
-    if Config.EnablePedsForShops then
-        RemoveTargetPeds(TargetPeds.Store)
-    else
-        for k, v in pairs(Config.Stores) do
-            Target.RemoveZone(v.type .. k)
-        end
+    for i = 1, #TargetPeds, 1 do
+        DeletePed(TargetPeds[i])
     end
 
-    if Config.EnablePedsForClothingRooms then
-        RemoveTargetPeds(TargetPeds.ClothingRoom)
-    else
-        for k, v in pairs(Config.ClothingRooms) do
-            Target.RemoveZone("clothing_" .. (v.job or v.gang) .. k)
-        end
-    end
-
-    if Config.EnablePedsForPlayerOutfitRooms then
-        RemoveTargetPeds(TargetPeds.PlayerOutfitRoom)
-    else
-        for k in pairs(Config.PlayerOutfitRooms) do
-            Target.RemoveZone("playeroutfitroom_" .. k)
-        end
+    for i = 1, #TargetZones, 1 do
+        Target.RemoveZone(TargetZones[i])
     end
 end
 
@@ -58,7 +34,17 @@ end)
 
 local function CreatePedAtCoords(pedModel, coords, scenario)
     pedModel = type(pedModel) == "string" and joaat(pedModel) or pedModel
-    lib.requestModel(pedModel)
+    if FailedPedModels[pedModel] then
+        return nil
+    end
+
+    local loaded, err = pcall(lib.requestModel, pedModel)
+    if not loaded then
+        FailedPedModels[pedModel] = true
+        print(("^3[illenium-appearance] Could not load target ped model %s, falling back to target zones: %s^0"):format(pedModel, err))
+        return nil
+    end
+
     local ped = CreatePed(0, pedModel, coords.x, coords.y, coords.z - 0.98, coords.w, false, false)
     TaskStartScenarioInPlace(ped, scenario, true)
     FreezeEntityPosition(ped, true)
@@ -67,6 +53,25 @@ local function CreatePedAtCoords(pedModel, coords, scenario)
     PlaceObjectOnGroundProperly(ped)
     SetBlockingOfNonTemporaryEvents(ped, true)
     return ped
+end
+
+-- Creates a target ped when enabled; falls back to a zone if peds are disabled or the ped model fails to load
+local function AddLocationTarget(usePed, pedModel, scenario, zoneName, v, parameters)
+    if usePed then
+        local ped = CreatePedAtCoords(pedModel, v.coords, scenario)
+        if ped then
+            TargetPeds[#TargetPeds + 1] = ped
+            Target.AddTargetEntity(ped, parameters)
+            return
+        end
+    end
+
+    if v.usePoly then
+        Target.AddPolyZone(zoneName, v.points, parameters)
+    else
+        Target.AddBoxZone(zoneName, v.coords, v.size, parameters)
+    end
+    TargetZones[#TargetZones + 1] = zoneName
 end
 
 local function SetupStoreTarget(targetConfig, action, k, v)
@@ -81,14 +86,7 @@ local function SetupStoreTarget(targetConfig, action, k, v)
         rotation = v.rotation
     }
 
-    if Config.EnablePedsForShops then
-        TargetPeds.Store[k] = CreatePedAtCoords(v.targetModel or targetConfig.model, v.coords, v.targetScenario or targetConfig.scenario)
-        Target.AddTargetEntity(TargetPeds.Store[k], parameters)
-    elseif v.usePoly then
-        Target.AddPolyZone(v.type .. k, v.points, parameters)
-    else
-        Target.AddBoxZone(v.type .. k, v.coords, v.size, parameters)
-    end
+    AddLocationTarget(Config.EnablePedsForShops, v.targetModel or targetConfig.model, v.targetScenario or targetConfig.scenario, v.type .. k, v, parameters)
 end
 
 local function SetupStoreTargets()
@@ -137,14 +135,7 @@ local function SetupClothingRoomTargets()
         }
 
         local key = "clothing_" .. (v.job or v.gang) .. k
-        if Config.EnablePedsForClothingRooms then
-            TargetPeds.ClothingRoom[k] = CreatePedAtCoords(v.targetModel or targetConfig.model, v.coords, v.targetScenario or targetConfig.scenario)
-            Target.AddTargetEntity(TargetPeds.ClothingRoom[k], parameters)
-        elseif v.usePoly then
-            Target.AddPolyZone(key, v.points, parameters)
-        else
-            Target.AddBoxZone(key, v.coords, v.size, parameters)
-        end
+        AddLocationTarget(Config.EnablePedsForClothingRooms, v.targetModel or targetConfig.model, v.targetScenario or targetConfig.scenario, key, v, parameters)
     end
 end
 
@@ -168,14 +159,7 @@ local function SetupPlayerOutfitRoomTargets()
             rotation = v.rotation
         }
 
-        if Config.EnablePedsForPlayerOutfitRooms then
-            TargetPeds.PlayerOutfitRoom[k] = CreatePedAtCoords(v.targetModel or targetConfig.model, v.coords, v.targetScenario or targetConfig.scenario)
-            Target.AddTargetEntity(TargetPeds.PlayerOutfitRoom[k], parameters)
-        elseif v.usePoly then
-            Target.AddPolyZone("playeroutfitroom_" .. k, v.points, parameters)
-        else
-            Target.AddBoxZone("playeroutfitroom_" .. k, v.coords, v.size, parameters)
-        end
+        AddLocationTarget(Config.EnablePedsForPlayerOutfitRooms, v.targetModel or targetConfig.model, v.targetScenario or targetConfig.scenario, "playeroutfitroom_" .. k, v, parameters)
     end
 end
 

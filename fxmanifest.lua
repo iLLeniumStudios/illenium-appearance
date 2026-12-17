@@ -106,3 +106,6 @@ dependencies {
 }
 
 ui_page "web/dist/index.html"
+
+-- ESX: uncomment if you use esx_multicharacter (or other resources that depend on esx_skin / skinchanger)
+-- provides { "esx_skin", "skinchanger" }

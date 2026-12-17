@@ -1,17 +1,25 @@
 Locales = {}
 
+local function lookup(locale, key)
+    local value = locale
+    for k in key:gmatch("[^.]+") do
+        if type(value) ~= "table" then
+            return nil
+        end
+        value = value[k]
+    end
+    return value
+end
+
 function _L(key)
     local lang = GetConvar("illenium-appearance:locale", "en")
-    if not Locales[lang] then
-        lang = "en"
+    local value = lookup(Locales[lang], key)
+    if value == nil and lang ~= "en" then
+        value = lookup(Locales["en"], key)
     end
-    local value = Locales[lang]
-    for k in key:gmatch("[^.]+") do
-        value = value[k]
-        if not value then
-            print("Missing locale for: " .. key)
-            return ""
-        end
+    if value == nil then
+        print("Missing locale for: " .. key)
+        return key
     end
     return value
 end

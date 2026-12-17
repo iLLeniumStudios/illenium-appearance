@@ -46,6 +46,26 @@ function Framework.GetGang(src)
     return normalizeGrade(Player.getJob())
 end
 
+-- ESX has no gangs and no boss flag: the highest grade of the job is the boss
+function Framework.IsBoss(src)
+    local Player = ESX.GetPlayerFromId(src)
+    if not Player then
+        return false
+    end
+    local job = Player.getJob()
+    local grades = Database.JobGrades.GetByJobName(job.name)
+    if not grades or #grades == 0 then
+        return false
+    end
+    local highestGrade = grades[1].grade
+    for i = 2, #grades do
+        if grades[i].grade > highestGrade then
+            highestGrade = grades[i].grade
+        end
+    end
+    return highestGrade == job.grade
+end
+
 function Framework.SaveAppearance(appearance, citizenID)
     Database.Users.UpdateSkinForUser(citizenID, json.encode(appearance))
 end

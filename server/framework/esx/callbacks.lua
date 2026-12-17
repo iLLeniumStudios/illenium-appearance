@@ -14,5 +14,8 @@ ESX.RegisterServerCallback("esx_skin:getPlayerSkin", function(source, cb)
 end)
 
 lib.callback.register("illenium-appearance:server:esx:getGradesForJob", function(_, jobName)
+    if type(jobName) ~= "string" then
+        return {}
+    end
     return Database.JobGrades.GetByJobName(jobName)
 end)

@@ -153,8 +153,9 @@ local function getPedHair(ped)
     }
 end
 
-local function getPedDecorationType()
-    local pedModel = GetEntityModel(cache.ped)
+local function getPedDecorationType(ped)
+    ped = ped or cache.ped
+    local pedModel = GetEntityModel(ped)
     local decorationType
 
     if pedModel == `mp_m_freemode_01` then
@@ -162,7 +163,7 @@ local function getPedDecorationType()
     elseif pedModel == `mp_f_freemode_01` then
         decorationType = "female"
     else
-        decorationType = IsPedMale(cache.ped) and "male" or "female"
+        decorationType = IsPedMale(ped) and "male" or "female"
     end
 
     return decorationType
@@ -192,7 +193,8 @@ local function setPlayerModel(model)
         while not HasModelLoaded(model) do Wait(0) end
 
         SetPlayerModel(cache.playerId, model)
-        Wait(150)
+        -- SetPlayerModel replaces the player ped; wait until ox_lib's cache.ped points to the new ped
+        repeat Wait(0) until cache.ped == PlayerPedId()
         SetModelAsNoLongerNeeded(model)
 
         if isPedFreemodeModel(cache.ped) then
@@ -245,7 +247,7 @@ local function setPedHeadOverlays(ped, headOverlays)
 end
 
 local function applyAutomaticFade(ped, style)
-    local gender = getPedDecorationType()
+    local gender = getPedDecorationType(ped)
     local hairDecoration = constants.HAIR_DECORATIONS[gender][style]
 
     if(hairDecoration) then
@@ -253,12 +255,19 @@ local function applyAutomaticFade(ped, style)
     end
 end
 
+-- cache.ped lags a frame behind SetPlayerModel calls made by other resources
+local function isPlayerPed(ped)
+    return ped == cache.ped or ped == PlayerPedId()
+end
+
 local function setTattoos(ped, tattoos, style)
-    local isMale = client.getPedDecorationType() == "male"
+    local isMale = getPedDecorationType(ped) == "male"
     ClearPedDecorations(ped)
     if Config.AutomaticFade then
         tattoos["ZONE_HAIR"] = {}
-        PED_TATTOOS["ZONE_HAIR"] = {}
+        if isPlayerPed(ped) then
+            PED_TATTOOS["ZONE_HAIR"] = {}
+        end
         applyAutomaticFade(ped, style or GetPedDrawableVariation(ped, 2))
     end
     for k in pairs(tattoos) do
@@ -279,8 +288,10 @@ local function setPedHair(ped, hair, tattoos)
     if hair then
         SetPedComponentVariation(ped, 2, hair.style, hair.texture, 0)
         SetPedHairColor(ped, hair.color, hair.highlight)
-        if isPedFreemodeModel(ped) then
-            setTattoos(ped, tattoos or PED_TATTOOS, hair.style)
+        -- Only the player ped may fall back to the player's tattoo cache
+        local pedTattoos = tattoos or (isPlayerPed(ped) and PED_TATTOOS)
+        if pedTattoos and isPedFreemodeModel(ped) then
+            setTattoos(ped, pedTattoos, hair.style)
         end
     end
 end
@@ -328,7 +339,9 @@ local function setPedProps(ped, props)
 end
 
 local function setPedTattoos(ped, tattoos)
-    PED_TATTOOS = tattoos
+    if isPlayerPed(ped) then
+        PED_TATTOOS = tattoos
+    end
     setTattoos(ped, tattoos)
 end
 
@@ -345,7 +358,7 @@ local function removePedTattoo(ped, tattoos)
 end
 
 local function setPreviewTattoo(ped, tattoos, tattoo)
-    local isMale = client.getPedDecorationType() == "male"
+    local isMale = getPedDecorationType(ped) == "male"
     local tattooGender = isMale and tattoo.hashMale or tattoo.hashFemale
 
     ClearPedDecorations(ped)
@@ -384,7 +397,15 @@ end
 
 local function setPlayerAppearance(appearance)
     if appearance then
-        setPlayerModel(appearance.model)
+        local model = appearance.model
+        if type(model) == "string" then model = joaat(model) end
+
+        -- Swapping the player ped drops weapons/ammo and health/armour state, so only do it when the model differs
+        if GetEntityModel(cache.ped) ~= model then
+            setPlayerModel(model)
+        else
+            PED_TATTOOS = {}
+        end
         setPedAppearance(cache.ped, appearance)
     end
 end

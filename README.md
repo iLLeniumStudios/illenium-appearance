@@ -25,6 +25,14 @@ Discord: https://discord.illenium.dev
 - [ox_lib](https://github.com/overextended/ox_lib)
 - [qb-target](https://github.com/BerkieBb/qb-target) (Optional) (Only for qb-core based servers)
 
+## ESX with esx_multicharacter
+
+`esx_multicharacter` depends on `esx_skin`, so it will not start once `esx_skin` is removed. illenium-appearance handles the `esx_skin` / `skinchanger` events and exports, so uncomment this line at the end of `fxmanifest.lua` to make it provide them:
+
+```lua
+provides { "esx_skin", "skinchanger" }
+```
+
 ## Features
 
 - Everything from standalone fivem-appearance

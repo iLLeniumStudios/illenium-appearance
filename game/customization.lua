@@ -454,18 +454,9 @@ function client.rotateCamera(direction)
     end
 end
 
-local playerCoords
 local function pedTurn(ped, angle)
     reverseCamera = not reverseCamera
-    local sequenceTaskId = OpenSequenceTask()
-    if sequenceTaskId then
-        TaskGoStraightToCoord(0, playerCoords.x, playerCoords.y, playerCoords.z, 8.0, -1, GetEntityHeading(ped) - angle, 0.1)
-        TaskStandStill(0, -1)
-        CloseSequenceTask(sequenceTaskId)
-        ClearPedTasks(ped)
-        TaskPerformSequence(ped, sequenceTaskId)
-        ClearSequenceTask(sequenceTaskId)
-    end
+    SetEntityHeading(ped, GetEntityHeading(ped) - angle)
 end
 client.pedTurn = pedTurn
 
@@ -538,7 +529,6 @@ function client.startPlayerCustomization(cb, conf)
     repeat Wait(0) until IsScreenFadedIn() and not IsPlayerTeleportActive() and not IsPlayerSwitchInProgress()
 
     playerAppearance = client.getPedAppearance(cache.ped)
-    playerCoords = GetEntityCoords(cache.ped, true)
     playerHeading = GetEntityHeading(cache.ped)
 
     BackupPlayerStats()
@@ -588,14 +578,16 @@ function client.exitPlayerCustomization(appearance)
 
     RestorePlayerStats()
 
-    if callback then
-        callback(appearance)
+    -- Clear the session before invoking the callback: it may yield (purchase), and a repeated save must not re-enter it
+    local onExit = callback
+    callback = nil
+
+    if onExit then
+        onExit(appearance)
     end
 
-    callback = nil
     config = nil
     playerAppearance = nil
-    playerCoords = nil
     cameraHandle = nil
     currentCamera = nil
     reverseCamera = nil
