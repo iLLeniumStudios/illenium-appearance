@@ -1,6 +1,7 @@
 if not Config.BossManagedOutfits then return end
 
-if Framework.ESX() then return end
+-- qb-management / qbx_management integration only
+if not Framework.QBLike() then return end
 
 function Management.RemoveItems()
     if GetResourceState(Management.ResourceName) ~= "started" then return end

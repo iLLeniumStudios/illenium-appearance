@@ -20,6 +20,7 @@ client_scripts {
   "client/framework/qb/compatibility.lua",
   "client/framework/qb/main.lua",
   "client/framework/qb/migrate.lua",
+  "client/framework/qbx/main.lua",
   "client/framework/esx/compatibility.lua",
   "client/framework/esx/main.lua",
   "client/framework/ox/main.lua",
@@ -53,6 +54,7 @@ server_scripts {
   "server/database/users.lua",
   "server/framework/qb/main.lua",
   "server/framework/qb/migrate.lua",
+  "server/framework/qbx/main.lua",
   "server/framework/esx/main.lua",
   "server/framework/esx/migrate.lua",
   "server/framework/esx/callbacks.lua",
@@ -109,3 +111,6 @@ ui_page "web/dist/index.html"
 
 -- ESX: uncomment if you use esx_multicharacter (or other resources that depend on esx_skin / skinchanger)
 -- provides { "esx_skin", "skinchanger" }
+
+-- qb-core: uncomment if you use qb-apartments (it depends on qb-clothing). Do not use together with a real qb-clothing.
+-- provide "qb-clothing"

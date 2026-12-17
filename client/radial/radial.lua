@@ -64,7 +64,9 @@ end
 
 AddEventHandler("onResourceStop", function(resource)
     if resource == GetCurrentResourceName() then
-        if Config.UseOxRadial and GetResourceState("ox_lib") == "started" or GetResourceState("qb-radialmenu") == "started" then
+        if Config.UseOxRadial and GetResourceState("ox_lib") == "started"
+            or GetResourceState("qb-radialmenu") == "started"
+            or GetResourceState("qbx_radialmenu") == "started" then
             Radial.RemoveOption()
         end
     end

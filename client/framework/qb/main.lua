@@ -4,7 +4,21 @@ local client = client
 
 local QBCore = exports["qb-core"]:GetCoreObject()
 
-local PlayerData = QBCore.Functions.GetPlayerData()
+-- Always read through qb-core: since 1.3.0 player data is synced per key (QBCore:Client:OnPlayerUpdated), so a cached copy goes stale
+local function getPlayerData()
+    return QBCore.Functions.GetPlayerData()
+end
+
+-- GetShared returns the live definition (includes jobs/gangs added at runtime); the GetCoreObject copy is a load-time snapshot
+local function getSharedGroup(namespace, name)
+    local ok, group = pcall(function()
+        return exports["qb-core"]:GetShared(namespace, name)
+    end)
+    if ok then
+        return group
+    end
+    return QBCore.Shared[namespace] and QBCore.Shared[namespace][name]
+end
 
 local function getRankInputValues(rankList)
     local rankValues = {}
@@ -17,42 +31,47 @@ local function getRankInputValues(rankList)
     return rankValues
 end
 
-local function setClientParams()
-    client.job = PlayerData.job
-    client.gang = PlayerData.gang
-    client.citizenid = PlayerData.citizenid
+local function setClientParams(playerData)
+    client.job = playerData.job
+    client.gang = playerData.gang
+    client.citizenid = playerData.citizenid
 end
 
 function Framework.GetPlayerGender()
-    if PlayerData.charinfo.gender == 1 then
+    local charinfo = getPlayerData().charinfo
+    if charinfo and charinfo.gender == 1 then
         return "Female"
     end
     return "Male"
 end
 
 function Framework.UpdatePlayerData()
-    PlayerData = QBCore.Functions.GetPlayerData()
-    setClientParams()
+    setClientParams(getPlayerData())
 end
 
 function Framework.HasTracker()
-    return QBCore.Functions.GetPlayerData().metadata["tracker"]
+    local metadata = getPlayerData().metadata
+    return metadata and metadata["tracker"]
 end
 
 function Framework.CheckPlayerMeta()
-    return PlayerData.metadata["isdead"] or PlayerData.metadata["inlaststand"] or PlayerData.metadata["ishandcuffed"]
+    local metadata = getPlayerData().metadata
+    return metadata and (metadata["isdead"] or metadata["inlaststand"] or metadata["ishandcuffed"])
 end
 
+-- Target canInteract calls this continuously: compare against the cached id instead of fetching PlayerData
 function Framework.IsPlayerAllowed(citizenid)
-    return citizenid == PlayerData.citizenid
+    return citizenid == client.citizenid
 end
 
 function Framework.GetRankInputValues(type)
-    local grades = QBCore.Shared.Jobs[client.job.name].grades
+    local group
     if type == "gang" then
-        grades = QBCore.Shared.Gangs[client.gang.name].grades
+        group = getSharedGroup("Gangs", client.gang.name)
+    else
+        group = getSharedGroup("Jobs", client.job.name)
     end
-    return getRankInputValues(grades)
+    return getRankInputValues(group and group.grades or {})
 end
 
 function Framework.GetJobGrade()
@@ -63,22 +82,26 @@ function Framework.GetGangGrade()
     return client.gang.grade.level
 end
 
+-- qb-core re-emits OnJobUpdate/OnGangUpdate on every full player data sync, so only rebuild blips when the group changed
 RegisterNetEvent("QBCore:Client:OnJobUpdate", function(JobInfo)
-    PlayerData.job = JobInfo
+    local previous = client.job
     client.job = JobInfo
-    ResetBlips()
+    if not previous or not JobInfo or previous.name ~= JobInfo.name then
+        ResetBlips()
+    end
 end)
 
 RegisterNetEvent("QBCore:Client:OnGangUpdate", function(GangInfo)
-    PlayerData.gang = GangInfo
+    local previous = client.gang
     client.gang = GangInfo
-    ResetBlips()
+    if not previous or not GangInfo or previous.name ~= GangInfo.name then
+        ResetBlips()
+    end
 end)
 
 RegisterNetEvent("QBCore:Client:SetDuty", function(duty)
-    if PlayerData and PlayerData.job then
-        PlayerData.job.onduty = duty
-        client.job = PlayerData.job
+    if client.job then
+        client.job.onduty = duty
     end
 end)
 
@@ -86,12 +109,16 @@ RegisterNetEvent("QBCore:Client:OnPlayerLoaded", function()
     InitAppearance()
 end)
 
+RegisterNetEvent("QBCore:Client:OnPlayerUnload", function()
+    client.setPedTattoos(cache.ped, {})
+    ClearPedDecorations(cache.ped)
+
+    TriggerServerEvent("illenium-appearance:server:resetOutfitCache")
+end)
+
 RegisterNetEvent("qb-clothes:client:CreateFirstCharacter", function(onSubmit)
-    QBCore.Functions.GetPlayerData(function(pd)
-        PlayerData = pd
-        setClientParams()
-        InitializeCharacter(Framework.GetGender(true), onSubmit)
-    end)
+    Framework.UpdatePlayerData()
+    InitializeCharacter(Framework.GetGender(true), onSubmit)
 end)
 
 function Framework.CachePed()
@@ -99,8 +126,9 @@ function Framework.CachePed()
 end
 
 function Framework.RestorePlayerArmour()
-    Framework.UpdatePlayerData()
-    if PlayerData and PlayerData.metadata then
-        SetPedArmour(cache.ped, PlayerData.metadata["armor"])
+    local playerData = getPlayerData()
+    setClientParams(playerData)
+    if playerData.metadata then
+        SetPedArmour(cache.ped, playerData.metadata["armor"])
     end
 end

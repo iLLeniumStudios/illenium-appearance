@@ -1,25 +1,63 @@
 if not Framework.ESX() then return end
 
+local client = client
+
 local ESX = exports["es_extended"]:getSharedObject()
 Framework.PlayerData = nil
 
-RegisterNetEvent("esx:playerLoaded", function(xPlayer)
+-- ESX jobs use onDuty and a numeric grade; expose the shape shared by every framework layer
+local function setClientJob(job)
+    if not job then
+        return
+    end
+    client.job = {
+        name = job.name,
+        label = job.label,
+        onduty = job.onDuty,
+        grade = {
+            level = job.grade,
+            name = job.grade_name
+        }
+    }
+    -- ESX has no gangs: the job doubles as the gang
+    client.gang = client.job
+end
+
+-- esx_identity, esx_multicharacter or any multicharacter (ESX Config.Multichar) open the creator themselves
+local function isRegistrationHandledElsewhere()
+    return GetResourceState("esx_identity") == "started" or ESX.GetConfig("Multichar")
+end
+
+RegisterNetEvent("esx:playerLoaded", function(xPlayer, isNew)
     Framework.PlayerData = xPlayer
-    client.job = Framework.PlayerData.job
-    client.gang = Framework.PlayerData.gang
-    client.citizenid = Framework.PlayerData.identifier
+    setClientJob(xPlayer.job)
+    client.citizenid = xPlayer.identifier
     InitAppearance()
+    if isNew and not isRegistrationHandledElsewhere() then
+        -- es_extended spawns the player from this same event; start the creator once the spawn has finished
+        while not ESX.IsPlayerLoaded() do
+            Wait(100)
+        end
+        InitializeCharacter(Framework.GetGender(true))
+    end
 end)
 
 RegisterNetEvent("esx:onPlayerLogout", function()
     Framework.PlayerData = nil
+    client.setPedTattoos(cache.ped, {})
+    ClearPedDecorations(cache.ped)
 end)
 
-RegisterNetEvent("esx:setJob", function(job)
-	Framework.PlayerData.job = job
-    client.job = Framework.PlayerData.job
-    client.gang = Framework.PlayerData.job
-end)
+local function onJobUpdate(job)
+    if Framework.PlayerData then
+        Framework.PlayerData.job = job
+    end
+    setClientJob(job)
+    ResetBlips()
+end
+
+RegisterNetEvent("esx:setJob", onJobUpdate)
+RegisterNetEvent("esx:jobDataRefreshed", onJobUpdate)
 
 local function getRankInputValues(rankList)
     local rankValues = {}
@@ -42,12 +80,12 @@ end
 
 function Framework.UpdatePlayerData()
     local data = ESX.GetPlayerData()
-    if data.job then
-        Framework.PlayerData = data
-        client.job = Framework.PlayerData.job
-        client.gang = Framework.PlayerData.job
+    if not data.job then
+        return
     end
-    client.citizenid = Framework.PlayerData.identifier
+    Framework.PlayerData = data
+    setClientJob(data.job)
+    client.citizenid = data.identifier
 end
 
 function Framework.HasTracker()
@@ -60,7 +98,7 @@ function Framework.CheckPlayerMeta()
 end
 
 function Framework.IsPlayerAllowed(citizenid)
-    return citizenid == Framework.PlayerData.identifier
+    return Framework.PlayerData ~= nil and citizenid == Framework.PlayerData.identifier
 end
 
 function Framework.GetRankInputValues(type)
@@ -69,11 +107,11 @@ function Framework.GetRankInputValues(type)
 end
 
 function Framework.GetJobGrade()
-    return client.job.grade
+    return client.job.grade.level
 end
 
 function Framework.GetGangGrade()
-    return client.gang.grade
+    return client.gang.grade.level
 end
 
 function Framework.CachePed()

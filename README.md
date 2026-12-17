@@ -13,25 +13,54 @@ Discord: https://discord.illenium.dev
 
 ## Supported Frameworks
 
-- qb-core
-- ESX
-- ox_core
+- [Qbox](https://github.com/Qbox-project/qbx_core) (qbx_core): native support, works with `setr qbx:enablebridge false`
+- [qb-core](https://github.com/qbcore-fivem/qb-core): legacy; QBCore is no longer developed for FiveM upstream
+- [ESX Legacy](https://github.com/esx-framework/esx_core) (es_extended 1.16+)
+- [ox_core](https://github.com/overextended/ox_core)
+
+The framework is detected once at startup, in this order: `qbx_core`, `ox_core`, `es_extended`, `qb-core` (only started resources count). To force one, set a replicated convar before starting the resource, e.g. `setr illenium:framework qbx` (`qbx`, `qb`, `esx` or `ox`).
 
 ## Dependencies
 
-- [qb-core](https://github.com/qbcore-framework/qb-core) (Latest) (Only for qb-core based servers)
-- [es_extended](https://github.com/esx-framework/esx-legacy) (Latest) (Only for ESX based servers)
-- [ox_core](https://github.com/overextended/ox_core) (experimental) (Only for ox_core based servers)
+- [oxmysql](https://github.com/overextended/oxmysql)
 - [ox_lib](https://github.com/overextended/ox_lib)
-- [qb-target](https://github.com/BerkieBb/qb-target) (Optional) (Only for qb-core based servers)
+- One of the frameworks above
+- [ox_target](https://github.com/overextended/ox_target) or [qb-target](https://github.com/qbcore-fivem/qb-target) (Optional)
 
-## ESX with esx_multicharacter
+## Framework notes
+
+### Qbox
+
+- Uses `qbx_core` exports directly; the qb bridge is not required.
+- Boss-managed outfits use the `isboss` flag of the job / gang grade and integrate with `qbx_management`.
+
+### qb-core
+
+- `qb-apartments` depends on `qb-clothing` and will not start without it. Uncomment `provide "qb-clothing"` at the end of `fxmanifest.lua` (do not run a real `qb-clothing` alongside).
+- `qb-multicharacter` previews: the stock resource spawns a random freemode model when the saved model is a name, so previews only get dressed when the model matches. To fix it, change `tonumber(model) or false` in `qb-multicharacter/client.lua` (`cDataPed`) to `tonumber(model) or (model and joaat(model)) or false`.
+
+### ESX
+
+- If you do not use `esx_skin`, import `sql/esx_users_skin.sql` to add the `users.skin` column (MariaDB).
+- Job `onDuty` is respected for on-duty-only clothing rooms. Boss = grade named `boss`, or the highest grade of the job.
+
+#### esx_multicharacter
 
 `esx_multicharacter` depends on `esx_skin`, so it will not start once `esx_skin` is removed. illenium-appearance handles the `esx_skin` / `skinchanger` events and exports, so uncomment this line at the end of `fxmanifest.lua` to make it provide them:
 
 ```lua
 provides { "esx_skin", "skinchanger" }
 ```
+
+Provided: events `esx_skin:openMenu`, `openRestrictedMenu`, `openSaveableMenu`, `openSaveableRestrictedMenu`, `getLastSkin`, `setLastSkin`, `playerRegistered`, `resetFirstSpawn`, `skinchanger:loadSkin`, `loadClothes`, `getSkin` (returns the current look), `loadDefaultModel`, and the `skinchanger` exports `GetSkin`, `LoadSkin`, `LoadClothes`.
+Not provided: the `skinchanger` `GetData` / `GetMaxVals` / `Change` exports, the `esx_skin:save` event and the `esx_skin` server exports.
+
+### ox_core
+
+- Group types `job` and `gang` map to jobs and gangs; "on duty" means the job is the player's active group.
+- Boss = highest grade of the group, or any grade granted the `manageOutfits` group permission (`exports.ox_core:SetGroupPermission(group, grade, "manageOutfits", "allow")`). Bosses manage job outfits with `/bossmanagedoutfits` (as on ESX).
+- Shop prices are charged in the ox_inventory `money` item.
+- Character IDs in allow-lists and blacklists (`citizenid` fields) are compared as strings.
 
 ## Features
 

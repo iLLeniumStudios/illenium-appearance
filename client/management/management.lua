@@ -7,6 +7,11 @@ Management.ItemIDs = {
     Boss = nil
 }
 
+-- No-op defaults so callers work when no management resource is running (and on ox_core); integrations override these
+function Management.AddItems() end
+function Management.RemoveItems() end
+function Management.AddBackMenuItem() end
+
 function Management.IsQB()
     local resName = "qb-management"
     if GetResourceState(resName) ~= "missing" then

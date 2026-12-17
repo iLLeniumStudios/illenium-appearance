@@ -1,4 +1,4 @@
-if not Framework.QBCore() then return end
+if not Framework.QBLike() then return end
 
 local client = client
 
@@ -21,6 +21,22 @@ RegisterNetEvent("qb-clothing:client:openOutfitMenu", function()
 end)
 
 RegisterNetEvent("qb-clothing:client:loadOutfit", LoadJobOutfit)
+
+-- qb-multicharacter character-select preview: data is the decoded active playerskins.skin (illenium appearance) for its own preview ped.
+-- It spawns a random freemode model because it tonumber()s the stored model name, so only dress the ped when the model matches.
+AddEventHandler("qb-clothing:client:loadPlayerClothing", function(data, ped)
+    if type(data) ~= "table" or not ped or not DoesEntityExist(ped) then
+        return
+    end
+    local model = data.model
+    if type(model) == "string" then
+        model = joaat(model)
+    end
+    if model and GetEntityModel(ped) ~= model then
+        return
+    end
+    client.setPedAppearance(ped, data)
+end)
 
 RegisterNetEvent("qb-multicharacter:client:chooseChar", function()
     client.setPedTattoos(cache.ped, {})

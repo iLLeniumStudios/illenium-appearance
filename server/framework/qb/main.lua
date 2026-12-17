@@ -11,22 +11,33 @@ end
 
 function Framework.HasMoney(src, type, money)
     local Player = QBCore.Functions.GetPlayer(src)
-    return Player.PlayerData.money[type] >= money
+    if not Player then
+        return false
+    end
+    local balance = Player.PlayerData.money[type]
+    return balance ~= nil and balance >= money
 end
 
 function Framework.RemoveMoney(src, type, money)
     local Player = QBCore.Functions.GetPlayer(src)
-    return Player.Functions.RemoveMoney(type, money)
+    if not Player then
+        return false
+    end
+    return Player.Functions.RemoveMoney(type, money, "illenium-appearance") == true
 end
 
 function Framework.GetJob(src)
     local Player = QBCore.Functions.GetPlayer(src)
-    return Player.PlayerData.job
+    if Player then
+        return Player.PlayerData.job
+    end
 end
 
 function Framework.GetGang(src)
     local Player = QBCore.Functions.GetPlayer(src)
-    return Player.PlayerData.gang
+    if Player then
+        return Player.PlayerData.gang
+    end
 end
 
 function Framework.IsBoss(src, type)

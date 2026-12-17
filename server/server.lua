@@ -459,13 +459,23 @@ RegisterNetEvent("illenium-appearance:server:deleteOutfit", function(id)
     end
 end)
 
-RegisterNetEvent("illenium-appearance:server:resetOutfitCache", function()
-    local src = source
-    local citizenID = Framework.GetPlayerID(src)
+-- Also called by framework layers whose logout clears the character before the client can ask (ox_core)
+function ResetOutfitCache(citizenID)
     if citizenID then
         outfitCache[citizenID] = nil
     end
+end
+
+RegisterNetEvent("illenium-appearance:server:resetOutfitCache", function()
+    ResetOutfitCache(Framework.GetPlayerID(source))
 end)
+
+if Framework.QBLike() then
+    -- Fired before the player object is removed; the client's reset request can arrive too late
+    AddEventHandler("QBCore:Server:OnPlayerUnload", function(src)
+        ResetOutfitCache(Framework.GetPlayerID(src))
+    end)
+end
 
 -- Character creation instance: remember where the player came from so Reset cannot be used to leave another resource's instance
 RegisterNetEvent("illenium-appearance:server:ChangeRoutingBucket", function()

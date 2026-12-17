@@ -9,50 +9,63 @@ function Framework.GetPlayerID(src)
     end
 end
 
-function Framework.HasMoney(src, type, money)
-    if type == "cash" then
-        type = "money"
-    end
+-- ESX calls the cash account "money"
+local function getAccount(src, type)
     local Player = ESX.GetPlayerFromId(src)
-    return Player.getAccount(type).money >= money
+    if not Player then
+        return
+    end
+    return Player, Player.getAccount(type == "cash" and "money" or type)
+end
+
+function Framework.HasMoney(src, type, money)
+    local _, account = getAccount(src, type)
+    return account ~= nil and account.money >= money
 end
 
 function Framework.RemoveMoney(src, type, money)
-    if type == "cash" then
-        type = "money"
+    local Player, account = getAccount(src, type)
+    if not account or account.money < money then
+        return false
     end
-    local Player = ESX.GetPlayerFromId(src)
-    if Player.getAccount(type).money >= money then
-        Player.removeAccountMoney(type, money)
-        return true
-    end
-    return false
+    -- Balance is checked above; es_extended < 1.16 returns nothing on success
+    return Player.removeAccountMoney(account.name, money, "illenium-appearance") ~= false
 end
 
-function normalizeGrade(job)
-    job.grade = {
-        level = job.grade
+-- Copy (never mutate the xPlayer's job): the shape shared by every framework layer, grade = { level }
+local function normalizeGrade(job)
+    return {
+        name = job.name,
+        label = job.label,
+        onduty = job.onDuty,
+        grade = {
+            level = job.grade,
+            name = job.grade_name
+        }
     }
-    return job
 end
 
-function Framework.GetJob(src)
+-- ESX has no gangs: the job doubles as the gang
+local function getJob(src)
     local Player = ESX.GetPlayerFromId(src)
-    return normalizeGrade(Player.getJob())
+    if Player then
+        return normalizeGrade(Player.getJob())
+    end
 end
 
-function Framework.GetGang(src)
-    local Player = ESX.GetPlayerFromId(src)
-    return normalizeGrade(Player.getJob())
-end
+Framework.GetJob = getJob
+Framework.GetGang = getJob
 
--- ESX has no gangs and no boss flag: the highest grade of the job is the boss
+-- ESX has no boss flag: the "boss" grade name (ESX convention) or the highest grade of the job is the boss
 function Framework.IsBoss(src)
     local Player = ESX.GetPlayerFromId(src)
     if not Player then
         return false
     end
     local job = Player.getJob()
+    if job.grade_name == "boss" then
+        return true
+    end
     local grades = Database.JobGrades.GetByJobName(job.name)
     if not grades or #grades == 0 then
         return false
@@ -69,6 +82,11 @@ end
 function Framework.SaveAppearance(appearance, citizenID)
     Database.Users.UpdateSkinForUser(citizenID, json.encode(appearance))
 end
+
+-- ESX drops the player object right after this event, so the per-character outfit cache is cleared here (logout and disconnect)
+AddEventHandler("esx:playerDropped", function(playerId)
+    ResetOutfitCache(Framework.GetPlayerID(playerId))
+end)
 
 function Framework.GetAppearance(citizenID)
     local user = Database.Users.GetSkinByCitizenID(citizenID)

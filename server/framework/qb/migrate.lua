@@ -1,4 +1,4 @@
-if not Framework.QBCore() then return end
+if not Framework.QBLike() then return end
 
 local continue = false
 local pendingMigration -- skin currently sent to the admin's client for conversion

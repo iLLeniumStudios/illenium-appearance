@@ -39,3 +39,9 @@ end
 function Database.PlayerOutfits.DeleteByID(id, citizenid)
     return MySQL.update.await("DELETE FROM player_outfits WHERE id = ? AND citizenid = ?", {id, citizenid})
 end
+
+-- Character deletion: share codes have no foreign key, so remove them first
+function Database.PlayerOutfits.DeleteByCitizenID(citizenid)
+    MySQL.update.await("DELETE player_outfit_codes FROM player_outfit_codes JOIN player_outfits ON player_outfits.id = player_outfit_codes.outfitid WHERE player_outfits.citizenid = ?", {citizenid})
+    return MySQL.update.await("DELETE FROM player_outfits WHERE citizenid = ?", {citizenid})
+end
