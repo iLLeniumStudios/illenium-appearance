@@ -88,6 +88,7 @@ shared_scripts {
   "locales/id.lua",
   "locales/zh-CN.lua",
   "locales/zh-TW.lua",
+  "locales/pl.lua",
   "@ox_lib/init.lua"
 }
 
