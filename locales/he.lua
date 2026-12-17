@@ -258,110 +258,110 @@ Locales["he"] = {
         },
         manage = {
             title = "👔 | נהל תלבושות %s"
+        }
+    },
+    jobOutfits = {
+        title = "תלבושות עבודה",
+        description = "בחר מתוך אחת מתלבושות העבודה שלך"
+    },
+    menu = {
+        returnTitle = "חזור",
+        title = "חדר הלבשה",
+        outfitsTitle = "תלבושות שחקן",
+        clothingShopTitle = "חנות בגדים",
+        barberShopTitle = "מספרה",
+        tattooShopTitle = "חנות קעקועים",
+        surgeonShopTitle = "מנתח פלסטי"
+    },
+    clothing = {
+        title = "קנה בגדים - $%d",
+        titleNoPrice = "שנה בגדים",
+        options = {
+            title = "👔 | אפשרויות חנות בגדים",
+            description = "בחר מתוך מגוון רחב של פריטים ללבוש"
         },
-        jobOutfits = {
-            title = "תלבושות עבודה",
-            description = "בחר מתוך אחת מתלבושות העבודה שלך"
-        },
-        menu = {
-            returnTitle = "חזור",
-            title = "חדר הלבשה",
-            outfitsTitle = "תלבושות שחקן",
-            clothingShopTitle = "חנות בגדים",
-            barberShopTitle = "מספרה",
-            tattooShopTitle = "חנות קעקועים",
-            surgeonShopTitle = "מנתח פלסטי"
-        },
-        clothing = {
-            title = "קנה בגדים - $%d",
-            titleNoPrice = "שנה בגדים",
-            options = {
-                title = "👔 | אפשרויות חנות בגדים",
-                description = "בחר מתוך מגוון רחב של פריטים ללבוש"
-            },
-            outfits = {
-                title = "👔 | אפשרויות תלבושות",
-                civilian = {
-                    title = "תלבושת אזרחית",
-                    description = "לבש את הבגדים שלך"
-                }
+        outfits = {
+            title = "👔 | אפשרויות תלבושות",
+            civilian = {
+                title = "תלבושת אזרחית",
+                description = "לבש את הבגדים שלך"
+            }
+        }
+    },
+    commands = {
+        reloadskin = {
+            title = "טוען מחדש את הדמות שלך",
+            failure = {
+                title = "שגיאה",
+                description = "לא ניתן להשתמש ב-reloadskin כרגע"
             }
         },
-        commands = {
-            reloadskin = {
-                title = "טוען מחדש את הדמות שלך",
-                failure = {
-                    title = "שגיאה",
-                    description = "לא ניתן להשתמש ב-reloadskin כרגע"
-                }
-            },
-            clearstuckprops = {
-                title = "מסיר את כל האביזרים המחוברים לדמות",
-                failure = {
-                    title = "שגיאה",
-                    description = "לא ניתן להשתמש ב-clearstuckprops כרגע"
-                }
-            },
-            pedmenu = {
-                title = "פתח / תן תפריט בגדים",
-                failure = {
-                    title = "שגיאה",
-                    description = "השחקן לא מחובר"
-                }
-            },
-            joboutfits = {
-                title = "פותח תפריט תלבושות עבודה"
-            },
-            gangoutfits = {
-                title = "פותח תפריט תלבושות כנופיה"
-            },
-            bossmanagedoutfits = {
-                title = "פותח תפריט תלבושות מנוהלות על ידי בוס"
+        clearstuckprops = {
+            title = "מסיר את כל האביזרים המחוברים לדמות",
+            failure = {
+                title = "שגיאה",
+                description = "לא ניתן להשתמש ב-clearstuckprops כרגע"
             }
         },
-        textUI = {
-            clothing = "חנות בגדים - מחיר: $%d",
-            barber = "מספרה - מחיר: $%d",
-            tattoo = "חנות קעקועים - מחיר: $%d",
-            surgeon = "מנתח פלסטי - מחיר: $%d",
-            clothingRoom = "חדר הלבשה",
-            playerOutfitRoom = "תלבושות"
+        pedmenu = {
+            title = "פתח / תן תפריט בגדים",
+            failure = {
+                title = "שגיאה",
+                description = "השחקן לא מחובר"
+            }
         },
-        migrate = {
+        joboutfits = {
+            title = "פותח תפריט תלבושות עבודה"
+        },
+        gangoutfits = {
+            title = "פותח תפריט תלבושות כנופיה"
+        },
+        bossmanagedoutfits = {
+            title = "פותח תפריט תלבושות מנוהלות על ידי בוס"
+        }
+    },
+    textUI = {
+        clothing = "חנות בגדים - מחיר: $%d",
+        barber = "מספרה - מחיר: $%d",
+        tattoo = "חנות קעקועים - מחיר: $%d",
+        surgeon = "מנתח פלסטי - מחיר: $%d",
+        clothingRoom = "חדר הלבשה",
+        playerOutfitRoom = "תלבושות"
+    },
+    migrate = {
+        success = {
+            title = "הצלחה",
+            description = "ההעברה הושלמה. הועברו %s סקינים",
+            descriptionSingle = "סקין הועבר"
+        },
+        skip = {
+            title = "מידע",
+            description = "סקין דולג"
+        },
+        typeError = {
+            title = "שגיאה",
+            description = "סוג לא תקין"
+        }
+    },
+    purchase = {
+        tattoo = {
             success = {
                 title = "הצלחה",
-                description = "ההעברה הושלמה. הועברו %s סקינים",
-                descriptionSingle = "סקין הועבר"
+                description = "רכשת קעקוע %s ב-%s$"
             },
-            skip = {
-                title = "מידע",
-                description = "סקין דולג"
-            },
-            typeError = {
-                title = "שגיאה",
-                description = "סוג לא תקין"
+            failure = {
+                title = "החלת קעקוע נכשלה",
+                description = "אין לך מספיק כסף!"
             }
         },
-        purchase = {
-            tattoo = {
-                success = {
-                    title = "הצלחה",
-                    description = "רכשת קעקוע %s ב-%s$"
-                },
-                failure = {
-                    title = "החלת קעקוע נכשלה",
-                    description = "אין לך מספיק כסף!"
-                }
+        store = {
+            success = {
+                title = "הצלחה",
+                description = "נתת $%s ל-%s!"
             },
-            store = {
-                success = {
-                    title = "הצלחה",
-                    description = "נתת $%s ל-%s!"
-                },
-                failure = {
-                    title = "ניסיון לרמות!",
-                    description = "לא היה לך מספיק כסף! ניסית לנצל את המערכת!"
-                }
+            failure = {
+                title = "ניסיון לרמות!",
+                description = "לא היה לך מספיק כסף! ניסית לנצל את המערכת!"
             }
         }
     }
