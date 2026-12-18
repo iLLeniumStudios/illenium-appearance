@@ -9,6 +9,7 @@ after_each(function()
 end)
 
 local MALE = "mp_m_freemode_01"
+local ITEM = "illenium_clothing" -- Config.ClothingItems.item default
 local PURCHASE = "illenium-appearance:server:purchaseAppearance"
 local SAVE = "illenium-appearance:server:saveAppearance"
 local TAKE_OFF = "illenium-appearance:server:clothingItemsTakeOff"
@@ -55,7 +56,7 @@ end
 -- Pieces of the player's clothing items: { "component:11:5", ... } (sorted)
 local function items(H)
     local list = {}
-    for _, item in ipairs(H.items(1, "clothing")) do
+    for _, item in ipairs(H.items(1, ITEM)) do
         for _ = 1, item.count do
             list[#list + 1] = ("%s:%d:%d"):format(item.metadata.kind, item.metadata.slotId, item.metadata.drawable)
         end
@@ -102,7 +103,7 @@ describe("clothing items", function()
             assert.are.equal(20, stored(H, "component", 11))
             assert.are.equal(20, wornDrawable(H, "component:11"))
             assert.are.same({ "component:11:5" }, items(H))
-            local returned = H.items(1, "clothing")[1].metadata
+            local returned = H.items(1, ITEM)[1].metadata
             assert.are.equal("Top #5", returned.label)
             assert.are.equal("Fits male characters", returned.description)
             local summary = shopEvent(H).clothingItems
@@ -115,7 +116,7 @@ describe("clothing items", function()
 
         it("take pieces already in the inventory instead of selling them", function()
             local H = new()
-            H.giveItem(1, "clothing", 1, piece("component", 11, 20))
+            H.giveItem(1, ITEM, 1, piece("component", 11, 20))
             assert.is_true(H.callback(PURCHASE, 1, look(H, { { "component", 11, 20 } }), "clothing", H.store))
             assert.are.equal(900, H.cash(1))
             assert.are.same({ "component:11:5" }, items(H))
@@ -140,7 +141,7 @@ describe("clothing items", function()
     describe("using an item", function()
         it("wears it, takes it out of the inventory and returns the replaced piece (swap)", function()
             local H = new()
-            local slot = H.giveItem(1, "clothing", 1, piece("component", 11, 30))
+            local slot = H.giveItem(1, ITEM, 1, piece("component", 11, 30))
             H.useItem(1, slot)
             assert.are.equal(30, stored(H, "component", 11))
             assert.are.same({ "component:11:5" }, items(H))
@@ -150,16 +151,16 @@ describe("clothing items", function()
             assert.are.equal("component", applied[1][1])
             assert.are.equal(30, applied[1][2].drawable)
             -- and back again
-            H.useItem(1, H.items(1, "clothing")[1].slot)
+            H.useItem(1, H.items(1, ITEM)[1].slot)
             assert.are.equal(5, stored(H, "component", 11))
             assert.are.same({ "component:11:30" }, items(H))
         end)
 
         it("refuses a piece made for another model or already worn, keeping the item", function()
             local H = new()
-            H.useItem(1, H.giveItem(1, "clothing", 1, piece("component", 11, 30, 0, "mp_f_freemode_01")))
+            H.useItem(1, H.giveItem(1, ITEM, 1, piece("component", 11, 30, 0, "mp_f_freemode_01")))
             assert.are.equal(1, H.notifiedKey(1, "clothingItems.wrongModel"))
-            H.useItem(1, H.giveItem(1, "clothing", 1, piece("component", 11, 5)))
+            H.useItem(1, H.giveItem(1, ITEM, 1, piece("component", 11, 5)))
             assert.are.equal(1, H.notifiedKey(1, "clothingItems.alreadyWorn"))
             assert.are.equal(5, stored(H, "component", 11))
             assert.are.equal(2, #items(H))
@@ -167,8 +168,8 @@ describe("clothing items", function()
 
         it("ignores items with forged metadata (freemode hair is not clothing)", function()
             local H = new()
-            H.useItem(1, H.giveItem(1, "clothing", 1, piece("component", 2, 40)))
-            H.useItem(1, H.giveItem(1, "clothing", 1, piece("component", 11, -1)))
+            H.useItem(1, H.giveItem(1, ITEM, 1, piece("component", 2, 40)))
+            H.useItem(1, H.giveItem(1, ITEM, 1, piece("component", 11, -1)))
             assert.are.equal(0, stored(H, "component", 2))
             assert.are.equal(5, stored(H, "component", 11))
             assert.are.same({}, H.notifications)
@@ -176,7 +177,7 @@ describe("clothing items", function()
 
         it("reverts the slot when the item disappears before it is taken", function()
             local H = new()
-            local slot = H.giveItem(1, "clothing", 1, piece("component", 4, 20))
+            local slot = H.giveItem(1, ITEM, 1, piece("component", 4, 20))
             H.hooks.removeItem = function()
                 H.removeSlot(1, slot)
             end
@@ -233,7 +234,7 @@ describe("clothing items", function()
     describe("free saves", function()
         it("wear owned and free pieces of an outfit and leave the missing ones off", function()
             local H = new()
-            H.giveItem(1, "clothing", 1, piece("component", 4, 20))
+            H.giveItem(1, ITEM, 1, piece("component", 4, 20))
             H.emitNet(SAVE, 1, look(H, { { "component", 4, 20 }, { "component", 11, 40 }, { "component", 6, 34 } }))
             assert.are.equal(20, stored(H, "component", 4))
             assert.are.equal(5, stored(H, "component", 11))
@@ -308,8 +309,8 @@ describe("clothing items", function()
 
     it("lists worn and inventory pieces of the model for the menus", function()
         local H = new()
-        H.giveItem(1, "clothing", 2, piece("component", 4, 20))
-        H.giveItem(1, "clothing", 1, piece("component", 11, 7, 0, "mp_f_freemode_01"))
+        H.giveItem(1, ITEM, 2, piece("component", 4, 20))
+        H.giveItem(1, ITEM, 1, piece("component", 11, 7, 0, "mp_f_freemode_01"))
         local owned = H.callback("illenium-appearance:server:getClothingItems", 1, MALE)
         local summary = {}
         for _, entry in ipairs(owned) do

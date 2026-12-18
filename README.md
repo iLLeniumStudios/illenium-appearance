@@ -27,6 +27,8 @@ The framework is detected once at startup, in this order: `qbx_core`, `ox_core`,
 - One of the frameworks above
 - [ox_target](https://github.com/overextended/ox_target) or [qb-target](https://github.com/qbcore-fivem/qb-target) (Optional)
 
+The ped models, tattoos and hair fades in `shared/peds.lua`, `shared/tattoos.lua` and `game/constants.lua` include DLC content up to game build 3717 (A Safehouse in the Hills). Clients only have the content of the build the server enforces, so set `sv_enforceGameBuild` to at least the build that added an entry (e.g. 3095 for The Chop Shop tattoos, 3407 for Agents of Sabotage peds). On lower builds these entries still show in the menus, but picking such a ped keeps the current model and such tattoos and fades are not drawn.
+
 ## Updating
 
 `shared/defaults.lua` gives every setting added to `shared/config.lua` since v5.7.0 its shipped value when your config file does not have it, so a `shared/config.lua` kept from an older version still starts and behaves like the defaults (for example `Config.PurchaseRequiresStore = true`). Values your config sets are never changed; for settings tables (`Config.ClothingItems`, `Config.Thumbnails`, ...) only missing keys are added. Compare your file with the new `shared/config.lua` to see and change the new settings.
@@ -48,8 +50,10 @@ The framework is detected once at startup, in this order: `qbx_core`, `ox_core`,
 
 ### qb-core
 
-- `qb-apartments` depends on `qb-clothing` and will not start without it. Uncomment `provide "qb-clothing"` at the end of `fxmanifest.lua` (do not run a real `qb-clothing` alongside).
-- `qb-multicharacter` previews: the stock resource spawns a random freemode model when the saved model is a name, so previews only get dressed when the model matches. To fix it, change `tonumber(model) or false` in `qb-multicharacter/client.lua` (`cDataPed`) to `tonumber(model) or (model and joaat(model)) or false`.
+- `qb-apartments` and `qb-houses` depend on `qb-clothing` and will not start without it. Uncomment `provide "qb-clothing"` at the end of `fxmanifest.lua`, or remove `'qb-clothing'` from their `fxmanifest.lua` dependencies (do not run a real `qb-clothing` alongside).
+- `qb-multicharacter` previews: the stock resource spawns a random freemode model when the saved model is a name, so previews only get dressed when the model matches. To fix it, change `model = model ~= nil and tonumber(model) or false` in `qb-multicharacter/client.lua` (`cDataPed`) to `model = model ~= nil and (tonumber(model) or joaat(model)) or false`.
+- `qbcore.sql` (and qb-clothing) create a `player_outfits` table with a different schema. Drop or rename it before importing `sql/player_outfits.sql`; illenium-appearance reports the outdated table at startup instead of changing it.
+- qb-prison's release (`qb-clothes:loadPlayerSkin`) reloads the saved skin.
 
 ### ESX
 
@@ -58,16 +62,22 @@ The framework is detected once at startup, in this order: `qbx_core`, `ox_core`,
 - `/skin` opens the ped menu (same as `/pedmenu`, same `Config.PedMenuGroup`) when `esx_skin` is not running.
 - Second job (`job2` extensions, `esx:setJob2`): when the player has a `job2`, it counts as an extra job for `jobs` lists in `Config.Peds`, `Config.Blacklist`, `Config.Whitelist` and per-store lists. Job outfits and clothing rooms still use the main job only.
 
-#### esx_multicharacter
+#### esx_skin / skinchanger
 
-`esx_multicharacter` depends on `esx_skin`, so it will not start once `esx_skin` is removed. illenium-appearance handles the `esx_skin` / `skinchanger` events and exports, so uncomment this line at the end of `fxmanifest.lua` to make it provide them:
+illenium-appearance replaces `esx_skin` and `skinchanger`: it handles their events and exports while `esx_skin` is not running, without any setting. Skins stay in illenium-appearance's format; the skins it hands out also carry skinchanger's flat fields (`sex`, `tshirt_1`, `helmet_1`, `hair_1`, ...), and skins in skinchanger's format are converted.
+
+- Events: `esx_skin:openMenu`, `openRestrictedMenu`, `openSaveableMenu`, `openSaveableRestrictedMenu`, `getLastSkin`, `setLastSkin`, `playerRegistered`, `resetFirstSpawn`, `esx_skin:save`, `skinchanger:loadSkin`, `loadClothes`, `getSkin` (returns the current look), `loadDefaultModel`, and the `esx_skin:getPlayerSkin` server callback.
+- `skinchanger` client exports: `GetSkin`, `LoadSkin`, `LoadClothes`.
+- `esx_skin` server exports, with esx_skin's arguments and callbacks: `GetSkin`, `ValidateSkin`, `SaveSkin` (whole, or only the `clothes`, `outfit` or `barber` fields, saved like the `setPlayerAppearance` export), `SaveOutfit` (esx_property's wardrobe; an outfit change, so the free save rules below apply) and `BeginSkinEdit` (opens an edit window of `Config.PedMenuEditWindow` seconds). Saves are refused while a required appearance is set.
+- Not provided: the `skinchanger` `GetData` / `GetMaxVals` / `Change` exports (esx_skin's own menu uses them) and esx_skin's backpack weight (`SetBackpackCapacity`).
+
+The `esx_skin:save` event follows the free save rules below (clothes only outside character creation and the ped menu): any client can send it.
+
+Resources that list `esx_skin` or `skinchanger` in their `dependencies` (`esx_barbershop`, `esx_clotheshop`, older `esx_multicharacter`) do not start without them. For those, uncomment this line at the end of `fxmanifest.lua`; it also makes `GetResourceState("esx_skin")` and `GetResourceState("skinchanger")` report illenium-appearance's state:
 
 ```lua
 provides { "esx_skin", "skinchanger" }
 ```
-
-Provided: events `esx_skin:openMenu`, `openRestrictedMenu`, `openSaveableMenu`, `openSaveableRestrictedMenu`, `getLastSkin`, `setLastSkin`, `playerRegistered`, `resetFirstSpawn`, `skinchanger:loadSkin`, `loadClothes`, `getSkin` (returns the current look), `loadDefaultModel`, and the `skinchanger` exports `GetSkin`, `LoadSkin`, `LoadClothes`.
-Not provided: the `skinchanger` `GetData` / `GetMaxVals` / `Change` exports and the `esx_skin` server exports. The `esx_skin:save` event is handled when `esx_skin` is not running, with the free save rules below (clothes only outside character creation and the ped menu), so a barber script that saves through it cannot store hair or makeup.
 
 ### ox_core
 
@@ -331,11 +341,15 @@ ESX (qs-inventory, codem-inventory or core_inventory, registered as usable items
 INSERT INTO `items` (`name`, `label`, `weight`) VALUES ('outfit_bag', 'Outfit Bag', 1), ('packed_outfit', 'Packed Outfit', 1);
 ```
 
+### esx_inventory
+
+ESX's default inventory (`esx_inventory`, es_extended's own player inventory) keeps one count per item name and no item metadata. With it, only the outfit bag `item` works (add it to the `items` table as above); `outfitItem` (packed outfits) and [clothing items](#clothing-items) need metadata, so they stay disabled and the server console says so. "auto" picks `esx_inventory` last, after every inventory with metadata.
+
 ## Clothing items
 
 With `Config.ClothingItems.enabled = true` every piece of clothing (one drawable + texture of a component or prop) is an item. Import `sql/player_worn_clothing.sql` and define the item below; the inventory is detected like for the [outfit bag](#outfit-bag). Leave `enabled = false` and nothing changes.
 
-- **One item for every piece.** `Config.ClothingItems.item` (default `clothing`) is the only item; its metadata, always written by the server, says which piece it is: `{ model, kind = "component" | "prop", slotId, drawable, texture, collection, localIndex, label, description }`. One generic item needs one definition per inventory instead of seventeen, and the label ("Top #20 (1)") and description ("Fits male characters") show in the inventory. Addon pieces keep their collection, so they survive addon packs being added or removed.
+- **One item for every piece.** `Config.ClothingItems.item` (default `illenium_clothing`) is the only item; its metadata, always written by the server, says which piece it is: `{ model, kind = "component" | "prop", slotId, drawable, texture, collection, localIndex, label, description }`. One generic item needs one definition per inventory instead of seventeen, and the label ("Top #20 (1)") and description ("Fits male characters") show in the inventory. Addon pieces keep their collection, so they survive addon packs being added or removed.
 - **Worn pieces are on the ped, not in the inventory.** The server records per character and ped model which worn pieces are owned items. Whatever replaces an owned piece (a purchase, another item, an outfit, the ped menu, another resource's save), the replaced piece goes back to the inventory; when the inventory is full it is kept and handed back on the next save or login.
 - **Clothing shops** charge the store price (`Config.ClothingCost` / the store's `cost`) once plus `Config.ClothingItems.prices` for every changed piece. Pieces already in the inventory are taken from it instead of being bought; free pieces cost nothing.
 - **Free pieces** (`Config.ClothingItems.freePieces`, per model): never need an item, e.g. the starter clothes (drawable 0) and "nothing worn" pieces; the arms (component 3) are free as a whole because they follow the top. The last listed drawable of a slot is what taking a piece off puts on; props come off to "none". Models without an entry (peds) have no clothing items.
@@ -345,10 +359,10 @@ With `Config.ClothingItems.enabled = true` every piece of clothing (one drawable
 - **Dropping or trading** only concerns items in the inventory, never worn pieces: take a piece off first. Saves by other resources or admins through the `setPlayerAppearance` server export take matching items out of the inventory and give replaced owned pieces back; other writes that replace an owned worn piece are reconciled at the next save or login: the piece goes back to the inventory.
 - **Blacklists and whitelists** (global and per store) also apply on the server: a clothing shop does not sell pieces its editor would hide from the player.
 
-ox_inventory (`ox_inventory/data/items.lua`; `consume = 0` is required: illenium-appearance takes the item out itself, only when the piece was put on). Identical pieces stack:
+ox_inventory (`ox_inventory/data/items.lua`; `consume = 0` is required: illenium-appearance takes the item out itself, only when the piece was put on). Identical pieces stack. Don't reuse the name `clothing`: ox_inventory handles an item called `clothing` itself (expecting its own metadata) and never passes it on, and several recipes already define one.
 
 ```lua
-['clothing'] = {
+['illenium_clothing'] = {
     label = 'Clothing',
     weight = 200,
     stack = true,
@@ -360,13 +374,13 @@ ox_inventory (`ox_inventory/data/items.lua`; `consume = 0` is required: illenium
 qb-inventory, codem-inventory and core_inventory on qb-core (`qb-core/shared/items.lua`); qs-inventory uses the same fields in `qs-inventory/shared/items.lua`. `unique = true` is required: these inventories stack items of one name without comparing metadata.
 
 ```lua
-clothing = { name = 'clothing', label = 'Clothing', weight = 200, type = 'item', image = 'clothing.png', unique = true, useable = true, shouldClose = true, description = 'A piece of clothing' },
+illenium_clothing = { name = 'illenium_clothing', label = 'Clothing', weight = 200, type = 'item', image = 'clothing.png', unique = true, useable = true, shouldClose = true, description = 'A piece of clothing' },
 ```
 
-ESX (qs-inventory, codem-inventory or core_inventory, registered as a usable item through ESX):
+ESX (qs-inventory, codem-inventory or core_inventory, registered as a usable item through ESX; not [esx_inventory](#esx_inventory), which stores no item metadata):
 
 ```sql
-INSERT INTO `items` (`name`, `label`, `weight`) VALUES ('clothing', 'Clothing', 1);
+INSERT INTO `items` (`name`, `label`, `weight`) VALUES ('illenium_clothing', 'Clothing', 1);
 ```
 
 qs-inventory and core_inventory ship their own clothing-as-items systems: keep those off for the pieces illenium-appearance manages.

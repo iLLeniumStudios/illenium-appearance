@@ -11,7 +11,8 @@ ESX.RegisterServerCallback("esx_skin:getPlayerSkin", function(source, cb)
     local appearance = Framework.GetAppearance(Player.identifier)
     local job = Player.getJob()
 
-    cb(appearance, {
+    -- With skinchanger's flat fields, which job scripts read (like esx_skin, which stores skinchanger's format)
+    cb(appearance and Framework.AddSkinchangerFields(appearance), {
         skin_male = job.skin_male,
         skin_female = job.skin_female
     })

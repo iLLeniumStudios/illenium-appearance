@@ -6,13 +6,16 @@
 --   GetItems(src, itemName)                   the player's stacks of the item: { { ref, count, metadata }, ... };
 --                                             ref (slot, or core_inventory's stack id) addresses the stack in RemoveItem
 --   RemoveItem(src, itemName, count, ref)     takes `count` from that stack, returns true on success
+--   metadata = false                          the inventory stores no item metadata: only plain items (the outfit bag)
+--                                             work, features that need metadata ask Inventory.GetWithMetadata
 Inventory = {}
 
--- "auto" picks the first started (or starting) inventory in this order, else the first installed one
-local INVENTORY_ORDER = { "ox_inventory", "qb-inventory", "qs-inventory", "core_inventory", "codem-inventory" }
+-- "auto" picks the first started (or starting) inventory in this order, else the first installed one. esx_inventory
+-- (no item metadata) comes last, so any inventory with metadata installed next to it wins.
+local INVENTORY_ORDER = { "ox_inventory", "qb-inventory", "qs-inventory", "core_inventory", "codem-inventory", "esx_inventory" }
 
 local adapters = {}
-local selectedAdapter
+local selectedAdapter, selectedName
 
 function Inventory.RegisterAdapter(resourceName, adapter)
     adapters[resourceName] = adapter
@@ -49,15 +52,25 @@ function Inventory.Get()
         end
         name = chosen or name
     end
-    selectedAdapter = adapters[name] or false
+    selectedAdapter, selectedName = adapters[name] or false, name
     if not selectedAdapter then
         print(("^1[illenium-appearance] No supported inventory found (Config.Inventory = %s); item features are disabled.^0"):format(tostring(Config.Inventory)))
     end
     return selectedAdapter
 end
 
--- qb-inventory, qs-inventory, core_inventory and codem-inventory run usable items through the framework. The item
--- metadata is the item's `info` (qb-inventory, qs-inventory, codem-inventory) or `metadata` (core_inventory).
+---The adapter when it stores item metadata, which `feature` (named in the console message) needs; else false
+function Inventory.GetWithMetadata(feature)
+    local adapter = Inventory.Get()
+    if adapter and adapter.metadata == false then
+        print(("^3[illenium-appearance] %s is disabled: %s stores no item metadata, which it needs (README \"esx_inventory\").^0"):format(feature, selectedName))
+        return false
+    end
+    return adapter
+end
+
+-- qb-inventory, qs-inventory, core_inventory, codem-inventory and esx_inventory run usable items through the framework.
+-- The item metadata is the item's `info` (qb-inventory, qs-inventory, codem-inventory) or `metadata` (core_inventory).
 function Inventory.RegisterFrameworkUsableItem(itemName, onUse)
     local function use(src, item)
         local isTable = type(item) == "table"

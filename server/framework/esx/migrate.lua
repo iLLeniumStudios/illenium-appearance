@@ -4,7 +4,9 @@ local function tofloat(num)
     return num + 0.0
 end
 
-local function convertSkinToNewFormat(oldSkin, gender)
+---An appearance from a skin in skinchanger's format; gender "m" or "f" (users.sex). Used by /migrateskins and the
+---esx_skin exports (server/framework/esx/compatibility.lua).
+function Framework.ConvertSkinchangerSkin(oldSkin, gender)
     local skin = {
         components = Framework.ConvertComponents(oldSkin),
         eyeColor = oldSkin.eye_color,
@@ -138,10 +140,10 @@ lib.addCommand("migrateskins", { help = "Migrate skins", restricted = "group.adm
             if user.skin then
                 local oldSkin = json.decode(user.skin)
                 if oldSkin.hair_1 then -- Convert only if its an old skin
-                    local skin = json.encode(convertSkinToNewFormat(oldSkin, user.sex))
+                    local skin = json.encode(Framework.ConvertSkinchangerSkin(oldSkin, user.sex))
                     local affectedRows = Database.Users.UpdateSkinForUser(user.identifier, skin)
                     if affectedRows then
-                        convertedSkins += 1
+                        convertedSkins = convertedSkins + 1
                     end
                 end
             end

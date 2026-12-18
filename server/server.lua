@@ -630,9 +630,10 @@ local function correctClientAppearance(src, appearance, quiet)
     end
 end
 
--- Free saves: character creation, the ped menu, outfit changes and esx_skin:save. Outside a creation or edit window only
--- the clothes change (Validation.ResolveFreeSave).
-local function saveFreeAppearance(src, appearance)
+-- Free saves: character creation, the ped menu, outfit changes, esx_skin:save and esx_skin's SaveOutfit export. Outside a
+-- creation or edit window only the clothes change (Validation.ResolveFreeSave). Returns true and the stored appearance,
+-- or false.
+function SaveFreeAppearance(src, appearance)
     local ledger = takeTattooLedger(src)
     local citizenID = Framework.GetPlayerID(src)
     if not citizenID or isAppearanceLocked(src) then
@@ -676,12 +677,12 @@ local function saveFreeAppearance(src, appearance)
         if diverged then
             correctClientAppearance(src, result, clothingPlan and ClothingItems.HasNotice(clothingPlan))
         end
-        return true
+        return true, result
     end)
 end
 
 RegisterServerEvent("illenium-appearance:server:saveAppearance", function(appearance)
-    saveFreeAppearance(source, appearance)
+    SaveFreeAppearance(source, appearance)
 end)
 
 -- Customization closed without saving: refund every tattoo paid during the visit
@@ -1253,21 +1254,10 @@ AddEventHandler("playerDropped", function()
     tattooLedgers[source] = nil
 end)
 
--- Whether a resource with exactly this name runs; GetResourceState alone also reports resources that only `provide` it
-local function isResourceRunning(name)
-    for i = 0, GetNumResources() - 1 do
-        if GetResourceByFindIndex(i) == name then
-            local state = GetResourceState(name)
-            return state == "started" or state == "starting"
-        end
-    end
-    return false
-end
-
 if Config.EnablePedMenu then
     local pedMenuCommands = "pedmenu"
     -- ESX players know the menu as esx_skin's /skin; only take the name when esx_skin itself is not running
-    if Framework.ESX() and not isResourceRunning("esx_skin") then
+    if Framework.ESX() and not IsResourceRunning("esx_skin") then
         pedMenuCommands = { "pedmenu", "skin" }
     end
     lib.addCommand(pedMenuCommands, {
@@ -1305,9 +1295,9 @@ end
 
 -- esx_skin's save event (esx_clotheshop, esx_barbershop and other esx_skin users) when esx_skin itself is not running.
 -- Any client can send it, so it follows the free save rules: clothes only outside character creation or the ped menu.
-if Framework.ESX() and not isResourceRunning("esx_skin") then
+if Framework.ESX() and not IsResourceRunning("esx_skin") then
     RegisterNetEvent("esx_skin:save", function(skin)
-        saveFreeAppearance(source, skin)
+        SaveFreeAppearance(source, skin)
     end)
 end
 
@@ -1324,6 +1314,13 @@ end
 lib.addCommand("reloadskin", { help = _L("commands.reloadskin.title") }, function(source)
     TriggerClientEvent("illenium-appearance:client:reloadSkin", source)
 end)
+
+if Framework.QBLike() then
+    -- qb-clothing compatibility: qb-prison and others ask the server to put the saved skin back (e.g. after release)
+    RegisterNetEvent("qb-clothes:loadPlayerSkin", function()
+        TriggerClientEvent("illenium-appearance:client:reloadSkin", source, true)
+    end)
+end
 
 lib.addCommand("clearstuckprops", { help = _L("commands.clearstuckprops.title") }, function(source)
     TriggerClientEvent("illenium-appearance:client:ClearStuckProps", source)

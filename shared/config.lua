@@ -53,12 +53,12 @@ Config.OutfitHeadOverlays = { "beard", "eyebrows", "chestHair", "makeUp", "blush
 Config.OutfitSharing = { enabled = true, distance = 8.0, timeout = 60, cooldown = 30 } -- Share a saved outfit with a player within `distance` metres, who has `timeout` seconds to accept; after a decline or expiry the same sender waits `cooldown` seconds before offering that player another outfit
 Config.OutfitMenuIconColors = { shop = "#4dabf7", change = "#69db7c", update = "#ffd43b", save = "#69db7c", rename = "#a5d8ff", share = "#da77f2", code = "#74c0fc", import = "#74c0fc", pack = "#ffa94d", delete = "#ff6b6b", work = "#4dabf7", civilian = "#adb5bd" } -- Icon colours of the outfit menus (any CSS colour); false uses the menu's default colour
 
-Config.Inventory = "auto" -- Inventory used for items: "auto" (first one running), "ox_inventory", "qb-inventory", "qs-inventory", "core_inventory" or "codem-inventory"
+Config.Inventory = "auto" -- Inventory used for items: "auto" (first one running), "ox_inventory", "qb-inventory", "qs-inventory", "core_inventory", "codem-inventory" or "esx_inventory" (outfit bag only: no item metadata)
 Config.OutfitBag = { enabled = false, item = "outfit_bag", outfitItem = false } -- Using `item` opens the outfit menu; `outfitItem` (e.g. "packed_outfit", false = off) holds one saved outfit in its metadata and puts it on when used. Item definitions: README "Outfit bag"
 -- Clothing as inventory items (README "Clothing items"; needs sql/player_worn_clothing.sql): shops sell each piece as an item, using an item wears it, outfits and saves outside creation / the ped menu only keep owned or free pieces
 Config.ClothingItems = {
     enabled = false,
-    item = "clothing", -- The one item every piece uses; its metadata (written by the server) says which piece it is
+    item = "illenium_clothing", -- The one item every piece uses; its metadata (written by the server) says which piece it is. Not "clothing": ox_inventory and some recipes ship their own "clothing" item
     ownExistingClothes = true, -- A character seen for the first time with this on owns what it wears (enabling it takes nothing away)
     grantOnCreation = false, -- Pieces picked in character creation are owned items; false: they are worn but lost once replaced (free pieces excepted)
     command = "clothing", -- Command opening the menu to take off worn pieces and open the wardrobe; false = none

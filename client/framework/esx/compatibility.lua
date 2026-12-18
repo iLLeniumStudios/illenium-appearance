@@ -33,11 +33,10 @@ RegisterNetEvent("skinchanger:loadSkin2", function(ped, skin)
     Framework.CachePed()
 end)
 
--- Like skinchanger, returns the current look of the player (with skinchanger's sex field), not the stored one
+-- Like skinchanger, returns the current look of the player, not the stored one: the appearance plus skinchanger's flat
+-- fields (sex, tshirt_1, helmet_1, hair_1, ...), which ESX scripts (esx_accessories, esx_society, ...) read
 local function getSkin()
-    local appearance = client.getPedAppearance(cache.ped)
-    appearance.sex = appearance.model == "mp_m_freemode_01" and 0 or 1
-    return appearance
+    return Framework.AddSkinchangerFields(client.getPedAppearance(cache.ped))
 end
 
 AddEventHandler("skinchanger:getSkin", function(cb)

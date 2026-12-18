@@ -2,6 +2,14 @@ math.randomseed(os.time())
 
 local urlAlphabet = "useandom-26T198340PX75pxJACKVERYMINDBUSHWOLF_GQZbfghjklqvwyzrict"
 
+-- Whether a resource with exactly this name runs. GetResourceState (like every native taking a resource name) answers
+-- for a started resource that `provide`s the name when none of that name runs, e.g. for this resource once its
+-- fxmanifest provides esx_skin; the path tells whether this resource answered.
+function IsResourceRunning(name)
+    local state = GetResourceState(name)
+    return (state == "started" or state == "starting") and GetResourcePath(name) ~= GetResourcePath(GetCurrentResourceName())
+end
+
 function GenerateNanoID(size)
     local id = ""
     for _ = 1, size do

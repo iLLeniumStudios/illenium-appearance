@@ -35,11 +35,12 @@ local SHARED_FILES = {
     "shared/peds.lua",
     "shared/tattoos.lua",
     "shared/framework/framework.lua",
+    "shared/framework/esx/util.lua",
     "locales/locales.lua",
     "locales/en.lua",
 }
 
--- fxmanifest server_scripts in order, without the migrations and the ESX-only callback / management files
+-- fxmanifest server_scripts in order, without the qb migration and the ESX-only callback / management files
 local SERVER_FILES = {
     "server/database/database.lua",
     "server/database/jobgrades.lua",
@@ -54,6 +55,7 @@ local SERVER_FILES = {
     "server/framework/qb/main.lua",
     "server/framework/qbx/main.lua",
     "server/framework/esx/main.lua",
+    "server/framework/esx/migrate.lua",
     "server/framework/ox/main.lua",
     "server/util.lua",
     "server/validation.lua",
@@ -67,6 +69,7 @@ local SERVER_FILES = {
     "server/discord.lua",
     "server/permissions.lua",
     "server/exports.lua",
+    "server/framework/esx/compatibility.lua",
 }
 
 -- Pure data files, parsed once (shared/tattoos.lua is ~7000 lines) and deep-copied into every environment
@@ -514,6 +517,11 @@ local function installFramework(H, name)
             H.resourceExports["qb-core"] = { GetCoreObject = function() return QBCore end }
         end
     elseif name == "esx" then
+        -- es_extended's own inventory (esx_inventory): one count per item name, H.esxItems[src][name]
+        local function esxItems(src)
+            H.esxItems[src] = H.esxItems[src] or {}
+            return H.esxItems[src]
+        end
         local ESX = {}
         function ESX.GetPlayerFromId(src)
             local p = player(src)
@@ -521,8 +529,26 @@ local function installFramework(H, name)
                 return nil
             end
             local job = p.job or { name = "unemployed", grade = 0 }
+            local items = esxItems(p.src)
             return {
                 identifier = p.citizenid,
+                getInventoryItem = function(itemName)
+                    return { name = itemName, count = items[itemName] or 0 }
+                end,
+                canCarryItem = function(_, count)
+                    return count <= (H.esxCarryLimit or math.huge)
+                end,
+                addInventoryItem = function(itemName, count)
+                    items[itemName] = (items[itemName] or 0) + count
+                    return true
+                end,
+                removeInventoryItem = function(itemName, count)
+                    if (items[itemName] or 0) < count then
+                        return false
+                    end
+                    items[itemName] = items[itemName] - count
+                    return true
+                end,
                 job2 = p.job2 and { name = p.job2.name, grade = p.job2.grade } or nil,
                 getAccount = function(account)
                     if account == "money" then
@@ -713,6 +739,7 @@ function Cfx.new(opts)
         players = {},
         peds = {},
         inventories = {},
+        esxItems = {},
         handlers = {},
         netEvents = {},
         callbacks = {},
@@ -1089,6 +1116,9 @@ function Cfx.new(opts)
     env.GetCurrentResourceName = function() return RESOURCE_NAME end
     env.GetResourceState = function(name)
         return H.resourceList[name] or "missing"
+    end
+    env.GetResourcePath = function(name)
+        return H.resourceList[name] and ("resources/" .. name) or nil
     end
     env.GetNumResources = function() return #H.resourceList end
     env.GetResourceByFindIndex = function(i) return H.resourceList[i + 1] end

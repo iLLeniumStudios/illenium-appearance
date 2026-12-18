@@ -11,7 +11,7 @@ if Config.OutfitBag.item then
 end
 
 local outfitItem = Config.OutfitBag.outfitItem
-if not outfitItem then return end
+if not outfitItem or not Inventory.GetWithMetadata("Config.OutfitBag.outfitItem") then return end
 
 -- The item metadata holds the clothes of a saved outfit (hair and makeup stay with the wearer):
 -- { outfitName = string, outfit = { model = string, components = table, props = table } }

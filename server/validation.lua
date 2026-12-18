@@ -402,6 +402,27 @@ function Validation.RunInOrder(key, fn, ...)
     return table.unpack(results, 2, results.n)
 end
 
+-- Stores a sanitized appearance of a trusted caller; runs in the character's save order. stored: the appearance stored
+-- before, nil to read it when Config.ClothingItems needs it.
+local function storeTrusted(src, citizenID, sanitized, stored)
+    local result, clothingPlan = sanitized, nil
+    if ClothingItems.IsActive(sanitized.model) then
+        result, clothingPlan = ClothingItems.Resolve(src, citizenID, stored or Framework.GetAppearance(citizenID), sanitized, "trusted")
+        ClothingItems.Commit(src, clothingPlan, result)
+    end
+    if not Framework.SaveAppearance(result, citizenID) then
+        if clothingPlan then
+            ClothingItems.Rollback(src, clothingPlan)
+        end
+        print(("^1[illenium-appearance] Failed to store the appearance of player %s (export save)^0"):format(src))
+        return false, "save_failed"
+    end
+    if clothingPlan then
+        ClothingItems.Finish(src, clothingPlan)
+    end
+    return true, nil, result
+end
+
 ---Saves a full appearance from a trusted server caller (exports): shape and size checks only, ordered per character.
 ---With Config.ClothingItems the look is kept whole (mode "trusted"): pieces the player holds as items are taken out of
 ---the inventory, owned pieces it replaces go back to it, other pieces are worn unowned.
@@ -416,23 +437,30 @@ function Validation.SaveTrusted(src, appearance)
     if not sanitized then
         return false, err
     end
+    return Validation.RunInOrder(citizenID, storeTrusted, src, citizenID, sanitized)
+end
+
+---SaveTrusted for an appearance built from the stored one: build(stored) runs in the character's save order (so no other
+---save lands between the read and the write) and returns the full appearance to save, or nil and a reason.
+---Blocking (awaits the database write).
+---@return boolean ok, string|nil err "no_character" | the reason of build | "invalid_appearance" | "too_large" | "save_failed", table|nil stored the appearance stored
+function Validation.SaveTrustedFrom(src, build)
+    local citizenID = Framework.GetPlayerID(src)
+    if not citizenID then
+        return false, "no_character"
+    end
     return Validation.RunInOrder(citizenID, function()
-        local result, clothingPlan = sanitized, nil
-        if ClothingItems.IsActive(sanitized.model) then
-            result, clothingPlan = ClothingItems.Resolve(src, citizenID, Framework.GetAppearance(citizenID), sanitized, "trusted")
-            ClothingItems.Commit(src, clothingPlan, result)
+        local stored = Framework.GetAppearance(citizenID)
+        local appearance, err = build(stored)
+        if not appearance then
+            return false, err
         end
-        if not Framework.SaveAppearance(result, citizenID) then
-            if clothingPlan then
-                ClothingItems.Rollback(src, clothingPlan)
-            end
-            print(("^1[illenium-appearance] Failed to store the appearance of player %s (export save)^0"):format(src))
-            return false, "save_failed"
+        local sanitized
+        sanitized, err = Validation.SanitizeAppearance(appearance)
+        if not sanitized then
+            return false, err
         end
-        if clothingPlan then
-            ClothingItems.Finish(src, clothingPlan)
-        end
-        return true, nil, result
+        return storeTrusted(src, citizenID, sanitized, stored)
     end)
 end
 

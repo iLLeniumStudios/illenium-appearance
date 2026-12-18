@@ -15,11 +15,15 @@ jobs:
       id: vars
       run: echo ::set-output name=tag::${GITHUB_REF#refs/*/}
     - name: Copy files
+      env:
+        TAG: ${{ steps.vars.outputs.tag }}
       run: |
         mkdir -p ${{ github.event.repository.name }}
         shopt -s extglob
         rm -rf .git* LICENSE README.md .tekton tests .busted
-        sed -i '0,/main/s/main/${{steps.vars.outputs.tag }}/' fxmanifest.lua
+        # The fxmanifest `version` line becomes the tag (ox_lib's versionCheck reads its x.y.z); fail when it is missing
+        sed -i -E "s/^version[[:space:]].*$/version \"${TAG}\"/" fxmanifest.lua
+        grep -qx "version \"${TAG}\"" fxmanifest.lua
         mv !(${{ github.event.repository.name }}) ${{ github.event.repository.name }}/
     - uses: thedoctor0/zip-release@master
       with:

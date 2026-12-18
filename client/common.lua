@@ -1,4 +1,5 @@
--- Whether the server found a supported inventory (Config.Inventory); item features (outfit bag, clothing items) need it
+-- Whether the server found a supported inventory that stores item metadata (Config.Inventory); clothing items and
+-- packing outfits need it
 function client.hasItemInventory()
     return GlobalState["illenium-appearance:inventory"] == true
 end

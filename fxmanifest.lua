@@ -4,7 +4,7 @@ game "gta5"
 author "snakewiz & iLLeniumStudios"
 description "A flexible player customization script for FiveM servers."
 repository "https://github.com/iLLeniumStudios/illenium-appearance"
-version "main"
+version "5.7.0-dev"
 
 lua54 "yes"
 
@@ -80,7 +80,8 @@ server_scripts {
   "server/starteroutfits.lua",
   "server/discord.lua",
   "server/permissions.lua",
-  "server/exports.lua"
+  "server/exports.lua",
+  "server/framework/esx/compatibility.lua"
 }
 
 shared_scripts {
@@ -133,8 +134,12 @@ dependencies {
 
 ui_page "web/dist/index.html"
 
--- ESX: uncomment if you use esx_multicharacter (or other resources that depend on esx_skin / skinchanger)
+-- Only needed to satisfy other resources' `dependencies` (exports and events work without it). `provide` also makes
+-- GetResourceState / ensure / start of the provided name act on illenium-appearance, so keep these off unless needed.
+-- ESX: uncomment if a resource you run lists esx_skin / skinchanger as a dependency (e.g. esx_clotheshop, esx_barbershop,
+-- esx_multicharacter before 1.16), or remove that dependency line from it instead. Never run the real ones alongside.
 -- provides { "esx_skin", "skinchanger" }
 
--- qb-core: uncomment if you use qb-apartments (it depends on qb-clothing). Do not use together with a real qb-clothing.
+-- qb-core: uncomment if you use qb-apartments or qb-houses (they depend on qb-clothing), or remove that dependency
+-- line from them instead. Do not use together with a real qb-clothing.
 -- provide "qb-clothing"

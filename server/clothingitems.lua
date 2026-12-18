@@ -8,9 +8,11 @@
 ClothingItems = {}
 
 local settings = Config.ClothingItems
-local inventory = settings.enabled and Inventory.Get()
--- Replicated to the clients: item features (clothing items, outfit bag) only show while a supported inventory runs
-GlobalState["illenium-appearance:inventory"] = (settings.enabled or Config.OutfitBag.enabled) and Inventory.Get() ~= false
+local inventory = settings.enabled and Inventory.GetWithMetadata("Config.ClothingItems")
+-- Replicated to the clients: their item features (clothing items, packing outfits) need item metadata, so they only
+-- show while a supported inventory that stores it runs
+local itemInventory = (settings.enabled or Config.OutfitBag.enabled) and Inventory.Get()
+GlobalState["illenium-appearance:inventory"] = itemInventory ~= false and itemInventory.metadata ~= false
 
 local FREEMODE_MODELS = { mp_m_freemode_01 = true, mp_f_freemode_01 = true }
 local VALID_PROP_IDS = { [0] = true, [1] = true, [2] = true, [6] = true, [7] = true }

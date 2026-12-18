@@ -30,7 +30,7 @@ local defaults = {
     OutfitBag = { enabled = false, item = "outfit_bag", outfitItem = false },
     ClothingItems = {
         enabled = false,
-        item = "clothing",
+        item = "illenium_clothing",
         ownExistingClothes = true,
         grantOnCreation = false,
         command = "clothing",
