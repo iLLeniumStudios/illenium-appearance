@@ -350,7 +350,8 @@ local function setPlayerModel(model)
         return cache.ped
     end
 
-    return cache.playerId
+    -- Model not in this client's game build: keep the current ped
+    return cache.ped
 end
 
 local function setPedHeadBlend(ped, headBlend)

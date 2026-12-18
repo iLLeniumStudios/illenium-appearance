@@ -2655,6 +2655,118 @@ Config.Tattoos = {
             hashFemale = "MP_Christmas3_Tat_051_F",
             zone = "ZONE_TORSO",
             collection = "mpchristmas3_overlays"
+        },
+        {
+            name = "TAT_X7_004",
+            label = "Rearview",
+            hashMale = "MP_2023_02_Tat_004_M",
+            hashFemale = "MP_2023_02_Tat_004_F",
+            zone = "ZONE_TORSO",
+            collection = "mp2023_02_overlays"
+        },
+        {
+            name = "TAT_X7_012",
+            label = "Tempesta Girl",
+            hashMale = "MP_2023_02_Tat_012_M",
+            hashFemale = "MP_2023_02_Tat_012_F",
+            zone = "ZONE_TORSO",
+            collection = "mp2023_02_overlays"
+        },
+        {
+            name = "TAT_X7_018",
+            label = "Gearhead",
+            hashMale = "MP_2023_02_Tat_018_M",
+            hashFemale = "MP_2023_02_Tat_018_F",
+            zone = "ZONE_TORSO",
+            collection = "mp2023_02_overlays"
+        },
+        {
+            name = "TAT_X7_020",
+            label = "V8 Demon",
+            hashMale = "MP_2023_02_Tat_020_M",
+            hashFemale = "MP_2023_02_Tat_020_F",
+            zone = "ZONE_TORSO",
+            collection = "mp2023_02_overlays"
+        },
+        {
+            name = "TAT_X7_021",
+            label = "Devil in the Back Seat",
+            hashMale = "MP_2023_02_Tat_021_M",
+            hashFemale = "MP_2023_02_Tat_021_F",
+            zone = "ZONE_TORSO",
+            collection = "mp2023_02_overlays"
+        },
+        {
+            name = "TAT_X7_023",
+            label = "Dewbauchee Stylized",
+            hashMale = "MP_2023_02_Tat_023_M",
+            hashFemale = "MP_2023_02_Tat_023_F",
+            zone = "ZONE_TORSO",
+            collection = "mp2023_02_overlays"
+        },
+        {
+            name = "TAT_X7_024",
+            label = "Futo Smoke",
+            hashMale = "MP_2023_02_Tat_024_M",
+            hashFemale = "MP_2023_02_Tat_024_F",
+            zone = "ZONE_TORSO",
+            collection = "mp2023_02_overlays"
+        },
+        {
+            name = "TAT_X7_025",
+            label = "Benefactor Demon",
+            hashMale = "MP_2023_02_Tat_025_M",
+            hashFemale = "MP_2023_02_Tat_025_F",
+            zone = "ZONE_TORSO",
+            collection = "mp2023_02_overlays"
+        },
+        {
+            name = "TAT_X7_026",
+            label = "Widowmaker",
+            hashMale = "MP_2023_02_Tat_026_M",
+            hashFemale = "MP_2023_02_Tat_026_F",
+            zone = "ZONE_TORSO",
+            collection = "mp2023_02_overlays"
+        },
+        {
+            name = "TAT_X7_027",
+            label = "Engine Heart",
+            hashMale = "MP_2023_02_Tat_027_M",
+            hashFemale = "MP_2023_02_Tat_027_F",
+            zone = "ZONE_TORSO",
+            collection = "mp2023_02_overlays"
+        },
+        {
+            name = "TAT_X7_028",
+            label = "Sabre Turbo Eyes",
+            hashMale = "MP_2023_02_Tat_028_M",
+            hashFemale = "MP_2023_02_Tat_028_F",
+            zone = "ZONE_TORSO",
+            collection = "mp2023_02_overlays"
+        },
+        {
+            name = "TAT_X7_029",
+            label = "Turbo Dragon",
+            hashMale = "MP_2023_02_Tat_029_M",
+            hashFemale = "MP_2023_02_Tat_029_F",
+            zone = "ZONE_TORSO",
+            collection = "mp2023_02_overlays"
+        },
+        {
+            name = "TAT_X7_030",
+            label = "Fooligan Hellfire",
+            hashMale = "MP_2023_02_Tat_030_M",
+            hashFemale = "MP_2023_02_Tat_030_F",
+            zone = "ZONE_TORSO",
+            collection = "mp2023_02_overlays"
+        },
+        {
+            name = "TAT_X7_031",
+            label = "Hot Rod Demon",
+            hashMale = "MP_2023_02_Tat_031_M",
+            hashFemale = "MP_2023_02_Tat_031_F",
+            zone = "ZONE_TORSO",
+            collection = "mp2023_02_overlays"
         }
     },
     ZONE_LEFT_ARM = {
@@ -3497,6 +3609,38 @@ Config.Tattoos = {
             hashFemale = "MP_Christmas3_Tat_033_F",
             zone = "ZONE_LEFT_ARM",
             collection = "mpchristmas3_overlays"
+        },
+        {
+            name = "TAT_X7_000",
+            label = "Mk II Girl",
+            hashMale = "MP_2023_02_Tat_000_M",
+            hashFemale = "MP_2023_02_Tat_000_F",
+            zone = "ZONE_LEFT_ARM",
+            collection = "mp2023_02_overlays"
+        },
+        {
+            name = "TAT_X7_001",
+            label = "Pegassi Flames",
+            hashMale = "MP_2023_02_Tat_001_M",
+            hashFemale = "MP_2023_02_Tat_001_F",
+            zone = "ZONE_LEFT_ARM",
+            collection = "mp2023_02_overlays"
+        },
+        {
+            name = "TAT_X7_002",
+            label = "Flaming Driver",
+            hashMale = "MP_2023_02_Tat_002_M",
+            hashFemale = "MP_2023_02_Tat_002_F",
+            zone = "ZONE_LEFT_ARM",
+            collection = "mp2023_02_overlays"
+        },
+        {
+            name = "TAT_X7_003",
+            label = "Top Dead Center",
+            hashMale = "MP_2023_02_Tat_003_M",
+            hashFemale = "MP_2023_02_Tat_003_F",
+            zone = "ZONE_LEFT_ARM",
+            collection = "mp2023_02_overlays"
         }
     },
     ZONE_HEAD = {
@@ -4099,6 +4243,38 @@ Config.Tattoos = {
             hashFemale = "MP_Christmas3_Tat_013_F",
             zone = "ZONE_HEAD",
             collection = "mpchristmas3_overlays"
+        },
+        {
+            name = "TAT_X7_008",
+            label = "Sparkey",
+            hashMale = "MP_2023_02_Tat_008_M",
+            hashFemale = "MP_2023_02_Tat_008_F",
+            zone = "ZONE_HEAD",
+            collection = "mp2023_02_overlays"
+        },
+        {
+            name = "TAT_X7_009",
+            label = "Sparks Flying",
+            hashMale = "MP_2023_02_Tat_009_M",
+            hashFemale = "MP_2023_02_Tat_009_F",
+            zone = "ZONE_HEAD",
+            collection = "mp2023_02_overlays"
+        },
+        {
+            name = "TAT_X7_010",
+            label = "Hot Piston",
+            hashMale = "MP_2023_02_Tat_010_M",
+            hashFemale = "MP_2023_02_Tat_010_F",
+            zone = "ZONE_HEAD",
+            collection = "mp2023_02_overlays"
+        },
+        {
+            name = "TAT_X7_011",
+            label = "Ignition",
+            hashMale = "MP_2023_02_Tat_011_M",
+            hashFemale = "MP_2023_02_Tat_011_F",
+            zone = "ZONE_HEAD",
+            collection = "mp2023_02_overlays"
         }
     },
     ZONE_LEFT_LEG = {
@@ -4597,6 +4773,30 @@ Config.Tattoos = {
             hashFemale = "MP_Christmas3_Tat_038_F",
             zone = "ZONE_LEFT_LEG",
             collection = "mpchristmas3_overlays"
+        },
+        {
+            name = "TAT_X7_013",
+            label = "Eyeball Shifter",
+            hashMale = "MP_2023_02_Tat_013_M",
+            hashFemale = "MP_2023_02_Tat_013_F",
+            zone = "ZONE_LEFT_LEG",
+            collection = "mp2023_02_overlays"
+        },
+        {
+            name = "TAT_X7_014",
+            label = "Speed Demon",
+            hashMale = "MP_2023_02_Tat_014_M",
+            hashFemale = "MP_2023_02_Tat_014_F",
+            zone = "ZONE_LEFT_LEG",
+            collection = "mp2023_02_overlays"
+        },
+        {
+            name = "TAT_X7_015",
+            label = "Comedy and Tragedy",
+            hashMale = "MP_2023_02_Tat_015_M",
+            hashFemale = "MP_2023_02_Tat_015_F",
+            zone = "ZONE_LEFT_LEG",
+            collection = "mp2023_02_overlays"
         }
     },
     ZONE_RIGHT_LEG = {
@@ -4999,6 +5199,30 @@ Config.Tattoos = {
             hashFemale = "MP_Christmas3_Tat_039_F",
             zone = "ZONE_RIGHT_LEG",
             collection = "mpchristmas3_overlays"
+        },
+        {
+            name = "TAT_X7_016",
+            label = "Voodoo Skyline",
+            hashMale = "MP_2023_02_Tat_016_M",
+            hashFemale = "MP_2023_02_Tat_016_F",
+            zone = "ZONE_RIGHT_LEG",
+            collection = "mp2023_02_overlays"
+        },
+        {
+            name = "TAT_X7_017",
+            label = "Sugoi Flames",
+            hashMale = "MP_2023_02_Tat_017_M",
+            hashFemale = "MP_2023_02_Tat_017_F",
+            zone = "ZONE_RIGHT_LEG",
+            collection = "mp2023_02_overlays"
+        },
+        {
+            name = "TAT_X7_019",
+            label = "Crank Head",
+            hashMale = "MP_2023_02_Tat_019_M",
+            hashFemale = "MP_2023_02_Tat_019_F",
+            zone = "ZONE_RIGHT_LEG",
+            collection = "mp2023_02_overlays"
         }
     },
     ZONE_RIGHT_ARM = {
@@ -5766,7 +5990,7 @@ Config.Tattoos = {
             name = "TAT_FM_204",
             label = "Brotherhood",
             hashMale = "FM_Tat_M_000",
-            hashFemale = "FM_Tat_F_000",
+            hashFemale = "FM_Tat_M_000",
             zone = "ZONE_RIGHT_ARM",
             collection = "multiplayer_overlays"
         },
@@ -5953,6 +6177,38 @@ Config.Tattoos = {
             hashFemale = "MP_Christmas3_Tat_032_F",
             zone = "ZONE_RIGHT_ARM",
             collection = "mpchristmas3_overlays"
+        },
+        {
+            name = "TAT_X7_005",
+            label = "Hot Rod Creep",
+            hashMale = "MP_2023_02_Tat_005_M",
+            hashFemale = "MP_2023_02_Tat_005_F",
+            zone = "ZONE_RIGHT_ARM",
+            collection = "mp2023_02_overlays"
+        },
+        {
+            name = "TAT_X7_006",
+            label = "Mamba Sleeve",
+            hashMale = "MP_2023_02_Tat_006_M",
+            hashFemale = "MP_2023_02_Tat_006_F",
+            zone = "ZONE_RIGHT_ARM",
+            collection = "mp2023_02_overlays"
+        },
+        {
+            name = "TAT_X7_007",
+            label = "Stick Shift",
+            hashMale = "MP_2023_02_Tat_007_M",
+            hashFemale = "MP_2023_02_Tat_007_F",
+            zone = "ZONE_RIGHT_ARM",
+            collection = "mp2023_02_overlays"
+        },
+        {
+            name = "TAT_X7_022",
+            label = "Turbo Hiss",
+            hashMale = "MP_2023_02_Tat_022_M",
+            hashFemale = "MP_2023_02_Tat_022_F",
+            zone = "ZONE_RIGHT_ARM",
+            collection = "mp2023_02_overlays"
         }
     },
     ZONE_HAIR = {
@@ -5999,7 +6255,7 @@ Config.Tattoos = {
         {
             name = "hair-0-156",
             label = "hair-0-156",
-            hashMale = "FM_M_Hair_005_a",
+            hashMale = "",
             hashFemale = "FM_F_Hair_005_a",
             zone = "ZONE_HAIR",
             collection = "multiplayer_overlays"
@@ -6007,7 +6263,7 @@ Config.Tattoos = {
         {
             name = "hair-0-157",
             label = "hair-0-157",
-            hashMale = "FM_M_Hair_005_b",
+            hashMale = "",
             hashFemale = "FM_F_Hair_005_b",
             zone = "ZONE_HAIR",
             collection = "multiplayer_overlays"
@@ -6015,7 +6271,7 @@ Config.Tattoos = {
         {
             name = "hair-0-158",
             label = "hair-0-158",
-            hashMale = "FM_M_Hair_005_c",
+            hashMale = "",
             hashFemale = "FM_F_Hair_005_c",
             zone = "ZONE_HAIR",
             collection = "multiplayer_overlays"
@@ -6023,7 +6279,7 @@ Config.Tattoos = {
         {
             name = "hair-0-159",
             label = "hair-0-159",
-            hashMale = "FM_M_Hair_005_d",
+            hashMale = "",
             hashFemale = "FM_F_Hair_005_d",
             zone = "ZONE_HAIR",
             collection = "multiplayer_overlays"
@@ -6031,7 +6287,7 @@ Config.Tattoos = {
         {
             name = "hair-0-160",
             label = "hair-0-160",
-            hashMale = "FM_M_Hair_005_e",
+            hashMale = "",
             hashFemale = "FM_F_Hair_005_e",
             zone = "ZONE_HAIR",
             collection = "multiplayer_overlays"
@@ -6079,7 +6335,7 @@ Config.Tattoos = {
         {
             name = "hair-0-166",
             label = "hair-0-166",
-            hashMale = "FM_M_Hair_013_a",
+            hashMale = "",
             hashFemale = "FM_F_Hair_013_a",
             zone = "ZONE_HAIR",
             collection = "multiplayer_overlays"
@@ -6087,7 +6343,7 @@ Config.Tattoos = {
         {
             name = "hair-0-167",
             label = "hair-0-167",
-            hashMale = "FM_M_Hair_013_b",
+            hashMale = "",
             hashFemale = "FM_F_Hair_013_b",
             zone = "ZONE_HAIR",
             collection = "multiplayer_overlays"
@@ -6095,7 +6351,7 @@ Config.Tattoos = {
         {
             name = "hair-0-168",
             label = "hair-0-168",
-            hashMale = "FM_M_Hair_013_c",
+            hashMale = "",
             hashFemale = "FM_F_Hair_013_c",
             zone = "ZONE_HAIR",
             collection = "multiplayer_overlays"
@@ -6103,7 +6359,7 @@ Config.Tattoos = {
         {
             name = "hair-0-169",
             label = "hair-0-169",
-            hashMale = "FM_M_Hair_013_d",
+            hashMale = "",
             hashFemale = "FM_F_Hair_013_d",
             zone = "ZONE_HAIR",
             collection = "multiplayer_overlays"
@@ -6111,7 +6367,7 @@ Config.Tattoos = {
         {
             name = "hair-0-170",
             label = "hair-0-170",
-            hashMale = "FM_M_Hair_013_e",
+            hashMale = "",
             hashFemale = "FM_F_Hair_013_e",
             zone = "ZONE_HAIR",
             collection = "multiplayer_overlays"
@@ -6119,7 +6375,7 @@ Config.Tattoos = {
         {
             name = "hair-0-171",
             label = "hair-0-171",
-            hashMale = "FM_M_Hair_014_a",
+            hashMale = "",
             hashFemale = "FM_F_Hair_014_a",
             zone = "ZONE_HAIR",
             collection = "multiplayer_overlays"
@@ -6127,7 +6383,7 @@ Config.Tattoos = {
         {
             name = "hair-0-172",
             label = "hair-0-172",
-            hashMale = "FM_M_Hair_014_b",
+            hashMale = "",
             hashFemale = "FM_F_Hair_014_b",
             zone = "ZONE_HAIR",
             collection = "multiplayer_overlays"
@@ -6135,7 +6391,7 @@ Config.Tattoos = {
         {
             name = "hair-0-173",
             label = "hair-0-173",
-            hashMale = "FM_M_Hair_014_c",
+            hashMale = "",
             hashFemale = "FM_F_Hair_014_c",
             zone = "ZONE_HAIR",
             collection = "multiplayer_overlays"
@@ -6143,7 +6399,7 @@ Config.Tattoos = {
         {
             name = "hair-0-174",
             label = "hair-0-174",
-            hashMale = "FM_M_Hair_014_d",
+            hashMale = "",
             hashFemale = "FM_F_Hair_014_d",
             zone = "ZONE_HAIR",
             collection = "multiplayer_overlays"
@@ -6151,7 +6407,7 @@ Config.Tattoos = {
         {
             name = "hair-0-175",
             label = "hair-0-175",
-            hashMale = "FM_M_Hair_014_e",
+            hashMale = "",
             hashFemale = "FM_F_Hair_014_e",
             zone = "ZONE_HAIR",
             collection = "multiplayer_overlays"
@@ -6200,7 +6456,7 @@ Config.Tattoos = {
             name = "hair-0-181",
             label = "hair-0-181",
             hashMale = "FM_M_Hair_001_a",
-            hashFemale = "FM_F_Hair_001_a",
+            hashFemale = "",
             zone = "ZONE_HAIR",
             collection = "multiplayer_overlays"
         },
@@ -6208,7 +6464,7 @@ Config.Tattoos = {
             name = "hair-0-182",
             label = "hair-0-182",
             hashMale = "FM_M_Hair_001_b",
-            hashFemale = "FM_F_Hair_001_b",
+            hashFemale = "",
             zone = "ZONE_HAIR",
             collection = "multiplayer_overlays"
         },
@@ -6216,7 +6472,7 @@ Config.Tattoos = {
             name = "hair-0-183",
             label = "hair-0-183",
             hashMale = "FM_M_Hair_001_c",
-            hashFemale = "FM_F_Hair_001_c",
+            hashFemale = "",
             zone = "ZONE_HAIR",
             collection = "multiplayer_overlays"
         },
@@ -6224,7 +6480,7 @@ Config.Tattoos = {
             name = "hair-0-184",
             label = "hair-0-184",
             hashMale = "FM_M_Hair_001_d",
-            hashFemale = "FM_F_Hair_001_d",
+            hashFemale = "",
             zone = "ZONE_HAIR",
             collection = "multiplayer_overlays"
         },
@@ -6232,7 +6488,7 @@ Config.Tattoos = {
             name = "hair-0-185",
             label = "hair-0-185",
             hashMale = "FM_M_Hair_001_e",
-            hashFemale = "FM_F_Hair_001_e",
+            hashFemale = "",
             zone = "ZONE_HAIR",
             collection = "multiplayer_overlays"
         },
@@ -6240,7 +6496,7 @@ Config.Tattoos = {
             name = "hair-0-196",
             label = "hair-0-196",
             hashMale = "FM_M_Hair_008_a",
-            hashFemale = "FM_F_Hair_008_a",
+            hashFemale = "",
             zone = "ZONE_HAIR",
             collection = "multiplayer_overlays"
         },
@@ -6248,7 +6504,7 @@ Config.Tattoos = {
             name = "hair-0-197",
             label = "hair-0-197",
             hashMale = "FM_M_Hair_008_b",
-            hashFemale = "FM_F_Hair_008_b",
+            hashFemale = "",
             zone = "ZONE_HAIR",
             collection = "multiplayer_overlays"
         },
@@ -6256,7 +6512,7 @@ Config.Tattoos = {
             name = "hair-0-198",
             label = "hair-0-198",
             hashMale = "FM_M_Hair_008_c",
-            hashFemale = "FM_F_Hair_008_c",
+            hashFemale = "",
             zone = "ZONE_HAIR",
             collection = "multiplayer_overlays"
         },
@@ -6264,7 +6520,7 @@ Config.Tattoos = {
             name = "hair-0-199",
             label = "hair-0-199",
             hashMale = "FM_M_Hair_008_d",
-            hashFemale = "FM_F_Hair_008_d",
+            hashFemale = "",
             zone = "ZONE_HAIR",
             collection = "multiplayer_overlays"
         },
@@ -6272,7 +6528,7 @@ Config.Tattoos = {
             name = "hair-0-200",
             label = "hair-0-200",
             hashMale = "FM_M_Hair_008_e",
-            hashFemale = "FM_F_Hair_008_e",
+            hashFemale = "",
             zone = "ZONE_HAIR",
             collection = "multiplayer_overlays"
         },
@@ -6455,7 +6711,7 @@ Config.Tattoos = {
         {
             name = "hair-3-33",
             label = "hair-3-33",
-            hashMale = "FM_Hair_Muzz",
+            hashMale = "FM_Hair_Fuzz",
             hashFemale = "FM_Hair_Fuzz",
             zone = "ZONE_HAIR",
             collection = "mpBeach_overlays"
@@ -6463,7 +6719,7 @@ Config.Tattoos = {
         {
             name = "hair-4-30",
             label = "hair-4-30",
-            hashMale = "FM_Bus_M_Hair_a",
+            hashMale = "",
             hashFemale = "FM_Bus_F_Hair_a",
             zone = "ZONE_HAIR",
             collection = "mpBusiness_overlays"
@@ -6471,7 +6727,7 @@ Config.Tattoos = {
         {
             name = "hair-4-31",
             label = "hair-4-31",
-            hashMale = "FM_Bus_M_Hair_b",
+            hashMale = "",
             hashFemale = "FM_Bus_F_Hair_b",
             zone = "ZONE_HAIR",
             collection = "mpBusiness_overlays"
@@ -6479,7 +6735,7 @@ Config.Tattoos = {
         {
             name = "hair-4-32",
             label = "hair-4-32",
-            hashMale = "FM_Bus_M_Hair_c",
+            hashMale = "",
             hashFemale = "FM_Bus_F_Hair_c",
             zone = "ZONE_HAIR",
             collection = "mpBusiness_overlays"
@@ -6487,7 +6743,7 @@ Config.Tattoos = {
         {
             name = "hair-4-33",
             label = "hair-4-33",
-            hashMale = "FM_Bus_M_Hair_d",
+            hashMale = "",
             hashFemale = "FM_Bus_F_Hair_d",
             zone = "ZONE_HAIR",
             collection = "mpBusiness_overlays"
@@ -6495,7 +6751,7 @@ Config.Tattoos = {
         {
             name = "hair-4-34",
             label = "hair-4-34",
-            hashMale = "FM_Bus_M_Hair_e",
+            hashMale = "",
             hashFemale = "FM_Bus_F_Hair_e",
             zone = "ZONE_HAIR",
             collection = "mpBusiness_overlays"
@@ -6504,7 +6760,7 @@ Config.Tattoos = {
             name = "hair-4-35",
             label = "hair-4-35",
             hashMale = "FM_Bus_M_Hair_000_a",
-            hashFemale = "FM_Bus_F_Hair_000_a",
+            hashFemale = "",
             zone = "ZONE_HAIR",
             collection = "mpBusiness_overlays"
         },
@@ -6512,7 +6768,7 @@ Config.Tattoos = {
             name = "hair-4-36",
             label = "hair-4-36",
             hashMale = "FM_Bus_M_Hair_000_b",
-            hashFemale = "FM_Bus_F_Hair_000_b",
+            hashFemale = "",
             zone = "ZONE_HAIR",
             collection = "mpBusiness_overlays"
         },
@@ -6520,7 +6776,7 @@ Config.Tattoos = {
             name = "hair-4-37",
             label = "hair-4-37",
             hashMale = "FM_Bus_M_Hair_000_c",
-            hashFemale = "FM_Bus_F_Hair_000_c",
+            hashFemale = "",
             zone = "ZONE_HAIR",
             collection = "mpBusiness_overlays"
         },
@@ -6528,7 +6784,7 @@ Config.Tattoos = {
             name = "hair-4-38",
             label = "hair-4-38",
             hashMale = "FM_Bus_M_Hair_000_d",
-            hashFemale = "FM_Bus_F_Hair_000_d",
+            hashFemale = "",
             zone = "ZONE_HAIR",
             collection = "mpBusiness_overlays"
         },
@@ -6536,7 +6792,7 @@ Config.Tattoos = {
             name = "hair-4-39",
             label = "hair-4-39",
             hashMale = "FM_Bus_M_Hair_000_e",
-            hashFemale = "FM_Bus_F_Hair_000_e",
+            hashFemale = "",
             zone = "ZONE_HAIR",
             collection = "mpBusiness_overlays"
         },
@@ -6544,7 +6800,7 @@ Config.Tattoos = {
             name = "hair-4-40",
             label = "hair-4-40",
             hashMale = "FM_Bus_M_Hair_001_a",
-            hashFemale = "FM_Bus_F_Hair_001_a",
+            hashFemale = "",
             zone = "ZONE_HAIR",
             collection = "mpBusiness_overlays"
         },
@@ -6552,7 +6808,7 @@ Config.Tattoos = {
             name = "hair-4-41",
             label = "hair-4-41",
             hashMale = "FM_Bus_M_Hair_001_b",
-            hashFemale = "FM_Bus_F_Hair_001_b",
+            hashFemale = "",
             zone = "ZONE_HAIR",
             collection = "mpBusiness_overlays"
         },
@@ -6560,7 +6816,7 @@ Config.Tattoos = {
             name = "hair-4-42",
             label = "hair-4-42",
             hashMale = "FM_Bus_M_Hair_001_c",
-            hashFemale = "FM_Bus_F_Hair_001_c",
+            hashFemale = "",
             zone = "ZONE_HAIR",
             collection = "mpBusiness_overlays"
         },
@@ -6568,7 +6824,7 @@ Config.Tattoos = {
             name = "hair-4-43",
             label = "hair-4-43",
             hashMale = "FM_Bus_M_Hair_001_d",
-            hashFemale = "FM_Bus_F_Hair_001_d",
+            hashFemale = "",
             zone = "ZONE_HAIR",
             collection = "mpBusiness_overlays"
         },
@@ -6576,7 +6832,7 @@ Config.Tattoos = {
             name = "hair-4-44",
             label = "hair-4-44",
             hashMale = "FM_Bus_M_Hair_001_e",
-            hashFemale = "FM_Bus_F_Hair_001_e",
+            hashFemale = "",
             zone = "ZONE_HAIR",
             collection = "mpBusiness_overlays"
         },
@@ -6624,7 +6880,7 @@ Config.Tattoos = {
             name = "hair-9-5",
             label = "hair-9-5",
             hashMale = "FM_Hip_M_Hair_001_a",
-            hashFemale = "FM_Hip_F_Hair_001_a",
+            hashFemale = "",
             zone = "ZONE_HAIR",
             collection = "mpHipster_overlays"
         },
@@ -6632,7 +6888,7 @@ Config.Tattoos = {
             name = "hair-9-6",
             label = "hair-9-6",
             hashMale = "FM_Hip_M_Hair_001_b",
-            hashFemale = "FM_Hip_F_Hair_001_b",
+            hashFemale = "",
             zone = "ZONE_HAIR",
             collection = "mpHipster_overlays"
         },
@@ -6640,7 +6896,7 @@ Config.Tattoos = {
             name = "hair-9-7",
             label = "hair-9-7",
             hashMale = "FM_Hip_M_Hair_001_c",
-            hashFemale = "FM_Hip_F_Hair_001_c",
+            hashFemale = "",
             zone = "ZONE_HAIR",
             collection = "mpHipster_overlays"
         },
@@ -6648,7 +6904,7 @@ Config.Tattoos = {
             name = "hair-9-8",
             label = "hair-9-8",
             hashMale = "FM_Hip_M_Hair_001_d",
-            hashFemale = "FM_Hip_F_Hair_001_d",
+            hashFemale = "",
             zone = "ZONE_HAIR",
             collection = "mpHipster_overlays"
         },
@@ -6656,14 +6912,14 @@ Config.Tattoos = {
             name = "hair-9-9",
             label = "hair-9-9",
             hashMale = "FM_Hip_M_Hair_001_e",
-            hashFemale = "FM_Hip_F_Hair_001_e",
+            hashFemale = "",
             zone = "ZONE_HAIR",
             collection = "mpHipster_overlays"
         },
         {
             name = "hair-9-187",
             label = "hair-9-187",
-            hashMale = "FM_M_Hair_017_a",
+            hashMale = "",
             hashFemale = "FM_F_Hair_017_a",
             zone = "ZONE_HAIR",
             collection = "mpHipster_overlays"
@@ -6671,7 +6927,7 @@ Config.Tattoos = {
         {
             name = "hair-9-188",
             label = "hair-9-188",
-            hashMale = "FM_M_Hair_017_b",
+            hashMale = "",
             hashFemale = "FM_F_Hair_017_b",
             zone = "ZONE_HAIR",
             collection = "mpHipster_overlays"
@@ -6679,7 +6935,7 @@ Config.Tattoos = {
         {
             name = "hair-9-189",
             label = "hair-9-189",
-            hashMale = "FM_M_Hair_017_c",
+            hashMale = "",
             hashFemale = "FM_F_Hair_017_c",
             zone = "ZONE_HAIR",
             collection = "mpHipster_overlays"
@@ -6687,7 +6943,7 @@ Config.Tattoos = {
         {
             name = "hair-9-190",
             label = "hair-9-190",
-            hashMale = "FM_M_Hair_017_d",
+            hashMale = "",
             hashFemale = "FM_F_Hair_017_d",
             zone = "ZONE_HAIR",
             collection = "mpHipster_overlays"
@@ -6695,7 +6951,7 @@ Config.Tattoos = {
         {
             name = "hair-9-191",
             label = "hair-9-191",
-            hashMale = "FM_M_Hair_017_e",
+            hashMale = "",
             hashFemale = "FM_F_Hair_017_e",
             zone = "ZONE_HAIR",
             collection = "mpHipster_overlays"
@@ -6703,7 +6959,7 @@ Config.Tattoos = {
         {
             name = "hair-9-192",
             label = "hair-9-192",
-            hashMale = "FM_M_Hair_020_a",
+            hashMale = "",
             hashFemale = "FM_F_Hair_020_a",
             zone = "ZONE_HAIR",
             collection = "mpHipster_overlays"
@@ -6711,7 +6967,7 @@ Config.Tattoos = {
         {
             name = "hair-9-193",
             label = "hair-9-193",
-            hashMale = "FM_M_Hair_020_b",
+            hashMale = "",
             hashFemale = "FM_F_Hair_020_b",
             zone = "ZONE_HAIR",
             collection = "mpHipster_overlays"
@@ -6719,7 +6975,7 @@ Config.Tattoos = {
         {
             name = "hair-9-194",
             label = "hair-9-194",
-            hashMale = "FM_M_Hair_020_c",
+            hashMale = "",
             hashFemale = "FM_F_Hair_020_c",
             zone = "ZONE_HAIR",
             collection = "mpHipster_overlays"
@@ -6727,7 +6983,7 @@ Config.Tattoos = {
         {
             name = "hair-9-195",
             label = "hair-9-195",
-            hashMale = "FM_M_Hair_020_d",
+            hashMale = "",
             hashFemale = "FM_F_Hair_020_d",
             zone = "ZONE_HAIR",
             collection = "mpHipster_overlays"
@@ -6735,7 +6991,7 @@ Config.Tattoos = {
         {
             name = "hair-9-196",
             label = "hair-9-196",
-            hashMale = "FM_M_Hair_020_e",
+            hashMale = "",
             hashFemale = "FM_F_Hair_020_e",
             zone = "ZONE_HAIR",
             collection = "mpHipster_overlays"
@@ -6744,7 +7000,7 @@ Config.Tattoos = {
             name = "hair-9-197",
             label = "hair-9-197",
             hashMale = "FM_Disc_M_Hair_001_a",
-            hashFemale = "FM_Disc_F_Hair_001_a",
+            hashFemale = "",
             zone = "ZONE_HAIR",
             collection = "mpHipster_overlays"
         },
@@ -6752,7 +7008,7 @@ Config.Tattoos = {
             name = "hair-9-198",
             label = "hair-9-198",
             hashMale = "FM_Disc_M_Hair_001_b",
-            hashFemale = "FM_Disc_F_Hair_001_b",
+            hashFemale = "",
             zone = "ZONE_HAIR",
             collection = "mpHipster_overlays"
         },
@@ -6760,7 +7016,7 @@ Config.Tattoos = {
             name = "hair-9-199",
             label = "hair-9-199",
             hashMale = "FM_Disc_M_Hair_001_c",
-            hashFemale = "FM_Disc_F_Hair_001_c",
+            hashFemale = "",
             zone = "ZONE_HAIR",
             collection = "mpHipster_overlays"
         },
@@ -6768,7 +7024,7 @@ Config.Tattoos = {
             name = "hair-9-200",
             label = "hair-9-200",
             hashMale = "FM_Disc_M_Hair_001_d",
-            hashFemale = "FM_Disc_F_Hair_001_d",
+            hashFemale = "",
             zone = "ZONE_HAIR",
             collection = "mpHipster_overlays"
         },
@@ -6776,7 +7032,7 @@ Config.Tattoos = {
             name = "hair-9-201",
             label = "hair-9-201",
             hashMale = "FM_Disc_M_Hair_001_e",
-            hashFemale = "FM_Disc_F_Hair_001_e",
+            hashFemale = "",
             zone = "ZONE_HAIR",
             collection = "mpHipster_overlays"
         },
@@ -6807,7 +7063,7 @@ Config.Tattoos = {
         {
             name = "hair-19-88",
             label = "hair-19-88",
-            hashMale = "LR_M_Hair_003",
+            hashMale = "",
             hashFemale = "LR_F_Hair_003",
             zone = "ZONE_HAIR",
             collection = "mpLowrider2_overlays"
@@ -6832,7 +7088,7 @@ Config.Tattoos = {
             name = "hair-19-92",
             label = "hair-19-92",
             hashMale = "LR_M_Hair_005",
-            hashFemale = "LR_F_Hair_005",
+            hashFemale = "",
             zone = "ZONE_HAIR",
             collection = "mpLowrider2_overlays"
         },
@@ -6896,7 +7152,7 @@ Config.Tattoos = {
             name = "hair-25-52",
             label = "hair-25-52",
             hashMale = "MP_Gunrunning_Hair_M_000_M",
-            hashFemale = "MP_Gunrunning_Hair_F_000_M",
+            hashFemale = "",
             zone = "ZONE_HAIR",
             collection = "mpGunrunning_overlays"
         },
@@ -6904,14 +7160,14 @@ Config.Tattoos = {
             name = "hair-25-53",
             label = "hair-25-53",
             hashMale = "MP_Gunrunning_Hair_M_001_M",
-            hashFemale = "MP_Gunrunning_Hair_F_001_M",
+            hashFemale = "",
             zone = "ZONE_HAIR",
             collection = "mpGunrunning_overlays"
         },
         {
             name = "hair-25-54",
             label = "hair-25-54",
-            hashMale = "MP_Gunrunning_Hair_M_000_F",
+            hashMale = "",
             hashFemale = "MP_Gunrunning_Hair_F_000_F",
             zone = "ZONE_HAIR",
             collection = "mpGunrunning_overlays"
@@ -6919,7 +7175,7 @@ Config.Tattoos = {
         {
             name = "hair-25-55",
             label = "hair-25-55",
-            hashMale = "MP_Gunrunning_Hair_M_001_F",
+            hashMale = "",
             hashFemale = "MP_Gunrunning_Hair_F_001_F",
             zone = "ZONE_HAIR",
             collection = "mpGunrunning_overlays"
@@ -6928,14 +7184,14 @@ Config.Tattoos = {
             name = "hair-29-0",
             label = "hair-29-0",
             hashMale = "MP_Vinewood_Hair_M_000_M",
-            hashFemale = "MP_Vinewood_Hair_F_000_M",
+            hashFemale = "",
             zone = "ZONE_HAIR",
             collection = "mpVinewood_overlays"
         },
         {
             name = "hair-29-1",
             label = "hair-29-1",
-            hashMale = "MP_Vinewood_Hair_M_000_F",
+            hashMale = "",
             hashFemale = "MP_Vinewood_Hair_F_000_F",
             zone = "ZONE_HAIR",
             collection = "mpVinewood_overlays"
@@ -6943,7 +7199,7 @@ Config.Tattoos = {
         {
             name = "hair-31-0",
             label = "hair-31-0",
-            hashMale = "MP_Tuner_Hair_000_M",
+            hashMale = "",
             hashFemale = "MP_Tuner_Hair_000_F",
             zone = "ZONE_HAIR",
             collection = "mpTuner_overlays"
@@ -6952,17 +7208,129 @@ Config.Tattoos = {
             name = "hair-31-1",
             label = "hair-31-1",
             hashMale = "MP_Tuner_Hair_001_M",
-            hashFemale = "MP_Tuner_Hair_001_F",
+            hashFemale = "",
             zone = "ZONE_HAIR",
             collection = "mpTuner_overlays"
         },
         {
             name = "hair-32-4",
             label = "hair-32-4",
-            hashMale = "MP_Security_Hair_000_M",
+            hashMale = "",
             hashFemale = "MP_Security_Hair_000_F",
             zone = "ZONE_HAIR",
             collection = "mpSecurity_overlays"
+        },
+        {
+            name = "hair-18-84",
+            label = "hair-18-84",
+            hashMale = "LR_M_Hair_003",
+            hashFemale = "",
+            zone = "ZONE_HAIR",
+            collection = "mpLowrider_overlays"
+        },
+        {
+            name = "hair-32-5",
+            label = "hair-32-5",
+            hashMale = "MP_Security_Hair_001_M",
+            hashFemale = "",
+            zone = "ZONE_HAIR",
+            collection = "mpSecurity_overlays"
+        },
+        {
+            name = "hair-33-0",
+            label = "hair-33-0",
+            hashMale = "MP_Sum2_Hair_000_M",
+            hashFemale = "",
+            zone = "ZONE_HAIR",
+            collection = "mpSum2_overlays"
+        },
+        {
+            name = "hair-33-1",
+            label = "hair-33-1",
+            hashMale = "",
+            hashFemale = "MP_Sum2_Hair_001_F",
+            zone = "ZONE_HAIR",
+            collection = "mpSum2_overlays"
+        },
+        {
+            name = "hair-33-2",
+            label = "hair-33-2",
+            hashMale = "MP_Sum2_Hair_002_M",
+            hashFemale = "",
+            zone = "ZONE_HAIR",
+            collection = "mpSum2_overlays"
+        },
+        {
+            name = "hair-33-3",
+            label = "hair-33-3",
+            hashMale = "",
+            hashFemale = "MP_Sum2_Hair_003_F",
+            zone = "ZONE_HAIR",
+            collection = "mpSum2_overlays"
+        },
+        {
+            name = "hair-34-0",
+            label = "hair-34-0",
+            hashMale = "",
+            hashFemale = "MP_Christmas3_Hair_000_F",
+            zone = "ZONE_HAIR",
+            collection = "mpChristmas3_overlays"
+        },
+        {
+            name = "hair-35-0",
+            label = "hair-35-0",
+            hashMale = "MP_2023_01_Hair_000_M",
+            hashFemale = "",
+            zone = "ZONE_HAIR",
+            collection = "mp2023_01_overlays"
+        },
+        {
+            name = "hair-35-1",
+            label = "hair-35-1",
+            hashMale = "",
+            hashFemale = "MP_2023_01_Hair_001_F",
+            zone = "ZONE_HAIR",
+            collection = "mp2023_01_overlays"
+        },
+        {
+            name = "hair-35-2",
+            label = "hair-35-2",
+            hashMale = "MP_2023_01_Hair_002_M",
+            hashFemale = "",
+            zone = "ZONE_HAIR",
+            collection = "mp2023_01_overlays"
+        },
+        {
+            name = "hair-36-0",
+            label = "hair-36-0",
+            hashMale = "MP_2023_02_Hair_000_M",
+            hashFemale = "",
+            zone = "ZONE_HAIR",
+            collection = "mp2023_02_overlays"
+        },
+        {
+            name = "hair-36-1",
+            label = "hair-36-1",
+            hashMale = "",
+            hashFemale = "MP_2023_02_Hair_001_F",
+            zone = "ZONE_HAIR",
+            collection = "mp2023_02_overlays"
+        },
+        {
+            name = "hair-38-0",
+            label = "hair-38-0",
+            hashMale = "",
+            hashFemale = "MP_2024_02_Hair_000_F",
+            zone = "ZONE_HAIR",
+            collection = "mp2024_02_overlays"
+        },
+        {
+            name = "hair-38-1",
+            label = "hair-38-1",
+            hashMale = "MP_2024_02_Hair_001_M",
+            hashFemale = "",
+            zone = "ZONE_HAIR",
+            collection = "mp2024_02_overlays"
         }
     }
 }

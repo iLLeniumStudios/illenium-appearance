@@ -154,6 +154,12 @@ constants.HAIR_DECORATIONS = {
         [74] = { `mpVinewood_overlays`, `MP_Vinewood_Hair_M_000_M` },
         [75] = { `mptuner_overlays`, `MP_Tuner_Hair_001_M` },
         [76] = { `mpsecurity_overlays`, `MP_Security_Hair_001_M` },
+        [77] = { `mpsum2_overlays`, `MP_Sum2_Hair_000_M` },
+        [78] = { `mpsum2_overlays`, `MP_Sum2_Hair_002_M` },
+        [79] = { `mp2023_01_overlays`, `MP_2023_01_Hair_000_M` },
+        [80] = { `mp2023_01_overlays`, `MP_2023_01_Hair_002_M` },
+        [81] = { `mp2023_02_overlays`, `MP_2023_02_Hair_000_M` },
+        [82] = { `mp2024_02_overlays`, `MP_2024_02_Hair_001_M` },
     },
 
     female = {
@@ -237,6 +243,12 @@ constants.HAIR_DECORATIONS = {
         [78] = { `mpVinewood_overlays`, `MP_Vinewood_Hair_F_000_F` },
         [79] = { `mptuner_overlays`, `MP_Tuner_Hair_000_F` },
         [80] = { `mpsecurity_overlays`, `MP_Security_Hair_000_F` },
+        [81] = { `mpsum2_overlays`, `MP_Sum2_Hair_001_F` },
+        [82] = { `mpsum2_overlays`, `MP_Sum2_Hair_003_F` },
+        [83] = { `mpchristmas3_overlays`, `MP_Christmas3_Hair_000_F` },
+        [84] = { `mp2023_01_overlays`, `MP_2023_01_Hair_001_F` },
+        [85] = { `mp2023_02_overlays`, `MP_2023_02_Hair_001_F` },
+        [86] = { `mp2024_02_overlays`, `MP_2024_02_Hair_000_F` },
     },
 }
 
