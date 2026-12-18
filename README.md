@@ -27,7 +27,7 @@ The framework is detected once at startup, in this order: `qbx_core`, `ox_core`,
 - One of the frameworks above
 - [ox_target](https://github.com/overextended/ox_target) or [qb-target](https://github.com/qbcore-fivem/qb-target) (Optional)
 
-The ped models, tattoos and hair fades in `shared/peds.lua`, `shared/tattoos.lua` and `game/constants.lua` include DLC content up to game build 3717 (A Safehouse in the Hills). Clients only have the content of the build the server enforces, so set `sv_enforceGameBuild` to at least the build that added an entry (e.g. 3095 for The Chop Shop tattoos, 3407 for Agents of Sabotage peds). On lower builds these entries still show in the menus, but picking such a ped keeps the current model and such tattoos and fades are not drawn.
+The ped models, tattoos and hair fades in `shared/peds.lua`, `shared/tattoos.lua` and `game/constants.lua` include DLC content up to game build 3889 (The Kortz Center Heist), checked against the game's own data on that build. Clients only have the content of the build the server enforces, so set `sv_enforceGameBuild` to at least the build that added an entry (e.g. 3095 for The Chop Shop tattoos, 3407 for Agents of Sabotage peds, 3889 for The Kortz Center Heist peds). On lower builds these entries still show in the menus, but picking such a ped keeps the current model and such tattoos and fades are not drawn.
 
 ## Updating
 
