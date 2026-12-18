@@ -1,0 +1,11 @@
+-- busted configuration (CI: .github/workflows/lua-tests.yml). Run `busted` from the repository root.
+return {
+    _all = {
+        lpath = "./tests/?.lua;./tests/?/init.lua",
+    },
+    default = {
+        ROOT = { "tests/spec" },
+        pattern = "_spec",
+        verbose = true,
+    },
+}

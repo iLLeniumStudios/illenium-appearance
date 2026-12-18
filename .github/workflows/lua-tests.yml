@@ -1,0 +1,21 @@
+name: Lua tests
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+jobs:
+  busted:
+    name: busted (Lua 5.4)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: leafo/gh-actions-lua@v13
+        with:
+          luaVersion: "5.4"
+      - uses: leafo/gh-actions-luarocks@v6
+      - name: Install busted
+        run: luarocks install busted
+      - name: Run the specs (tests/spec, configured in .busted)
+        run: busted

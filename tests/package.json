@@ -1,0 +1,12 @@
+{
+  "name": "illenium-appearance-lua-tests",
+  "private": true,
+  "type": "module",
+  "description": "Runs the Lua specs on fengari without a Lua install (CI uses busted). Kept out of the resource root: FiveM's yarn builder installs any root package.json.",
+  "scripts": {
+    "test": "bun run.mjs"
+  },
+  "devDependencies": {
+    "fengari": "0.1.5"
+  }
+}
