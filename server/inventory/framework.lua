@@ -55,6 +55,55 @@ Inventory.RegisterAdapter("codem-inventory", {
     end
 })
 
+-- esx_inventory is the UI of es_extended's own inventory, which keeps one count per item name and no metadata: the
+-- outfit bag works, packed outfits and clothing items are disabled (Inventory.GetWithMetadata). The stack ref is the name.
+local ESX
+
+local function getESXPlayer(src)
+    ESX = ESX or exports["es_extended"]:getSharedObject()
+    return ESX.GetPlayerFromId(src)
+end
+
+local function getESXItemCount(player, itemName)
+    local item = player.getInventoryItem(itemName)
+    return item and tonumber(item.count) or 0
+end
+
+Inventory.RegisterAdapter("esx_inventory", {
+    metadata = false,
+    RegisterUsableItem = Inventory.RegisterFrameworkUsableItem,
+    -- es_extended before 1.16 returns nothing from addInventoryItem / removeInventoryItem: the count tells what happened
+    AddItem = function(src, itemName, count)
+        local player = getESXPlayer(src)
+        if not player or not player.canCarryItem(itemName, count) then
+            return false
+        end
+        local before = getESXItemCount(player, itemName)
+        player.addInventoryItem(itemName, count)
+        return getESXItemCount(player, itemName) == before + count
+    end,
+    GetItems = function(src, itemName)
+        local player = getESXPlayer(src)
+        local count = player and getESXItemCount(player, itemName) or 0
+        if count < 1 then
+            return {}
+        end
+        return { { ref = itemName, count = count, metadata = {} } }
+    end,
+    RemoveItem = function(src, itemName, count)
+        local player = getESXPlayer(src)
+        if not player then
+            return false
+        end
+        local before = getESXItemCount(player, itemName)
+        if before < count then
+            return false
+        end
+        player.removeInventoryItem(itemName, count)
+        return getESXItemCount(player, itemName) == before - count
+    end
+})
+
 -- core_inventory takes the player id as the inventory and has no slot parameter; a stack is addressed by its unique id
 -- ("<item>-<unique string>"), which removeItemExact takes
 Inventory.RegisterAdapter("core_inventory", {
