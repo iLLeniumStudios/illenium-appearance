@@ -127,6 +127,16 @@ end
 
 -- storeIndex: index into Config.Stores when opened at a store (zones, targets, radial); nil uses the default prices
 function OpenShop(config, isPedMenu, shopType, storeIndex)
+    -- Head blend, overlays and tattoos only exist on the freemode peds; addon/story peds would get an empty menu
+    if shopType ~= "clothing" and not client.isPedFreemodeModel(cache.ped) then
+        lib.notify({
+            title = _L("purchase.notFreemode.title"),
+            description = _L("purchase.notFreemode.description"),
+            type = "error",
+            position = Config.NotifyOptions.position
+        })
+        return
+    end
     local store = not isPedMenu and type(storeIndex) == "number" and Config.Stores[storeIndex]
     storeIndex = store and store.type == shopType and storeIndex or nil
     config.storeIndex = storeIndex

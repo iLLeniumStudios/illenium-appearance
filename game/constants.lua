@@ -268,7 +268,9 @@ constants.DATA_CLOTHES = {
             male = {
                 {0, -1}
             },
-            female = {}
+            female = {
+                {0, -1}
+            }
         }
     },
     body = {

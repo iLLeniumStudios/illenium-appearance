@@ -570,8 +570,46 @@ function client.getConfig() return config end
 local isCameraInterpolating
 local currentCamera
 local cameraHandle
+-- Camera being interpolated to; owned by the worker until it becomes cameraHandle
+local pendingCamera
+-- Bumped on every session start/end so interpolation workers from an earlier session abort
+local cameraSession = 0
 -- Free mouse orbit on top of the current preset; every preset change resets it
 local orbit
+
+local function interpolateCamera(camCoords, camPoint)
+    local tmpCamera = CreateCameraWithParams("DEFAULT_SCRIPTED_CAMERA", camCoords.x, camCoords.y, camCoords.z, 0.0, 0.0, 0.0, 49.0, false, 0)
+
+    PointCamAtCoord(tmpCamera, camPoint.x, camPoint.y, camPoint.z)
+    SetCamActiveWithInterp(tmpCamera, cameraHandle, 1000, 1, 1)
+
+    isCameraInterpolating = true
+    pendingCamera = tmpCamera
+    local session = cameraSession
+
+    CreateThread(function()
+        repeat Wait(500)
+        until session ~= cameraSession or (not IsCamInterpolating(cameraHandle) and IsCamActive(tmpCamera))
+        if session ~= cameraSession then
+            -- The menu closed mid-transition: destroyCameras already destroyed tmpCamera (its handle may be reused by now), never adopt it
+            return
+        end
+        DestroyCam(cameraHandle, false)
+        cameraHandle = tmpCamera
+        pendingCamera = nil
+        isCameraInterpolating = false
+    end)
+end
+
+local function destroyCameras()
+    cameraSession = cameraSession + 1
+    orbit = nil
+    RenderScriptCams(false, false, 0, true, true)
+    if cameraHandle and DoesCamExist(cameraHandle) then DestroyCam(cameraHandle, false) end
+    if pendingCamera and DoesCamExist(pendingCamera) then DestroyCam(pendingCamera, false) end
+    cameraHandle = nil
+    pendingCamera = nil
+end
 local function setCamera(key)
     if not isCameraInterpolating then
         orbit = nil
@@ -584,22 +622,10 @@ local function setCamera(key)
         local reverseFactor = reverseCamera and -1 or 1
 
         if cameraHandle then
-            local camCoords = GetOffsetFromEntityInWorldCoords(cache.ped, coords.x * reverseFactor, coords.y * reverseFactor, coords.z * reverseFactor)
+            -- Turning around mirrors the horizontal offset only; height stays above the pivot
+            local camCoords = GetOffsetFromEntityInWorldCoords(cache.ped, coords.x * reverseFactor, coords.y * reverseFactor, coords.z)
             local camPoint = GetOffsetFromEntityInWorldCoords(cache.ped, point.x, point.y, point.z)
-            local tmpCamera = CreateCameraWithParams("DEFAULT_SCRIPTED_CAMERA", camCoords.x, camCoords.y, camCoords.z, 0.0, 0.0, 0.0, 49.0, false, 0)
-
-            PointCamAtCoord(tmpCamera, camPoint.x, camPoint.y, camPoint.z)
-            SetCamActiveWithInterp(tmpCamera, cameraHandle, 1000, 1, 1)
-
-            isCameraInterpolating = true
-
-            CreateThread(function()
-                repeat Wait(500)
-                until not IsCamInterpolating(cameraHandle) and IsCamActive(tmpCamera)
-                DestroyCam(cameraHandle, false)
-                cameraHandle = tmpCamera
-                isCameraInterpolating = false
-            end)
+            interpolateCamera(camCoords, camPoint)
         else
             local camCoords = GetOffsetFromEntityInWorldCoords(cache.ped, coords.x, coords.y, coords.z)
             local camPoint = GetOffsetFromEntityInWorldCoords(cache.ped, point.x, point.y, point.z)
@@ -629,20 +655,7 @@ function client.rotateCamera(direction)
         )
 
         local camPoint = GetOffsetFromEntityInWorldCoords(cache.ped, point.x, point.y, point.z)
-        local tmpCamera = CreateCameraWithParams("DEFAULT_SCRIPTED_CAMERA", camCoords.x, camCoords.y, camCoords.z, 0.0, 0.0, 0.0, 49.0, false, 0)
-
-        PointCamAtCoord(tmpCamera, camPoint.x, camPoint.y, camPoint.z)
-        SetCamActiveWithInterp(tmpCamera, cameraHandle, 1000, 1, 1)
-
-        isCameraInterpolating = true
-
-        CreateThread(function()
-            repeat Wait(500)
-            until not IsCamInterpolating(cameraHandle) and IsCamActive(tmpCamera)
-            DestroyCam(cameraHandle, false)
-            cameraHandle = tmpCamera
-            isCameraInterpolating = false
-        end)
+        interpolateCamera(camCoords, camPoint)
     end
 end
 
@@ -767,6 +780,7 @@ local function wearClothes(data, typeClothes)
     end
 
     TaskPlayAnim(cache.ped, animationsOn.dict, animationsOn.anim, 3.0, 3.0, animationsOn.duration, animationsOn.move, 0, false, false, false)
+    RemoveAnimDict(animationsOn.dict)
 end
 client.wearClothes = wearClothes
 
@@ -791,6 +805,7 @@ local function removeClothes(typeClothes)
     end
 
     TaskPlayAnim(cache.ped, animationsOff.dict, animationsOff.anim, 3.0, 3.0, animationsOff.duration, animationsOff.move, 0, false, false, false)
+    RemoveAnimDict(animationsOff.dict)
 end
 client.removeClothes = removeClothes
 
@@ -830,6 +845,7 @@ function client.startPlayerCustomization(cb, conf)
     config = conf
     reverseCamera = false
     isCameraInterpolating = false
+    cameraSession = cameraSession + 1
 
     setCamera("default")
     SetNuiFocus(true, true)
@@ -849,9 +865,7 @@ function client.startPlayerCustomization(cb, conf)
 end
 
 function client.exitPlayerCustomization(appearance)
-    orbit = nil
-    RenderScriptCams(false, false, 0, true, true)
-    DestroyCam(cameraHandle, false)
+    destroyCameras()
     SetNuiFocus(false, false)
 
     if Config.HideRadar then DisplayRadar(true) end
@@ -882,7 +896,6 @@ function client.exitPlayerCustomization(appearance)
 
     config = nil
     playerAppearance = nil
-    cameraHandle = nil
     currentCamera = nil
     reverseCamera = nil
     isCameraInterpolating = nil
@@ -893,6 +906,13 @@ AddEventHandler("onResourceStop", function(resource)
     if resource == GetCurrentResourceName() then
         SetNuiFocus(false, false)
         SetNuiFocusKeepInput(false)
+        -- Stopped mid-menu: undo the session's camera, radar and ped state
+        if callback then
+            destroyCameras()
+            if Config.HideRadar then DisplayRadar(true) end
+            ClearPedTasksImmediately(cache.ped)
+            SetEntityInvincible(cache.ped, false)
+        end
     end
 end)
 

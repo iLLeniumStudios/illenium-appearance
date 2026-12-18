@@ -324,8 +324,12 @@ local function setPlayerModel(model)
     if type(model) == "string" then model = joaat(model) end
 
     if IsModelInCdimage(model) then
-        RequestModel(model)
-        while not HasModelLoaded(model) do Wait(0) end
+        -- Bounded wait: a model that never streams in must not hang the caller
+        local ok = pcall(lib.requestModel, model, 10000)
+        if not ok then
+            print(("^3[illenium-appearance] Model %s failed to load; keeping the current model.^0"):format(model))
+            return cache.ped
+        end
 
         SetPlayerModel(cache.playerId, model)
         -- SetPlayerModel replaces the player ped; wait until ox_lib's cache.ped points to the new ped
@@ -351,14 +355,17 @@ end
 
 local function setPedHeadBlend(ped, headBlend)
     if headBlend and isPedFreemodeModel(ped) then
-        SetPedHeadBlendData(ped, headBlend.shapeFirst, headBlend.shapeSecond, headBlend.shapeThird, headBlend.skinFirst, headBlend.skinSecond, headBlend.skinThird, tofloat(headBlend.shapeMix or 0), tofloat(headBlend.skinMix or 0), tofloat(headBlend.thirdMix or 0), false)
+        SetPedHeadBlendData(ped, headBlend.shapeFirst or 0, headBlend.shapeSecond or 0, headBlend.shapeThird or 0, headBlend.skinFirst or 0, headBlend.skinSecond or 0, headBlend.skinThird or 0, tofloat(headBlend.shapeMix or 0), tofloat(headBlend.skinMix or 0), tofloat(headBlend.thirdMix or 0), false)
     end
 end
 
 local function setPedFaceFeatures(ped, faceFeatures)
     if faceFeatures then
         for k, v in pairs(constants.FACE_FEATURES) do
-            SetPedFaceFeature(ped, k-1, tofloat(faceFeatures[v]))
+            local value = faceFeatures[v]
+            if value then
+                SetPedFaceFeature(ped, k-1, tofloat(value))
+            end
         end
     end
 end
@@ -367,15 +374,17 @@ local function setPedHeadOverlays(ped, headOverlays)
     if headOverlays then
         for k, v in pairs(constants.HEAD_OVERLAYS) do
             local headOverlay = headOverlays[v]
-            SetPedHeadOverlay(ped, k-1, headOverlay.style, tofloat(headOverlay.opacity))
+            if headOverlay and headOverlay.style then
+                SetPedHeadOverlay(ped, k-1, headOverlay.style, tofloat(headOverlay.opacity or 0))
+            end
 
-            if headOverlay.color then
+            if headOverlay and headOverlay.color then
                 local colorType = 1
                 if v == "blush" or v == "lipstick" or v == "makeUp" then
                     colorType = 2
                 end
 
-                SetPedHeadOverlayColor(ped, k-1, colorType, headOverlay.color, headOverlay.secondColor)
+                SetPedHeadOverlayColor(ped, k-1, colorType, headOverlay.color, headOverlay.secondColor or 0)
             end
         end
     end
@@ -513,12 +522,13 @@ local function getPedTattoos()
     return PED_TATTOOS
 end
 
+-- add/remove receive the full resulting list; keep the player's cache in sync with what is applied
 local function addPedTattoo(ped, tattoos)
-    setTattoos(ped, tattoos)
+    setPedTattoos(ped, tattoos)
 end
 
 local function removePedTattoo(ped, tattoos)
-    setTattoos(ped, tattoos)
+    setPedTattoos(ped, tattoos)
 end
 
 local function setPreviewTattoo(ped, tattoos, tattoo)

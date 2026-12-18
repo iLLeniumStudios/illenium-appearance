@@ -21,11 +21,19 @@ local function getSharedGroup(namespace, name)
 end
 
 local function getRankInputValues(rankList)
+    local levels = {}
+    for level in pairs(rankList) do
+        levels[#levels + 1] = level
+    end
+    table.sort(levels, function(a, b)
+        return tonumber(a) < tonumber(b)
+    end)
+
     local rankValues = {}
-    for k, v in pairs(rankList) do
-        rankValues[#rankValues + 1] = {
-            label = v.name,
-            value = k
+    for i = 1, #levels do
+        rankValues[i] = {
+            label = rankList[levels[i]].name,
+            value = levels[i]
         }
     end
     return rankValues

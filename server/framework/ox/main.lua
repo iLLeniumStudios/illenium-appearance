@@ -76,9 +76,7 @@ function Framework.IsBoss(playerId, type)
 end
 
 function Framework.SaveAppearance(appearance, charId)
-    Database.PlayerSkins.UpdateActiveField(charId, 0)
-    Database.PlayerSkins.DeleteByModel(charId, appearance.model)
-    Database.PlayerSkins.Add(charId, appearance.model, json.encode(appearance), 1)
+    Database.PlayerSkins.SaveActive(charId, appearance.model, json.encode(appearance))
 end
 
 function Framework.GetAppearance(charId, model)

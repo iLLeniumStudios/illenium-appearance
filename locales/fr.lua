@@ -3,7 +3,7 @@ Locales["fr"] = {
         modal = {
             save = {
                 title = "Enregistrer",
-                description = "tu resteras moche"
+                description = "Vos modifications seront enregistrées"
             },
             exit = {
                 title = "Quitter",

@@ -116,6 +116,24 @@ function LoadJobOutfit(oData)
         end
     end
 
+    -- Watch
+    if data["watch"] ~= nil then
+        if data["watch"].item ~= -1 and data["watch"].item ~= 0 then
+            SetPedPropIndex(ped, 6, data["watch"].item, data["watch"].texture, true)
+        else
+            ClearPedProp(ped, 6)
+        end
+    end
+
+    -- Bracelet
+    if data["bracelet"] ~= nil then
+        if data["bracelet"].item ~= -1 and data["bracelet"].item ~= 0 then
+            SetPedPropIndex(ped, 7, data["bracelet"].item, data["bracelet"].texture, true)
+        else
+            ClearPedProp(ped, 7)
+        end
+    end
+
     local length = 0
     for _ in pairs(data) do
         length = length + 1
@@ -136,7 +154,7 @@ RegisterNetEvent("illenium-appearance:client:openOutfitMenu", function()
     OpenMenu(nil, "outfit")
 end)
 
-RegisterNetEvent("illenium-apearance:client:outfitsCommand", function(isJob)
+RegisterNetEvent("illenium-appearance:client:outfitsCommand", function(isJob)
     local outfits = GetPlayerJobOutfits(isJob)
     TriggerEvent("illenium-appearance:client:openJobOutfitsMenu", outfits)
 end)

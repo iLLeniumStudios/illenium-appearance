@@ -355,6 +355,10 @@ Locales["en"] = {
         }
     },
     purchase = {
+        notFreemode = {
+            title = "Unavailable",
+            description = "This shop is only available for freemode characters"
+        },
         tattoo = {
             success = {
                 title = "Success",

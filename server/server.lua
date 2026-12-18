@@ -763,6 +763,16 @@ RegisterNetEvent("illenium-appearance:server:ChangeRoutingBucket", function()
     if routingBuckets[src] then
         return
     end
+    -- Only new characters (no saved appearance yet) may enter the private creation bucket
+    local citizenID = Framework.GetPlayerID(src)
+    if not citizenID then
+        return
+    end
+    -- ESX may store an empty skin ('{}') for new characters: only an appearance with a model counts as saved
+    local savedAppearance = Framework.GetAppearance(citizenID)
+    if type(savedAppearance) == "table" and savedAppearance.model then
+        return
+    end
     routingBuckets[src] = GetPlayerRoutingBucket(src)
     SetPlayerRoutingBucket(src, src)
 end)
@@ -836,11 +846,11 @@ end
 
 if Config.EnableJobOutfitsCommand then
     lib.addCommand("joboutfits", { help = _L("commands.joboutfits.title"), }, function(source)
-        TriggerClientEvent("illenium-apearance:client:outfitsCommand", source, true)
+        TriggerClientEvent("illenium-appearance:client:outfitsCommand", source, true)
     end)
 
     lib.addCommand("gangoutfits", { help = _L("commands.gangoutfits.title"), }, function(source)
-        TriggerClientEvent("illenium-apearance:client:outfitsCommand", source)
+        TriggerClientEvent("illenium-appearance:client:outfitsCommand", source)
     end)
 end
 
