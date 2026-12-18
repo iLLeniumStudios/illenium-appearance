@@ -5,7 +5,7 @@ All notable changes to illenium-appearance are documented here. The format follo
 
 ## [Unreleased]
 
-## [6.0.0]
+## [6.0.0] - 2026-12-18
 
 6.0.0 is a major release: saves are now validated on the server, shop purchases require a store by default, a server
 event was removed and new tables and columns are added. Read [MIGRATION.md](MIGRATION.md) before upgrading from 5.x.
@@ -24,8 +24,9 @@ event was removed and new tables and columns are added. Read [MIGRATION.md](MIGR
   `allowAppearanceEdit`; server local event `shopPurchased`.
 - Switchable UI variants: `web/dist/index.html` loader, `Config.UI` / `setr illenium-appearance:ui`; ships `default`,
   `chase` (port of chase5m/illenium-appearance, MIT) and `murderface` (port of fruitmob/murderface-appearance, MIT).
-- Clothing as inventory items (`Config.ClothingItems`, off by default) with adapters for ox_inventory, qb-inventory,
-  qs-inventory, core_inventory, codem-inventory and esx_inventory (outfit bag only); `/clothing` menu and wardrobe.
+- Clothing as inventory items (`Config.ClothingItems`, off by default; item `illenium_clothing`) with adapters for
+  ox_inventory, qb-inventory, qs-inventory, core_inventory, codem-inventory and esx_inventory (outfit bag only);
+  `/clothing` menu and wardrobe.
 - Outfit bag and packed outfit items (`Config.OutfitBag`).
 - Outfits: rename, delete confirmation, share with a nearby player (`Config.OutfitSharing`), hair and makeup in outfits
   (`Config.OutfitsIncludeHairAndMakeup`), outfits inside the editor (`Config.OutfitsInEditor`), starter outfits
@@ -39,10 +40,12 @@ event was removed and new tables and columns are added. Read [MIGRATION.md](MIGR
   thumbnails (`Config.Thumbnails`, local files or uz_AutoShot), camera key light, poses, ped turn, orbit tilt and eased
   open/close (`Config.CameraLight`, `CameraPoses`, `CameraTurnPed`, `CameraEaseDuration`).
 - Clothing collection natives keep saved looks stable when addon packs change.
-- Game data up to build 3717: +32 Chop Shop tattoos, +14 hair fades, +55 peds (Bottom Dollar Bounties, Agents of
-  Sabotage, Money Fronts, A Safehouse in the Hills).
+- Game data up to build 3889: +32 Chop Shop tattoos, +14 hair fades, +64 peds (Bottom Dollar Bounties, Agents of
+  Sabotage, Money Fronts, A Safehouse in the Hills, The Kortz Center Heist).
 - Locales: Hebrew (#453, TickerDev), Turkish (#474, IRedScarface), Portuguese (#415, cosminwindox), Polish (#416,
   userMacieG), Japanese (#519, Acc-Off); missing locales loaded in fxmanifest (#465, solareon).
+- Every string translated in all 19 locales (machine-assisted; native-speaker corrections welcome); a key parity check
+  runs in CI.
 - `shared/defaults.lua` fills settings missing from older `shared/config.lua` files.
 - Missing tables are created and new columns migrated at startup from `sql/`; startup check for missing tables/columns.
 - Lua spec suite (`tests/`, busted on Lua 5.4 in CI, or fengari via Bun).
@@ -62,6 +65,7 @@ event was removed and new tables and columns are added. Read [MIGRATION.md](MIGR
 - UI rebuilt on React 19 / Vite 8 (illenium-appearance-source 7140b1c..03619ab).
 - `oxmysql` and `ox_lib` declared as dependencies (#451, azery12356).
 - Locale updates: Czech (#505, zdenda142).
+- CI runs on GitHub Actions (lint, Lua tests, releases); Tekton removed.
 
 ### Fixed
 
