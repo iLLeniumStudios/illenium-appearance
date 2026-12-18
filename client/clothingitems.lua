@@ -9,12 +9,20 @@ local ID_KEYS = { component = "component_id", prop = "prop_id" }
 -- appearanceSettings.clothingItems for the open editor (contract ClothingItemsSettings), nil when the ped model has none.
 -- Blocking (server callback): call from NUI callbacks.
 function client.getClothingItemsSettings(ped)
-    if not settings.enabled then
+    if not settings.enabled or not client.hasItemInventory() then
         return
     end
     local model = client.getPedModel(ped)
     local freePieces = settings.freePieces[model]
-    local ownedSlots = freePieces and lib.callback.await("illenium-appearance:server:getClothingItems", false, model)
+    if not freePieces then
+        return
+    end
+    -- Called from NUI callbacks: a failing server callback (not registered, timed out) must still let them answer
+    local ok, ownedSlots = pcall(lib.callback.await, "illenium-appearance:server:getClothingItems", false, model)
+    if not ok then
+        print(("^3[illenium-appearance] Clothing items unavailable: %s^0"):format(tostring(ownedSlots)))
+        return
+    end
     if not ownedSlots then
         return
     end
@@ -68,6 +76,17 @@ if not settings.enabled then return end
 -- The clothing editor limited to what the character owns; saves through the free save rules (owned or free pieces only)
 local function openWardrobe()
     if client.isAppearanceLocked() then
+        return
+    end
+    -- Same checks as /reloadskin: never while cuffed, dead, in a vehicle or falling (the editor makes the ped invincible
+    -- and clears its tasks on exit)
+    if not client.hasItemInventory() or Framework.CheckPlayerMeta() or cache.vehicle or IsPedFalling(cache.ped) then
+        lib.notify({
+            title = _L("clothingItems.menu.title"),
+            description = _L("clothingItems.menu.wardrobeBlocked"),
+            type = "error",
+            position = Config.NotifyOptions.position
+        })
         return
     end
     local config = GetDefaultConfig()

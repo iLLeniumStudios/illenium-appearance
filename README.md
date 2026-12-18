@@ -27,6 +27,10 @@ The framework is detected once at startup, in this order: `qbx_core`, `ox_core`,
 - One of the frameworks above
 - [ox_target](https://github.com/overextended/ox_target) or [qb-target](https://github.com/qbcore-fivem/qb-target) (Optional)
 
+## Updating
+
+`shared/defaults.lua` gives every setting added to `shared/config.lua` since v5.7.0 its shipped value when your config file does not have it, so a `shared/config.lua` kept from an older version still starts and behaves like the defaults (for example `Config.PurchaseRequiresStore = true`). Values your config sets are never changed; for settings tables (`Config.ClothingItems`, `Config.Thumbnails`, ...) only missing keys are added. Compare your file with the new `shared/config.lua` to see and change the new settings.
+
 ## Framework notes
 
 ### Qbox
@@ -112,6 +116,18 @@ Not provided: the `skinchanger` `GetData` / `GetMaxVals` / `Change` exports and 
   - Starter outfits offered during character creation (`Config.StarterOutfits`): members of `adminGroup` add their current look or delete entries with `/starteroutfits`; import `sql/starter_outfits.sql`
   - "Random outfit" button: random legs, shoes, undershirt and top, a hat and glasses by chance, only in sections the menu edits, respecting blacklists, whitelists and the tracker (`Config.RandomOutfit`)
   - Face codes (`Config.FaceImportExport`): copy the face (heritage, features, overlays, hair, eyes) as text and paste it back, in character creation, the surgeon and the ped menu
+
+## UI variants
+
+The menu UI is chosen per server. `web/dist/index.html` is a loader that opens the variant in `web/dist/<variant>/`:
+
+- `Config.UI = "default"` in `shared/config.lua`, or the replicated convar `setr illenium-appearance:ui <variant>` in `server.cfg` (it takes priority over `Config.UI`). An unknown variant falls back to `default`.
+- Shipped variants:
+  - `default`: the illenium-appearance UI.
+  - `chase`: ported from [chase5m/illenium-appearance](https://github.com/chase5m/illenium-appearance) (MIT; `web/dist/chase/LICENSE` and `NOTICE`).
+  - `murderface`: ported from [fruitmob/murderface-appearance](https://github.com/fruitmob/murderface-appearance) (MIT; `web/dist/murderface/LICENSE` and `NOTICE`).
+- Optional features (orbit camera, random outfit, thumbnails, clothing items, ...) are used only when the config enables them and the running variant reports support for them; a variant that lacks one simply does not show it.
+- The UI sources and the NUI contract for custom variants are in [illenium-appearance-source](https://github.com/iLLeniumStudios/illenium-appearance-source) (`docs/nui-contract.md`). A custom variant goes in its own `web/dist/<name>/` folder.
 
 ## Permission gates (peds, blacklist, whitelist)
 
@@ -222,7 +238,10 @@ local stored = appearanceResource:getPlayerAppearance("ABC12345")
 -- Validates and saves a full appearance for the player's current character, then puts it on the ped.
 -- An optional editor the player has open is closed without saving first; during character creation the ped is left alone
 -- (the player's creation save follows).
--- Returns true, or false and a reason: "no_player", "no_character", "invalid_appearance", "too_large".
+-- With Config.ClothingItems the look is stored whole: pieces the player holds as items are taken out of the inventory,
+-- owned pieces it replaces go back to the inventory, any other piece is worn without being owned (lost once replaced).
+-- For temporary looks (uniforms, prison clothes) prefer setRequiredAppearance, which never touches the saved look.
+-- Returns true, or false and a reason: "no_player", "no_character", "invalid_appearance", "too_large", "save_failed".
 local ok, reason = appearanceResource:setPlayerAppearance(source, appearance)
 
 -- Forces pieces on the player's current character until cleared, e.g. a prison uniform. Any section may be left out
@@ -279,7 +298,7 @@ When `qs-inventory` is started, the editor calls its `setInClothing(true)` expor
 
 ## Outfit bag
 
-With `Config.OutfitBag.enabled = true`, using the `item` (default `outfit_bag`) opens the player outfit menu anywhere. Set `outfitItem` (e.g. `"packed_outfit"`) to add "Pack Outfit" to the outfit menu: it gives an item holding a copy of a saved outfit's clothes, and using that item puts them on (hair and makeup stay as they are). The inventory is detected automatically; set `Config.Inventory` when more than one is installed.
+With `Config.OutfitBag.enabled = true`, using the `item` (default `outfit_bag`) opens the player outfit menu anywhere. Set `outfitItem` (e.g. `"packed_outfit"`) to add "Pack Outfit" to the outfit menu: it gives an item holding a copy of a saved outfit's clothes, and using that item puts them on (hair and makeup stay as they are). Packing needs the `item` in the inventory when one is set. The inventory is detected automatically (the first one started); set `Config.Inventory` when more than one is installed.
 
 ox_inventory (`ox_inventory/data/items.lua`; `consume = 0` is required, it makes ox_inventory report the use to illenium-appearance without removing the item):
 
@@ -323,7 +342,8 @@ With `Config.ClothingItems.enabled = true` every piece of clothing (one drawable
 - **Using an item** puts it on (only for the model it was made for); the piece worn before goes back to the inventory. `/clothing` (`Config.ClothingItems.command`) lists the worn pieces to take off and opens the **wardrobe**: the clothing editor limited to owned and free pieces (also in the outfit menus).
 - **Outfits and every other free save** (outfit menu, outfit bag, `qb-clothing` / `esx_skin` menus of other resources) keep a changed piece only when it is free or in the inventory (it is then taken out); the rest stays as it was and the player is told which pieces are missing. Job and gang uniforms are never saved, so they need no items.
 - **Character creation and the ped menu** stay free. With `grantOnCreation` the pieces picked in creation are owned; otherwise they are worn but disappear once replaced. With `ownExistingClothes` (default) a character seen for the first time owns what it wears, so enabling the feature on a live server takes nothing away.
-- **Dropping or trading** only concerns items in the inventory, never worn pieces: take a piece off first. Saves by other resources or admins (`setPlayerAppearance`) that replace an owned worn piece are reconciled at the next save or login: the piece goes back to the inventory.
+- **Dropping or trading** only concerns items in the inventory, never worn pieces: take a piece off first. Saves by other resources or admins through the `setPlayerAppearance` server export take matching items out of the inventory and give replaced owned pieces back; other writes that replace an owned worn piece are reconciled at the next save or login: the piece goes back to the inventory.
+- **Blacklists and whitelists** (global and per store) also apply on the server: a clothing shop does not sell pieces its editor would hide from the player.
 
 ox_inventory (`ox_inventory/data/items.lua`; `consume = 0` is required: illenium-appearance takes the item out itself, only when the piece was put on). Identical pieces stack:
 
@@ -355,7 +375,7 @@ qs-inventory and core_inventory ship their own clothing-as-items systems: keep t
 
 With `Config.Thumbnails.enabled = true`, the menu shows images of the drawables of every component and prop: a strip around the current drawable and a grid of all of them. Only the freemode peds (`mp_m_freemode_01`, `mp_f_freemode_01`) have thumbnails. A missing image falls back to the drawable number, so a partial image set works.
 
-**Images inside this resource** (`source = "url"`, the default `url`): put them in `thumbnails/<gender>/<type>/<id>/<drawable>_<texture>.webp` in the resource folder, e.g. `thumbnails/male/component/11/5_0.webp` for male top 5 and `thumbnails/female/prop/0/12_0.webp` for female hat 12. `.webp`, `.png` and `.jpg` are served (change the extension in `url`). With `perTexture = false` (default) only `<drawable>_0` images are needed. Restart the resource after adding images: FiveM only serves files that existed when the resource started.
+**Images inside this resource** (`source = "url"`, the default `url`): put them in `thumbnails/<gender>/<type>/<id>/<drawable>_<texture>.webp` in the resource folder, e.g. `thumbnails/male/component/11/5_0.webp` for male top 5 and `thumbnails/female/prop/0/12_0.webp` for female hat 12. Every file in `thumbnails/` is served, so `.png` or `.jpg` work too (change the extension in `url`). With `perTexture = false` (default) only `<drawable>_0` images are needed. Restart the resource after adding images: FiveM only serves files that existed when the resource started.
 
 **Another location**: any URL template works, e.g. another resource's `https://cfx-nui-my_images/clothes/{gender}/{id}/{drawable}.png`. Tokens: `{resource}`, `{gender}` (`male`/`female`), `{type}` (`component`/`prop`), `{id}`, `{drawable}`, `{texture}`, `{textureSuffix}` (`""` for texture 0, else `_<texture>`). Only point it at images you are allowed to use.
 
@@ -372,6 +392,16 @@ illenium-appearance reads the folder and format through uz_AutoShot's `getShotsB
 
 https://streamable.com/qev2h7
 
+## Tests
+
+`tests/spec` holds unit specs for the server logic: save validation and save rules, shop purchases with the store check, the tattoo ledger, clothing items, outfits (save, rename, codes, sharing) and permission gates. `tests/support/cfx.lua` loads the resource's real shared and server files into a fake FiveM server with stubbed natives, ox_lib, an in-memory oxmysql, ox_inventory and the framework cores. No game or database is needed.
+
+- With [busted](https://lunarmodules.github.io/busted/) on Lua 5.4 (what CI runs, `.github/workflows/lua-tests.yml`): run `busted` from the repository root.
+- Without Lua, with [Bun](https://bun.sh): `cd tests && bun install && bun run test` runs the same specs on fengari, a Lua VM in JavaScript. Pass part of a file name to run only some specs, e.g. `bun run test clothing`.
+- With only a Lua 5.3 / 5.4 interpreter: `lua tests/support/run_specs.lua tests/spec/validation_spec.lua` (list the spec files).
+
+`tests/package.json` sits in `tests/` on purpose: FiveM's yarn builder runs `yarn install` for any resource that has a `package.json` at its root.
+
 ## Documentation
 
 Read the docs here: https://docs.illenium.dev
@@ -380,7 +410,8 @@ Read the docs here: https://docs.illenium.dev
 - Original Script: https://github.com/pedr0fontoura/fivem-appearance
 - Tattoo's Support: https://github.com/franfdezmorales/fivem-appearance
 - Last Maintained Fork for QB: https://github.com/mirrox1337/aj-fivem-appearance
-- Shop-scoped appearance saves: https://github.com/ma3iich/pure_appearance (MIT); save validation ideas: https://github.com/Heritage-RP/hrp-illenium-appearance
+- Shop-scoped appearance saves: https://github.com/ma3iich/pure_appearance (MIT); save validation ideas and the Lua test environment approach: https://github.com/Heritage-RP/hrp-illenium-appearance (MIT, DrHurel)
 - Camera ideas (key light, tilt, ped turn, poses): https://github.com/B0STRA/bostra_appearance and https://github.com/WolfForce-azo/wf_appearance (MIT); camera ease: https://github.com/nexdonk/illenium-appearance (MIT)
 - Thumbnail capture: https://github.com/uz-scripts/uz_AutoShot (Apache-2.0, used as an optional separate resource)
 - Random outfit: ported from https://github.com/Heritage-RP/hrp-illenium-appearance (621be2f, DrHurel, MIT); starter outfits idea: https://github.com/MasiahTech/Citgo-Appearance-V2; face code idea: https://github.com/sylvair/illenium-appearance-x-FiveMFaces (both reimplemented)
+- UI variants: `chase` ported from https://github.com/chase5m/illenium-appearance (MIT, see `web/dist/chase/LICENSE` and `NOTICE`); `murderface` ported from https://github.com/fruitmob/murderface-appearance (MIT, see `web/dist/murderface/LICENSE` and `NOTICE`)

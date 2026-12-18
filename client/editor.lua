@@ -115,7 +115,7 @@ local function getOutfitList(playerOutfits)
     end
     addWorkOutfits(list, true, model)
     addWorkOutfits(list, false, model)
-    return { outfits = list, saved = #playerOutfits, max = Config.MaxOutfits or 100 }
+    return { outfits = list, saved = #playerOutfits, max = Config.MaxOutfits }
 end
 
 local function isOutfitsPanelOpen(config)
@@ -153,7 +153,7 @@ end
 
 RegisterNUICallback("appearance_get_outfits", function(_, cb)
     if not isOutfitsPanelOpen(client.getConfig()) then
-        cb({ outfits = {}, saved = 0, max = Config.MaxOutfits or 100 })
+        cb({ outfits = {}, saved = 0, max = Config.MaxOutfits })
         return
     end
     cb(getOutfitList(lib.callback.await("illenium-appearance:server:getOutfits", false) or {}))
@@ -167,6 +167,8 @@ RegisterNUICallback("appearance_apply_outfit", function(data, cb)
         cb(false)
         return
     end
+    -- The answer comes with every clothes toggle on: slots the outfit leaves alone get back what was taken off
+    client.restoreRemovedClothes()
     applyOutfit(entry.outfit, config)
     cb(getAppearanceUpdate())
 end)
@@ -182,7 +184,7 @@ RegisterNUICallback("appearance_save_outfit", function(data, cb)
     end
 
     if not isOutfitsPanelOpen(client.getConfig()) or type(data) ~= "table" then
-        cb({ success = false, error = "invalid", outfits = {}, saved = 0, max = Config.MaxOutfits or 100 })
+        cb({ success = false, error = "invalid", outfits = {}, saved = 0, max = Config.MaxOutfits })
         return
     end
 
@@ -344,19 +346,21 @@ RegisterNUICallback("appearance_random_outfit", function(_, cb)
         cb(getAppearanceUpdate())
         return
     end
+    -- The answer comes with every clothes toggle on: slots left alone get back what was taken off
+    client.restoreRemovedClothes()
     local ped = cache.ped
     local options = Config.RandomOutfit
     local topChanged = false
-    for _, componentId in ipairs(options.components or {}) do
+    for _, componentId in ipairs(options.components) do
         -- The arms (3) belong to the top: Config.AutoArms picks them below
         if componentId ~= 3 and isComponentEditable(config, componentId) then
             randomizeComponent(ped, componentId)
             topChanged = topChanged or componentId == 11
         end
     end
-    for _, propId in ipairs(options.props or {}) do
+    for _, propId in ipairs(options.props) do
         if isPropEditable(config, propId) then
-            randomizeProp(ped, propId, options.propChance or 0.35)
+            randomizeProp(ped, propId, options.propChance)
         end
     end
     if topChanged then

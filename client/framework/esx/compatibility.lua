@@ -26,6 +26,10 @@ end)
 RegisterNetEvent("skinchanger:loadSkin2", function(ped, skin)
     if not skin.model then skin.model = "mp_m_freemode_01" end
     client.setPedAppearance(ped, skin)
+    if ped == cache.ped then
+        -- Required pieces (server export setRequiredAppearance) stay on top of the loaded skin
+        client.reapplyRequiredAppearance("skinchanger")
+    end
     Framework.CachePed()
 end)
 
@@ -43,9 +47,11 @@ end)
 
 local function LoadSkin(skin, cb)
     if type(skin) == "table" and skin.model then
-        client.setPlayerAppearance(skin)
+        -- Puts the required pieces back on top and fires appearanceApplied
+        client.applyPlayerAppearance(skin, "skinchanger")
     else -- add validation invisible when failed registration (maybe server restarted when apply skin)
         SetInitialClothes(Config.InitialPlayerClothes[Framework.GetGender(true)])
+        client.reapplyRequiredAppearance("skinchanger")
     end
     -- es_extended restores the weapon loadout on it once the player is loaded
     TriggerEvent("skinchanger:modelLoaded")
@@ -69,6 +75,10 @@ AddEventHandler("skinchanger:loadDefaultModel", function(loadMale, cb)
 end)
 
 local function loadClothes(_, clothes)
+    -- Like the qb outfit events: a required appearance keeps duty / job clothes off
+    if client.isAppearanceLocked() then
+        return
+    end
     local components = Framework.ConvertComponents(clothes, client.getPedComponents(cache.ped))
     local props = Framework.ConvertProps(clothes, client.getPedProps(cache.ped))
 

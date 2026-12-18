@@ -139,10 +139,13 @@ function InitializeCharacter(gender, onSubmit, onCancel)
     end, config)
 end
 
+local FREEMODE_ONLY_SHOPS = { barber = true, tattoo = true, surgeon = true }
+
 -- storeIndex: index into Config.Stores when opened at a store (zones, targets, radial); nil uses the default prices
 function OpenShop(config, isPedMenu, shopType, storeIndex)
-    -- Head blend, overlays and tattoos only exist on the freemode peds; addon/story peds would get an empty menu
-    if shopType ~= "clothing" and not client.isPedFreemodeModel(cache.ped) then
+    -- Head blend, overlays and tattoos only exist on the freemode peds; addon/story peds would get an empty menu. The
+    -- clothing shop and the full menu (ped selection, e.g. qb-clothing:client:openMenu) work on any ped
+    if not isPedMenu and FREEMODE_ONLY_SHOPS[shopType] and not client.isPedFreemodeModel(cache.ped) then
         lib.notify({
             title = _L("purchase.notFreemode.title"),
             description = _L("purchase.notFreemode.description"),
@@ -157,7 +160,17 @@ function OpenShop(config, isPedMenu, shopType, storeIndex)
     -- Config.ClothingItems: the clothing shop sells pieces; the ped menu is free
     config.clothingItemsMode = isPedMenu and "free" or "shop"
 
-    lib.callback("illenium-appearance:server:hasMoney", false, function(hasMoney, money)
+    lib.callback("illenium-appearance:server:hasMoney", false, function(hasMoney, money, reason)
+        -- Config.PurchaseRequiresStore: refuse up front instead of after the player edited everything
+        if not hasMoney and not isPedMenu and reason == "notAtStore" then
+            lib.notify({
+                title = _L("purchase.store.notAtStore.title"),
+                description = _L("purchase.store.notAtStore.description"),
+                type = "error",
+                position = Config.NotifyOptions.position
+            })
+            return
+        end
         if not hasMoney and not isPedMenu then
             lib.notify({
                 title = "Cannot Enter Shop",
@@ -762,7 +775,7 @@ function OpenMenu(isPedMenu, menuType, menuData, storeIndex)
             menu = shareOutfitMenuID
         }, "share")
     end
-    if Config.ClothingItems.enabled then
+    if Config.ClothingItems.enabled and client.hasItemInventory() then
         -- client/clothingitems.lua: the editor with the pieces the character owns
         outfitMenuItems[#outfitMenuItems + 1] = WithOutfitIcon({
             title = _L("clothingItems.menu.wardrobe"),
@@ -780,7 +793,8 @@ function OpenMenu(isPedMenu, menuType, menuData, storeIndex)
         description = _L("outfits.import.description"),
         event = "illenium-appearance:client:importOutfitCode"
     }, "import")
-    if Config.OutfitBag.enabled and Config.OutfitBag.outfitItem then
+    -- The server only packs outfits with a supported inventory (Config.Inventory)
+    if Config.OutfitBag.enabled and Config.OutfitBag.outfitItem and client.hasItemInventory() then
         RegisterOutfitListMenu(packOutfitMenuID, mainMenuID, _L("outfits.pack.title"), outfits, "pack", function(outfit)
             TriggerServerEvent("illenium-appearance:server:packOutfit", outfit.id)
         end)

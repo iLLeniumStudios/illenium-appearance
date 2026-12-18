@@ -50,7 +50,7 @@ Config.OutfitsInEditor = false -- Saved and job / gang outfits listed inside the
 Config.StarterOutfits = { enabled = false, command = "starteroutfits", adminGroup = "group.admin" } -- Outfits offered during character creation; members of `adminGroup` (ace principal) curate them in-game with /`command` from their current look. Needs sql/starter_outfits.sql
 Config.OutfitsIncludeHairAndMakeup = false -- Saved player outfits also store hair and the head overlays below (freemode peds only); outfits saved without them keep the current hair / makeup
 Config.OutfitHeadOverlays = { "beard", "eyebrows", "chestHair", "makeUp", "blush", "lipstick" } -- Head overlays saved with outfits when OutfitsIncludeHairAndMakeup is on (skin traits like ageing or blemishes are left out)
-Config.OutfitSharing = { enabled = true, distance = 8.0, timeout = 60 } -- Share a saved outfit with a player within `distance` metres, who has `timeout` seconds to accept
+Config.OutfitSharing = { enabled = true, distance = 8.0, timeout = 60, cooldown = 30 } -- Share a saved outfit with a player within `distance` metres, who has `timeout` seconds to accept; after a decline or expiry the same sender waits `cooldown` seconds before offering that player another outfit
 Config.OutfitMenuIconColors = { shop = "#4dabf7", change = "#69db7c", update = "#ffd43b", save = "#69db7c", rename = "#a5d8ff", share = "#da77f2", code = "#74c0fc", import = "#74c0fc", pack = "#ffa94d", delete = "#ff6b6b", work = "#4dabf7", civilian = "#adb5bd" } -- Icon colours of the outfit menus (any CSS colour); false uses the menu's default colour
 
 Config.Inventory = "auto" -- Inventory used for items: "auto" (first one running), "ox_inventory", "qb-inventory", "qs-inventory", "core_inventory" or "codem-inventory"

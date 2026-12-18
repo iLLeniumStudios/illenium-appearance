@@ -56,18 +56,20 @@ exports("getPlayerAppearance", function(target, model)
     return Framework.GetAppearance(citizenID, model)
 end)
 
----Saves a full appearance for a player's current character and puts it on the player ped.
----Returns true, or false and a reason ("no_player", "no_character", "invalid_appearance", "too_large").
+---Saves a full appearance for a player's current character and puts the stored (sanitized) look on the player ped.
+---With Config.ClothingItems, pieces the player holds as items are taken from the inventory and owned pieces it
+---replaces go back to it (README "Clothing items").
+---Returns true, or false and a reason ("no_player", "no_character", "invalid_appearance", "too_large", "save_failed").
 exports("setPlayerAppearance", function(playerId, appearance)
     local src = getPlayerSource(playerId)
     if not src then
         return false, "no_player"
     end
-    local ok, err = Validation.SaveTrusted(src, appearance)
+    local ok, err, stored = Validation.SaveTrusted(src, appearance)
     if not ok then
         return false, err
     end
-    TriggerClientEvent("illenium-appearance:client:setPlayerAppearance", src, appearance)
+    TriggerClientEvent("illenium-appearance:client:setPlayerAppearance", src, stored)
     return true
 end)
 

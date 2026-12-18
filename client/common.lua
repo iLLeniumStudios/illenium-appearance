@@ -1,3 +1,8 @@
+-- Whether the server found a supported inventory (Config.Inventory); item features (outfit bag, clothing items) need it
+function client.hasItemInventory()
+    return GlobalState["illenium-appearance:inventory"] == true
+end
+
 function CheckDuty()
     return not Config.OnDutyOnlyClothingRooms or (Config.OnDutyOnlyClothingRooms and client.job.onduty)
 end

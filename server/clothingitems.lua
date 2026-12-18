@@ -9,6 +9,8 @@ ClothingItems = {}
 
 local settings = Config.ClothingItems
 local inventory = settings.enabled and Inventory.Get()
+-- Replicated to the clients: item features (clothing items, outfit bag) only show while a supported inventory runs
+GlobalState["illenium-appearance:inventory"] = (settings.enabled or Config.OutfitBag.enabled) and Inventory.Get() ~= false
 
 local FREEMODE_MODELS = { mp_m_freemode_01 = true, mp_f_freemode_01 = true }
 local VALID_PROP_IDS = { [0] = true, [1] = true, [2] = true, [6] = true, [7] = true }
@@ -157,22 +159,96 @@ local function getSlotRule(model, kind, id)
     return slots and slots[id]
 end
 
+-- "slot" when every piece of the slot is free (no prop, [id] = true), "drawable" when the drawable is listed, else false
 local function isFree(piece)
     if piece.kind == "prop" and piece.drawable < 0 then
-        return true
+        return "slot"
     end
     local rule = getSlotRule(piece.model, piece.kind, piece.id)
     if rule == true then
-        return true
+        return "slot"
     end
     if type(rule) == "table" then
         for i = 1, #rule do
             if rule[i] == piece.drawable then
-                return true
+                return "drawable"
             end
         end
     end
     return false
+end
+
+-- Config.Blacklist / Config.Whitelist and the store's own lists, as the client applies them (game/customization.lua
+-- getBlacklistSettings): pieces the editor hides cannot be bought. Freemode peds only. May yield (Discord roles).
+local GATE_GENDERS = { mp_m_freemode_01 = "male", mp_f_freemode_01 = "female" }
+local GATE_GROUPS = { component = "components", prop = "props" }
+local GATE_SLOTS = {
+    component = { [1] = "masks", [3] = "upperBody", [4] = "lowerBody", [5] = "bags", [6] = "shoes", [7] = "scarfAndChains", [8] = "shirts", [9] = "bodyArmor", [10] = "decals", [11] = "jackets" },
+    prop = { [0] = "hats", [1] = "glasses", [2] = "ear", [6] = "watches", [7] = "bracelets" }
+}
+
+local function isGated(entry)
+    return entry.jobs or entry.gangs or entry.aces or entry.citizenids or entry.discordRoles
+end
+
+local function listHas(list, value)
+    for i = 1, #list do
+        if list[i] == value then
+            return true
+        end
+    end
+    return false
+end
+
+local function getGateEntries(lists, piece)
+    local gender, slot = GATE_GENDERS[piece.model], GATE_SLOTS[piece.kind][piece.id]
+    local group = type(lists) == "table" and gender and slot and lists[gender] and lists[gender][GATE_GROUPS[piece.kind]]
+    local entries = type(group) == "table" and group[slot]
+    return type(entries) == "table" and entries or nil
+end
+
+-- Blacklist entries hide their drawables (or with textures only those textures) unless the player passes a gate
+local function isBlacklisted(src, entries, piece)
+    for i = 1, #entries do
+        local entry = entries[i]
+        if type(entry.drawables) == "table" and listHas(entry.drawables, piece.drawable)
+            and (type(entry.textures) ~= "table" or #entry.textures == 0 or listHas(entry.textures, piece.texture))
+            and not (isGated(entry) and IsEntryAllowedForPlayer(src, entry)) then
+            return true
+        end
+    end
+    return false
+end
+
+-- Whitelist entries that apply to the player restrict the slot to their drawables (and textures)
+local function isOutsideWhitelist(src, entries, piece)
+    local applies, allowed = false, false
+    for i = 1, #entries do
+        local entry = entries[i]
+        if type(entry.drawables) == "table" and #entry.drawables > 0 and IsEntryAllowedForPlayer(src, entry) then
+            applies = true
+            if listHas(entry.drawables, piece.drawable)
+                and (type(entry.textures) ~= "table" or #entry.textures == 0 or listHas(entry.textures, piece.texture)) then
+                allowed = true
+            end
+        end
+    end
+    return applies and not allowed
+end
+
+local function isPieceAllowed(src, piece, storeIndex)
+    local store = storeIndex and Config.Stores[storeIndex]
+    local lists = { { Config.Blacklist, Config.Whitelist } }
+    if store then
+        lists[2] = { store.blacklist, store.whitelist }
+    end
+    for i = 1, #lists do
+        local blacklist, whitelist = getGateEntries(lists[i][1], piece), getGateEntries(lists[i][2], piece)
+        if (blacklist and isBlacklisted(src, blacklist, piece)) or (whitelist and isOutsideWhitelist(src, whitelist, piece)) then
+            return false
+        end
+    end
+    return true
 end
 
 -- What taking the piece of a slot off puts on: no prop, or the last free drawable of the slot; nil when there is none
@@ -231,6 +307,13 @@ end
 
 local states = {} -- [citizenID] = { [model] = state }
 local citizenBySource = {} -- [src] = citizenID whose states are cached, cleared when the player leaves
+
+-- A character without a stored appearance starts without worn records: rows left by a deleted character whose
+-- identifier was reused (ESX multicharacter slots) must not hand its pieces out again
+local function resetCharacter(citizenID)
+    states[citizenID] = nil
+    Database.WornClothing.DeleteByCitizenID(citizenID)
+end
 
 local function writeState(citizenID, model, state)
     local worn, pending = {}, {}
@@ -360,17 +443,25 @@ end
 -- Plans
 
 ---Ownership rules of a save. Every changed clothing slot needs a free piece, an item from the inventory (taken out),
----a purchase (mode "shop") or nothing (modes "creation" and "edit": character creation and the ped menu stay free;
----creation pieces become owned with Config.ClothingItems.grantOnCreation). In mode "wardrobe" (any other save) a slot
----without an owned piece keeps the stored one. `stored`: the character's active stored appearance (nil for a new one).
+---a purchase (mode "shop", gated by the blacklists / whitelists) or nothing (modes "creation" and "edit": character
+---creation and the ped menu stay free; creation pieces become owned with Config.ClothingItems.grantOnCreation). In mode
+---"trusted" (exports) a slot without an item is worn unowned; in mode "wardrobe" (any other save) it keeps the stored
+---piece. `stored`: the character's active stored appearance (nil for a new one). opts: { preferredRef = slot of a used
+---item, storeIndex = validated Config.Stores index of a shop }.
+---Free pieces are stored without their collection reference (free drawables are global indexes); unchanged and taken
+---pieces keep the stored slot's or the item's own reference, never the client's.
 ---Blocking (database and inventory reads); call inside Validation.RunInOrder.
 ---@return table appearance a copy with the refused slots reverted (the input when the model has no clothing items)
 ---@return table|nil plan for Commit / Finish; plan.price is what the pieces cost
-function ClothingItems.Resolve(src, citizenID, stored, appearance, mode, preferredRef)
+function ClothingItems.Resolve(src, citizenID, stored, appearance, mode, opts)
     local model = appearance.model
+    if inventory and citizenID and mode == "creation" and Validation.IsNewCharacter(stored) then
+        resetCharacter(citizenID)
+    end
     if not citizenID or not ClothingItems.IsActive(model) then
         return appearance
     end
+    opts = opts or {}
     local previous = stored
     if type(previous) ~= "table" or previous.model ~= model then
         previous = not Validation.IsNewCharacter(stored) and Framework.GetAppearance(citizenID, model) or nil
@@ -381,40 +472,60 @@ function ClothingItems.Resolve(src, citizenID, stored, appearance, mode, preferr
 
     local state = loadState(src, citizenID, model, previous)
     local result = copyAppearance(appearance)
-    local plan = { citizenID = citizenID, model = model, state = state, changes = {}, missing = {}, price = 0 }
+    local plan = { citizenID = citizenID, model = model, mode = mode, state = state, changes = {}, missing = {}, blocked = {}, price = 0 }
     local stacks, claimed = nil, {}
     for _, change in ipairs(Validation.GetChangedPieces(previous, appearance)) do
         local before = pieceFromSlot(model, change.kind, change.id, change.previous)
         local after = pieceFromSlot(model, change.kind, change.id, change.current)
-        if not samePiece(before, after) then
+        if samePiece(before, after) then
+            -- Same piece under another reference: the stored slot stays (a forged reference would swap the piece)
+            setSlot(result, change.kind, change.id, change.previous)
+        else
             local key = slotKey(change.kind, change.id)
             local entry = { key = key, kind = change.kind, id = change.id, piece = after, previousSlot = change.previous, returned = state.worn[key] }
-            if not after or isFree(after) then
+            local free = not after or isFree(after)
+            if free then
                 entry.source = "free"
+                if free == "drawable" then
+                    setSlot(result, change.kind, change.id, { [ID_KEYS[change.kind]] = change.id, drawable = after.drawable, texture = after.texture })
+                end
             elseif mode == "creation" then
                 entry.source = settings.grantOnCreation and "grant" or "unowned"
             elseif mode == "edit" then
                 entry.source = "unowned"
             else
                 stacks = stacks or getStacks(src)
-                local stack = claimStack(stacks, claimed, after, preferredRef)
+                local stack = claimStack(stacks, claimed, after, opts.preferredRef)
                 if stack then
-                    -- The worn record keeps the item's own identity, so taking it off gives back the same item
+                    -- The worn record and the stored slot keep the item's own identity, so taking it off gives back the same item
                     entry.source, entry.ref, entry.piece = "take", stack.ref, stack.piece
+                    setSlot(result, change.kind, change.id, slotFromPiece(stack.piece))
                 elseif mode == "shop" then
-                    entry.source, entry.price = "buy", getPrice(after)
-                    plan.price = plan.price + entry.price
+                    if isPieceAllowed(src, after, opts.storeIndex) then
+                        entry.source, entry.price = "buy", getPrice(after)
+                        plan.price = plan.price + entry.price
+                    else
+                        entry.blocked = true
+                    end
+                elseif mode == "trusted" then
+                    entry.source = "unowned"
                 end
             end
             if entry.source then
                 plan.changes[#plan.changes + 1] = entry
             else
-                plan.missing[#plan.missing + 1] = after
+                local refused = entry.blocked and plan.blocked or plan.missing
+                refused[#refused + 1] = after
                 setSlot(result, change.kind, change.id, change.previous)
             end
         end
     end
     return result, plan
+end
+
+---Whether Finish tells the player about refused pieces (the save correction can then stay quiet)
+function ClothingItems.HasNotice(plan)
+    return #plan.missing > 0 or #plan.blocked > 0
 end
 
 ---Carries out a plan inside the same ordered save, after any charge: takes the items out of the inventory and records the
@@ -424,8 +535,23 @@ end
 function ClothingItems.Commit(src, plan, appearance)
     local state = plan.state
     local reverted = false
+    -- What Rollback puts back when the appearance cannot be stored
+    local worn, pending = {}, {}
+    for key, piece in pairs(state.worn) do
+        worn[key] = piece
+    end
+    for i = 1, #state.pending do
+        pending[i] = state.pending[i]
+    end
+    plan.snapshot = { worn = worn, pending = pending }
     for _, entry in ipairs(plan.changes) do
-        if entry.source ~= "take" or inventory.RemoveItem(src, settings.item, 1, entry.ref) then
+        local took = entry.source == "take" and inventory.RemoveItem(src, settings.item, 1, entry.ref)
+        if entry.source == "take" and not took and plan.mode == "trusted" then
+            -- A trusted look is stored whole: the piece is worn unowned
+            entry.source = "unowned"
+        end
+        if entry.source ~= "take" or took then
+            entry.taken = took or nil
             if entry.returned then
                 state.pending[#state.pending + 1] = entry.returned
             end
@@ -440,6 +566,23 @@ function ClothingItems.Commit(src, plan, appearance)
     end
     writeState(plan.citizenID, plan.model, state)
     return reverted
+end
+
+---Undoes a committed plan whose appearance could not be stored: the worn records go back to before Commit and the
+---items it took out return to the inventory (or, when it is full, become pending returns). Blocking.
+function ClothingItems.Rollback(src, plan)
+    local state, snapshot = plan.state, plan.snapshot
+    if not snapshot then
+        return
+    end
+    state.worn, state.pending = snapshot.worn, snapshot.pending
+    for _, entry in ipairs(plan.changes) do
+        if entry.taken and not inventory.AddItem(src, settings.item, 1, toItemMetadata(entry.piece)) then
+            state.pending[#state.pending + 1] = entry.piece
+        end
+    end
+    plan.snapshot = nil
+    writeState(plan.citizenID, plan.model, state)
 end
 
 -- Hands pending returns of every cached model to the inventory; what does not fit stays pending (next load / save)
@@ -480,6 +623,9 @@ function ClothingItems.Finish(src, plan)
     if #plan.missing > 0 then
         notify(src, "missing", "error", getMissingLabels(plan.missing))
     end
+    if #plan.blocked > 0 then
+        notify(src, "blocked", "error", getMissingLabels(plan.blocked))
+    end
 end
 
 ---Item metadata of what a committed plan bought, took from the inventory and gave back (shopPurchased)
@@ -499,6 +645,33 @@ function ClothingItems.Summary(plan)
     end
     return summary
 end
+
+-- What the editor and the clothing menu show: the owned pieces of the active model, worn and in the inventory, as
+-- appearance slots ({ kind, slot, label, count, worn }); nil when the model has no clothing items. Registered without
+-- an inventory too, so the client's await gets nil instead of an unknown callback.
+lib.callback.register("illenium-appearance:server:getClothingItems", function(source, model)
+    local citizenID = Framework.GetPlayerID(source)
+    if not citizenID or not ClothingItems.IsActive(model) then
+        return
+    end
+    return Validation.RunInOrder(citizenID, function()
+        local stored = Framework.GetAppearance(citizenID, model)
+        if type(stored) ~= "table" or stored.model ~= model then
+            stored = nil
+        end
+        local state = loadState(source, citizenID, model, stored)
+        local owned = {}
+        for _, piece in pairs(state.worn) do
+            owned[#owned + 1] = { kind = piece.kind, slot = slotFromPiece(piece), label = getPieceLabel(piece), count = 0, worn = true }
+        end
+        for _, stack in ipairs(getStacks(source)) do
+            if stack.piece.model == model then
+                owned[#owned + 1] = { kind = stack.piece.kind, slot = slotFromPiece(stack.piece), label = getPieceLabel(stack.piece), count = stack.count, worn = false }
+            end
+        end
+        return owned
+    end)
+end)
 
 if not inventory then return end
 
@@ -526,7 +699,7 @@ end
 local function changeSlot(src, citizenID, stored, piece, preferredRef)
     local wanted = copyAppearance(stored)
     setSlot(wanted, piece.kind, piece.id, slotFromPiece(piece))
-    local result, plan = ClothingItems.Resolve(src, citizenID, stored, wanted, "wardrobe", preferredRef)
+    local result, plan = ClothingItems.Resolve(src, citizenID, stored, wanted, "wardrobe", { preferredRef = preferredRef })
     if #plan.changes == 0 then
         ClothingItems.Finish(src, plan)
         return
@@ -535,7 +708,17 @@ local function changeSlot(src, citizenID, stored, piece, preferredRef)
         ClothingItems.Finish(src, plan)
         return
     end
-    Framework.SaveAppearance(result, citizenID)
+    if not Framework.SaveAppearance(result, citizenID) then
+        ClothingItems.Rollback(src, plan)
+        print(("^1[illenium-appearance] Failed to store the appearance of player %s (clothing item)^0"):format(src))
+        lib.notify(src, {
+            title = _L("saveFailed.title"),
+            description = _L("saveFailed.description"),
+            type = "error",
+            position = Config.NotifyOptions.position
+        })
+        return
+    end
     ClothingItems.Finish(src, plan)
     TriggerClientEvent("illenium-appearance:client:clothingItemsApply", src, piece.kind, findSlot(result, piece.kind, piece.id))
     return plan
@@ -610,7 +793,9 @@ RegisterNetEvent("illenium-appearance:server:clothingItemsArms", function(drawab
         end
         local result = copyAppearance(stored)
         setSlot(result, "component", 3, { component_id = 3, drawable = drawable, texture = texture })
-        Framework.SaveAppearance(result, citizenID)
+        if not Framework.SaveAppearance(result, citizenID) then
+            print(("^1[illenium-appearance] Failed to store the arms of player %s^0"):format(src))
+        end
     end)
 end)
 

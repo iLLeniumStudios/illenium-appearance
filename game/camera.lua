@@ -69,10 +69,14 @@ local function applyPose()
     RemoveAnimDict(animation.dict)
 end
 
+-- Bumped by every light start: an off-then-on toggle within one frame must not leave the old loop drawing too
+local lightRun = 0
+
 local function startLight()
-    local lightSession = session
+    lightRun = lightRun + 1
+    local run = lightRun
     CreateThread(function()
-        while lightOn and lightSession == session do
+        while lightOn and run == lightRun do
             local camCoords = GetFinalRenderedCamCoord()
             local target = GetEntityCoords(cache.ped)
             local x, y, z = camCoords.x, camCoords.y, camCoords.z + LIGHT_HEIGHT
@@ -109,6 +113,7 @@ function client.stopCameraExtras()
     session = session + 1
     active = false
     lightOn = false
+    lightRun = lightRun + 1
     pose = "none"
 end
 

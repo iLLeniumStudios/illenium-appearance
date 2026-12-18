@@ -22,9 +22,40 @@ end
 
 local MAX_OUTFIT_JSON_LENGTH = 60000 -- outfit components / props columns are text (65535 bytes)
 
-local function isValidOutfitData(model, components, props)
-    return isValidString(model, MAX_NAME_LENGTH) and type(components) == "table" and type(props) == "table"
-        and #json.encode(components) <= MAX_OUTFIT_JSON_LENGTH and #json.encode(props) <= MAX_OUTFIT_JSON_LENGTH
+-- Outfit names are shown to other players (sharing, packed items): see SanitizeDisplayText. nil when the name is not a
+-- string of 1 to MAX_NAME_LENGTH characters or nothing is left.
+local function sanitizeOutfitName(name)
+    if not isValidString(name, MAX_NAME_LENGTH) then
+        return
+    end
+    local sanitized = SanitizeDisplayText(name, MAX_NAME_LENGTH)
+    return sanitized ~= "" and sanitized or nil
+end
+
+-- The clothes of an outfit with only valid slots (server/validation.lua), as tables and JSON columns; nil when malformed
+local function sanitizeOutfitData(model, components, props)
+    if not isValidString(model, MAX_NAME_LENGTH) or model:find("[^%w_%-]") then
+        return
+    end
+    components, props = Validation.SanitizeComponents(components), Validation.SanitizeProps(props)
+    if not components or not props then
+        return
+    end
+    local data = { components = components, props = props, componentsJson = json.encode(components), propsJson = json.encode(props) }
+    if #data.componentsJson > MAX_OUTFIT_JSON_LENGTH or #data.propsJson > MAX_OUTFIT_JSON_LENGTH then
+        return
+    end
+    return data
+end
+
+-- Inserts a player outfit; nil when the database refuses it (e.g. a name its collation considers taken)
+local function insertPlayerOutfit(...)
+    local ok, id = pcall(Database.PlayerOutfits.Add, ...)
+    if not ok then
+        print(("^1[illenium-appearance] Failed to insert an outfit: %s^0"):format(id))
+        return
+    end
+    return id
 end
 
 -- The sanitizers return nil when there is nothing to store and false when the data is malformed
@@ -98,6 +129,12 @@ local function getStoreDistance(playerCoords, store)
         end
     end
     return #(playerCoords - center) - radius
+end
+
+-- OneSync knows the player's ped on the server; without it the location of a purchase cannot be checked
+local function canLocatePlayer(src)
+    local ped = GetPlayerPed(src)
+    return ped ~= nil and ped ~= 0
 end
 
 -- The store is resolved on the server: the client's index is used when the player is at that store, otherwise the
@@ -288,13 +325,17 @@ local function getStoredOutfitHairAndMakeup(citizenID, model)
     return hairAndMakeup, columns
 end
 
--- name, or name with a " (n)" suffix when the player already has an outfit called that (names are compared case-insensitively)
-local function getUniqueOutfitName(outfits, name)
+-- name, or name with a " (n)" suffix when the player already has an outfit called that (names are compared
+-- case-insensitively, and like the database's collation does)
+local function getUniqueOutfitName(citizenID, outfits, name)
     local taken = {}
     for i = 1, #outfits do
         taken[outfits[i].name:lower()] = true
     end
-    if not taken[name:lower()] then
+    local function isFree(candidate)
+        return not taken[candidate:lower()] and not Database.PlayerOutfits.GetByOutfit(candidate, citizenID)
+    end
+    if isFree(name) then
         return name
     end
     for n = 2, 99 do
@@ -305,7 +346,7 @@ local function getUniqueOutfitName(outfits, name)
             base = name:sub(1, cut - 1)
         end
         local candidate = base .. suffix
-        if not taken[candidate:lower()] then
+        if isFree(candidate) then
             return candidate
         end
     end
@@ -344,7 +385,8 @@ end)
 
 lib.callback.register("illenium-appearance:server:importOutfitCode", function(source, outfitName, outfitCode)
     local citizenID = Framework.GetPlayerID(source)
-    if not citizenID or not isValidString(outfitName, MAX_NAME_LENGTH) or type(outfitCode) ~= "string" then
+    outfitName = sanitizeOutfitName(outfitName)
+    if not citizenID or not outfitName or type(outfitCode) ~= "string" then
         return
     end
     local existingOutfitCode = Database.PlayerOutfitCodes.GetByCode(outfitCode)
@@ -366,7 +408,7 @@ lib.callback.register("illenium-appearance:server:importOutfitCode", function(so
     end
 
     -- Shared outfits keep the hair and makeup they were saved with (already validated on save)
-    local id = Database.PlayerOutfits.Add(citizenID, outfitName, playerOutfit.model, playerOutfit.components, playerOutfit.props, playerOutfit.hair, playerOutfit.headoverlays)
+    local id = insertPlayerOutfit(citizenID, outfitName, playerOutfit.model, playerOutfit.components, playerOutfit.props, playerOutfit.hair, playerOutfit.headoverlays)
 
     if not id then
         print("Something went wrong while importing the outfit")
@@ -394,13 +436,15 @@ lib.callback.register("illenium-appearance:server:getAppearance", function(sourc
     return Framework.GetAppearance(citizenID, model)
 end)
 
+-- Opening a shop: true and the price, or false, the price and why ("notAtStore": the purchase would be refused there,
+-- see purchaseAppearance; nil: not enough cash). The client ignores the answer for the ped menu.
 lib.callback.register("illenium-appearance:server:hasMoney", function(source, shopType, storeIndex)
-    local money = getMoneyForShop(shopType, getValidStoreIndex(source, storeIndex, shopType))
-    if Framework.HasMoney(source, "cash", money) then
-        return true, money
-    else
-        return false, money
+    storeIndex = getValidStoreIndex(source, storeIndex, shopType)
+    local money = getMoneyForShop(shopType, storeIndex)
+    if SHOP_COST_KEYS[shopType] and not storeIndex and Config.PurchaseRequiresStore and canLocatePlayer(source) then
+        return false, money, "notAtStore"
     end
+    return Framework.HasMoney(source, "cash", money), money
 end)
 
 lib.callback.register("illenium-appearance:server:payForTattoo", function(source, tattoo, storeIndex)
@@ -414,7 +458,7 @@ lib.callback.register("illenium-appearance:server:payForTattoo", function(source
 
     local ledger = tattooLedgers[src]
     if not ledger then
-        ledger = { paid = {} }
+        ledger = { paid = {}, pending = {} }
         tattooLedgers[src] = ledger
         -- Tattoos the character already owns are free to re-apply after removing them in the shop
         local citizenID = Framework.GetPlayerID(src)
@@ -425,15 +469,24 @@ lib.callback.register("illenium-appearance:server:payForTattoo", function(source
         end
         ledger.owned = getAppearanceTattooKeys(savedAppearance)
     end
+    -- Another payment for this tattoo is running: answer with its result once it is known (never charge twice)
+    local running = ledger.pending[key]
+    if running then
+        return Citizen.Await(running)
+    end
     if not ledger.owned or ledger.owned[key] or ledger.paid[key] then
         -- Owned or already paid during this visit (removed and re-added); not ready yet: refuse without charging
         return ledger.owned ~= nil
     end
 
     local cost = configTattoo.cost or getShopTypeCost("tattoo", getValidStoreIndex(src, storeIndex, "tattoo"))
-    -- Reserve the entry before charging so a parallel request for the same tattoo cannot charge twice
-    ledger.paid[key] = 0
-    if chargePlayer(src, cost) then
+    -- Reserved before charging; only a completed charge enters ledger.paid (what saves keep and settles refund)
+    local payment = promise.new()
+    ledger.pending[key] = payment
+    local charged = chargePlayer(src, cost)
+    ledger.pending[key] = nil
+    payment:resolve(charged == true)
+    if charged then
         ledger.paid[key] = cost
         lib.notify(src, {
             title = _L("purchase.tattoo.success.title"),
@@ -443,7 +496,6 @@ lib.callback.register("illenium-appearance:server:payForTattoo", function(source
         })
         return true
     else
-        ledger.paid[key] = nil
         lib.notify(src, {
             title = _L("purchase.tattoo.failure.title"),
             description = _L("purchase.tattoo.failure.description"),
@@ -556,14 +608,14 @@ local function isAppearanceLocked(src)
     return false
 end
 
--- OneSync knows the player's ped on the server; without it the location of a purchase cannot be checked
-local function canLocatePlayer(src)
-    local ped = GetPlayerPed(src)
-    return ped ~= nil and ped ~= 0
-end
-
 local function logRejectedSave(src, path, err)
     print(("^3[illenium-appearance] Rejected %s of player %s: %s^0"):format(path, src, err))
+end
+
+-- The database did not store the appearance (Framework.SaveAppearance returned false)
+local function notifySaveFailed(src, path)
+    print(("^1[illenium-appearance] Failed to store the %s of player %s^0"):format(path, src))
+    notifyError(src, "saveFailed")
 end
 
 -- The server stored (or kept) another look than the one the client shows: re-apply it there and tell the player once.
@@ -607,13 +659,22 @@ local function saveFreeAppearance(src, appearance)
         if clothingPlan and ClothingItems.Commit(src, clothingPlan, result) then
             diverged = true
         end
+        if not Framework.SaveAppearance(result, citizenID) then
+            -- Nothing of this save is kept: tattoos paid in the visit are refunded, taken items go back
+            if clothingPlan then
+                ClothingItems.Rollback(src, clothingPlan)
+            end
+            settleLedger(src, ledger)
+            notifySaveFailed(src, "free save")
+            correctClientAppearance(src, stored, true)
+            return false
+        end
         settleLedger(src, ledger, result)
-        Framework.SaveAppearance(result, citizenID)
         if clothingPlan then
             ClothingItems.Finish(src, clothingPlan)
         end
         if diverged then
-            correctClientAppearance(src, result, clothingPlan and #clothingPlan.missing > 0)
+            correctClientAppearance(src, result, clothingPlan and ClothingItems.HasNotice(clothingPlan))
         end
         return true
     end)
@@ -651,7 +712,7 @@ lib.callback.register("illenium-appearance:server:purchaseAppearance", function(
     return Validation.RunInOrder(citizenID, function()
         -- The stored look before this purchase, read on the server so event consumers can trust it
         local previousAppearance = Framework.GetAppearance(citizenID)
-        local merged, err, diverged, clothingPlan = Validation.ResolvePurchase(src, appearance, shopType, previousAppearance, ledger and ledger.paid)
+        local merged, err, diverged, clothingPlan = Validation.ResolvePurchase(src, appearance, shopType, previousAppearance, ledger and ledger.paid, storeIndex)
         if not merged then
             settleLedger(src, ledger)
             logRejectedSave(src, ("purchase (%s)"):format(shopType), err)
@@ -668,6 +729,22 @@ lib.callback.register("illenium-appearance:server:purchaseAppearance", function(
             return false
         end
 
+        if clothingPlan and ClothingItems.Commit(src, clothingPlan, merged) then
+            diverged = true
+        end
+        if not Framework.SaveAppearance(merged, citizenID) then
+            -- Nothing was bought: refund the price and the visit's tattoos, taken items go back; the client restores
+            -- the look from before the shop
+            if clothingPlan then
+                ClothingItems.Rollback(src, clothingPlan)
+            end
+            if money > 0 and not Framework.AddMoney(src, "cash", money) then
+                print(("^1[illenium-appearance] Failed to refund $%s of a failed purchase to player %s^0"):format(money, src))
+            end
+            settleLedger(src, ledger)
+            notifySaveFailed(src, ("purchase (%s)"):format(shopType))
+            return false
+        end
         if money > 0 then
             lib.notify(src, {
                 title = _L("purchase.store.success.title"),
@@ -676,16 +753,12 @@ lib.callback.register("illenium-appearance:server:purchaseAppearance", function(
                 position = Config.NotifyOptions.position
             })
         end
-        if clothingPlan and ClothingItems.Commit(src, clothingPlan, merged) then
-            diverged = true
-        end
         settleLedger(src, ledger, merged)
-        Framework.SaveAppearance(merged, citizenID)
         if clothingPlan then
             ClothingItems.Finish(src, clothingPlan)
         end
         if diverged then
-            correctClientAppearance(src, merged, clothingPlan and #clothingPlan.missing > 0)
+            correctClientAppearance(src, merged, clothingPlan and ClothingItems.HasNotice(clothingPlan))
         end
 
         -- Local event for other server resources (e.g. clothes as items); never registered as a net event
@@ -703,10 +776,13 @@ lib.callback.register("illenium-appearance:server:purchaseAppearance", function(
     end)
 end)
 
--- Saves a new player outfit; returns true, or nil and the reason: "invalid", "exists" (name taken, case-insensitive), "limit" or "failed"
+-- Saves a new player outfit; returns true, or nil and the reason: "invalid", "exists" (name taken, compared like the
+-- database does), "limit" or "failed"
 local function addPlayerOutfit(src, name, model, components, props)
     local citizenID = Framework.GetPlayerID(src)
-    if not citizenID or not isValidString(name, MAX_NAME_LENGTH) or not isValidOutfitData(model, components, props) then
+    name = sanitizeOutfitName(name)
+    local data = sanitizeOutfitData(model, components, props)
+    if not citizenID or not name or not data then
         return nil, "invalid"
     end
     local hairAndMakeup, hairAndMakeupColumns = {}, {}
@@ -719,10 +795,14 @@ local function addPlayerOutfit(src, name, model, components, props)
             return nil, "exists"
         end
     end
+    -- The unique key follows the column's collation (accents, trailing spaces), which Lua's lower() does not
+    if Database.PlayerOutfits.GetByOutfit(name, citizenID) then
+        return nil, "exists"
+    end
     if hasReachedOutfitLimit(src, outfits) then
         return nil, "limit"
     end
-    local id = Database.PlayerOutfits.Add(citizenID, name, model, json.encode(components), json.encode(props), hairAndMakeupColumns.hair, hairAndMakeupColumns.headOverlays)
+    local id = insertPlayerOutfit(citizenID, name, model, data.componentsJson, data.propsJson, hairAndMakeupColumns.hair, hairAndMakeupColumns.headOverlays)
     if not id then
         return nil, "failed"
     end
@@ -730,8 +810,8 @@ local function addPlayerOutfit(src, name, model, components, props)
         id = id,
         name = name,
         model = model,
-        components = components,
-        props = props,
+        components = data.components,
+        props = data.props,
         hair = hairAndMakeup.hair,
         headOverlays = hairAndMakeup.headOverlays
     }
@@ -748,7 +828,8 @@ end
 local function updatePlayerOutfit(src, id, model, components, props)
     local citizenID = Framework.GetPlayerID(src)
     id = toInteger(id)
-    if not citizenID or not id or not isValidOutfitData(model, components, props) then
+    local data = sanitizeOutfitData(model, components, props)
+    if not citizenID or not id or not data then
         return nil, "invalid"
     end
     -- With the option off, the stored hair and makeup are left untouched
@@ -757,15 +838,15 @@ local function updatePlayerOutfit(src, id, model, components, props)
         hairAndMakeup, hairAndMakeupColumns = getStoredOutfitHairAndMakeup(citizenID, model)
     end
     local outfits = getOutfitsForPlayer(citizenID)
-    local affectedRows = Database.PlayerOutfits.Update(id, citizenID, model, json.encode(components), json.encode(props), hairAndMakeupColumns)
+    local affectedRows = Database.PlayerOutfits.Update(id, citizenID, model, data.componentsJson, data.propsJson, hairAndMakeupColumns)
     if not affectedRows or affectedRows < 1 then return nil, "failed" end
     local outfitName = ""
     for i = 1, #outfits, 1 do
         local outfit = outfits[i]
         if outfit.id == id then
             outfit.model = model
-            outfit.components = components
-            outfit.props = props
+            outfit.components = data.components
+            outfit.props = data.props
             if hairAndMakeup then
                 outfit.hair = hairAndMakeup.hair
                 outfit.headOverlays = hairAndMakeup.headOverlays
@@ -784,7 +865,14 @@ local function updatePlayerOutfit(src, id, model, components, props)
 end
 
 RegisterNetEvent("illenium-appearance:server:saveOutfit", function(name, model, components, props)
-    addPlayerOutfit(source, name, model, components, props)
+    local src = source
+    local _, err = addPlayerOutfit(src, name, model, components, props)
+    -- The outfit menu checks the name against its cached list only; "limit" was already notified
+    if err == "exists" then
+        notifyError(src, "outfits.save.failure")
+    elseif err == "invalid" or err == "failed" then
+        notifyError(src, "outfits.save.invalid")
+    end
 end)
 
 RegisterNetEvent("illenium-appearance:server:updateOutfit", function(id, model, components, props)
@@ -823,15 +911,18 @@ RegisterNetEvent("illenium-appearance:server:saveManagementOutfit", function(out
     if outfitData.MaxRank ~= nil and (not maxRank or not minRank or maxRank < minRank) then
         return
     end
-    if not minRank or minRank < 0 or not isValidString(outfitData.Name, MAX_NAME_LENGTH)
-        or (outfitData.Gender ~= "male" and outfitData.Gender ~= "female")
-        or not isValidOutfitData(outfitData.Model, outfitData.Components, outfitData.Props) then
+    local name = sanitizeOutfitName(outfitData.Name)
+    local data = sanitizeOutfitData(outfitData.Model, outfitData.Components, outfitData.Props)
+    if not minRank or minRank < 0 or not name or (outfitData.Gender ~= "male" and outfitData.Gender ~= "female") or not data then
         return
     end
     -- The outfit always belongs to the boss's own job / gang
     outfitData.JobName = getGroup(src, mType).name
     outfitData.MinRank = minRank
     outfitData.MaxRank = maxRank
+    outfitData.Name = name
+    outfitData.Components = data.components
+    outfitData.Props = data.props
 
     local id = Database.ManagementOutfits.Add(outfitData)
     if not id then
@@ -907,7 +998,8 @@ end)
 lib.callback.register("illenium-appearance:server:renameOutfit", function(source, id, name)
     local citizenID = Framework.GetPlayerID(source)
     id = toInteger(id)
-    if not citizenID or not id or not isValidString(name, MAX_NAME_LENGTH) then
+    name = sanitizeOutfitName(name)
+    if not citizenID or not id or not name then
         return false
     end
     local existing = Database.PlayerOutfits.GetByOutfit(name, citizenID)
@@ -919,8 +1011,8 @@ lib.callback.register("illenium-appearance:server:renameOutfit", function(source
             return true
         end
     end
-    local affectedRows = Database.PlayerOutfits.Rename(id, citizenID, name)
-    if not affectedRows or affectedRows < 1 then
+    local ok, affectedRows = pcall(Database.PlayerOutfits.Rename, id, citizenID, name)
+    if not ok or not affectedRows or affectedRows < 1 then
         return false
     end
     local outfits = outfitCache[citizenID]
@@ -938,6 +1030,17 @@ end)
 -- Outfit sharing: [target] = the request waiting for the target's answer (one per target)
 local shareRequests = {}
 local lastShareRequestID = 0
+-- ["sender:target"] = os.time() until which the sender cannot offer that player another outfit (after a decline or
+-- expiry; Config.OutfitSharing.cooldown), so an unanswered modal dialog cannot be re-sent in a loop
+local shareCooldowns = {}
+
+local function getShareCooldownKey(src, target)
+    return ("%d:%d"):format(src, target)
+end
+
+local function startShareCooldown(src, target)
+    shareCooldowns[getShareCooldownKey(src, target)] = os.time() + Config.OutfitSharing.cooldown
+end
 
 -- Both players in the same routing bucket and within Config.OutfitSharing.distance, using server-side coords (OneSync)
 local function arePlayersNear(src, target)
@@ -959,6 +1062,11 @@ RegisterNetEvent("illenium-appearance:server:shareOutfit", function(outfitID, ta
     local citizenID = Framework.GetPlayerID(src)
     outfitID, target = toInteger(outfitID), toInteger(target)
     if not Config.OutfitSharing.enabled or not citizenID or not outfitID or not target or target == src then
+        return
+    end
+    local cooldownUntil = shareCooldowns[getShareCooldownKey(src, target)]
+    if cooldownUntil and cooldownUntil > os.time() then
+        notifyOutfitShare(src, "cooldown", "error", cooldownUntil - os.time())
         return
     end
     local targetCitizenID = Framework.GetPlayerID(target)
@@ -997,17 +1105,21 @@ RegisterNetEvent("illenium-appearance:server:shareOutfit", function(outfitID, ta
         expires = os.time() + timeout
     }
     shareRequests[target] = request
+    -- Both names end up in the target's markdown dialog (names saved before sanitizing included)
+    local outfitName = SanitizeDisplayText(outfit.outfitname, MAX_NAME_LENGTH)
+    local senderName = SanitizeDisplayText(GetPlayerName(src), 32)
     TriggerClientEvent("illenium-appearance:client:outfitShareRequest", target, {
         id = request.id,
-        sender = ("%s (%d)"):format(GetPlayerName(src), src),
-        outfitName = outfit.outfitname,
+        sender = senderName ~= "" and ("%s (%d)"):format(senderName, src) or tostring(src),
+        outfitName = outfitName,
         timeout = timeout
     })
-    notifyOutfitShare(src, "sent", "inform", outfit.outfitname)
+    notifyOutfitShare(src, "sent", "inform", outfitName)
 
     SetTimeout(timeout * 1000, function()
         if shareRequests[target] == request then
             shareRequests[target] = nil
+            startShareCooldown(src, target)
             notifyOutfitShare(src, "expired", "error")
         end
     end)
@@ -1022,9 +1134,11 @@ RegisterNetEvent("illenium-appearance:server:respondOutfitShare", function(reque
     shareRequests[src] = nil
     local sender = request.from
     if request.expires < os.time() or Framework.GetPlayerID(src) ~= request.targetCitizenID then
+        startShareCooldown(sender, src)
         return
     end
     if accepted ~= true then
+        startShareCooldown(sender, src)
         notifyOutfitShare(sender, "declined", "error")
         return
     end
@@ -1043,9 +1157,9 @@ RegisterNetEvent("illenium-appearance:server:respondOutfitShare", function(reque
         notifyOutfitShare(sender, "failed", "error")
         return
     end
-    local name = getUniqueOutfitName(outfits, outfit.outfitname)
+    local name = getUniqueOutfitName(request.targetCitizenID, outfits, sanitizeOutfitName(outfit.outfitname) or "Outfit")
     -- Shared outfits keep the hair and makeup they were saved with (taken from the sender's stored appearance on save)
-    local id = name and Database.PlayerOutfits.Add(request.targetCitizenID, name, outfit.model, outfit.components, outfit.props, outfit.hair, outfit.headoverlays)
+    local id = name and insertPlayerOutfit(request.targetCitizenID, name, outfit.model, outfit.components, outfit.props, outfit.hair, outfit.headoverlays)
     if not id then
         notifyOutfitShare(src, "unavailable", "error")
         notifyOutfitShare(sender, "failed", "error")
@@ -1061,12 +1175,18 @@ RegisterNetEvent("illenium-appearance:server:respondOutfitShare", function(reque
         headOverlays = Config.OutfitsIncludeHairAndMakeup and decodeColumn(outfit.headoverlays) or nil
     }
     notifyOutfitShare(src, "received", "success", name)
-    notifyOutfitShare(sender, "accepted", "success", outfit.outfitname)
+    notifyOutfitShare(sender, "accepted", "success", SanitizeDisplayText(outfit.outfitname, MAX_NAME_LENGTH))
 end)
 
 AddEventHandler("playerDropped", function()
     local src = source
     shareRequests[src] = nil
+    local prefix, suffix = ("%d:"):format(src), (":%d"):format(src)
+    for key in pairs(shareCooldowns) do
+        if key:sub(1, #prefix) == prefix or key:sub(-#suffix) == suffix then
+            shareCooldowns[key] = nil
+        end
+    end
     for target, request in pairs(shareRequests) do
         if request.from == src then
             shareRequests[target] = nil
@@ -1106,7 +1226,8 @@ RegisterNetEvent("illenium-appearance:server:ChangeRoutingBucket", function()
     end
     -- ESX may store an empty skin ('{}') for new characters: only an appearance with a model counts as saved
     local savedAppearance = Framework.GetAppearance(citizenID)
-    if type(savedAppearance) == "table" and savedAppearance.model then
+    -- The read yields: a second request may have moved the player meanwhile, keep the first origin
+    if routingBuckets[src] or (type(savedAppearance) == "table" and savedAppearance.model) then
         return
     end
     routingBuckets[src] = GetPlayerRoutingBucket(src)

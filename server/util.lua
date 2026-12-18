@@ -10,3 +10,19 @@ function GenerateNanoID(size)
     end
     return id
 end
+
+-- Text other players see (outfit and player names) is rendered as markdown (ox_lib dialogs and notifications, inventory
+-- item descriptions): control characters and the characters that build links, images, HTML and code (`[ ] < > \ ``)
+-- are dropped, whitespace runs collapsed and the ends trimmed, then cut to maxLength characters. "" when nothing is left
+-- or the value is not valid UTF-8.
+function SanitizeDisplayText(value, maxLength)
+    if type(value) ~= "string" or not utf8.len(value) then
+        return ""
+    end
+    local text = value:gsub("[%c%[%]<>\\`]", ""):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")
+    local cut = utf8.offset(text, maxLength + 1)
+    if cut then
+        text = text:sub(1, cut - 1):gsub(" $", "")
+    end
+    return text
+end

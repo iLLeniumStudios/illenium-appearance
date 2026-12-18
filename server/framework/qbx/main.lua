@@ -78,8 +78,10 @@ function Framework.IsBoss(src, type)
     return group ~= nil and group.isboss == true
 end
 
+-- true when stored (a failed transaction returns false, a connection error throws)
 function Framework.SaveAppearance(appearance, citizenID)
-    Database.PlayerSkins.SaveActive(citizenID, appearance.model, json.encode(appearance))
+    local ok, committed = pcall(Database.PlayerSkins.SaveActive, citizenID, appearance.model, json.encode(appearance))
+    return ok and committed == true
 end
 
 function Framework.GetAppearance(citizenID, model)

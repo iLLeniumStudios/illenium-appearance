@@ -273,6 +273,10 @@ Locales["en"] = {
         title = "Not saved",
         description = "These changes can't be saved here"
     },
+    saveFailed = {
+        title = "Not saved",
+        description = "Your appearance could not be stored, nothing was charged"
+    },
     clothingItems = {
         slots = {
             component_0 = "Head",
@@ -320,6 +324,10 @@ Locales["en"] = {
             title = "Missing clothes",
             description = "You don't own: %s"
         },
+        blocked = {
+            title = "Not for sale",
+            description = "You cannot buy: %s"
+        },
         inventoryFull = {
             title = "Inventory full",
             description = "%d piece(s) of clothing will be handed back when you have room"
@@ -329,6 +337,7 @@ Locales["en"] = {
             title = "Clothing",
             wardrobe = "Wardrobe",
             wardrobeDescription = "Change into clothes you own",
+            wardrobeBlocked = "You cannot change clothes right now",
             takeOff = "Take off %s",
             nothingWorn = "You are not wearing clothing items"
         }
@@ -402,6 +411,10 @@ Locales["en"] = {
             limit = {
                 title = "Save Failed",
                 description = "You cannot have more than %s saved outfits"
+            },
+            invalid = {
+                title = "Save Failed",
+                description = "The outfit could not be saved under this name"
             },
             success = {
                 title = "Success",
@@ -525,6 +538,10 @@ Locales["en"] = {
             accepted = {
                 title = "Outfit Shared",
                 description = 'The player accepted "%s"'
+            },
+            cooldown = {
+                title = "Share Failed",
+                description = "Wait %d seconds before offering that player another outfit"
             }
         },
         pack = {
@@ -538,6 +555,10 @@ Locales["en"] = {
             failure = {
                 title = "Packing Failed",
                 description = "You cannot carry the outfit"
+            },
+            noBag = {
+                title = "Packing Failed",
+                description = "You need an outfit bag to pack outfits"
             },
             wear = {
                 failure = {

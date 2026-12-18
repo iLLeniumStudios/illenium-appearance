@@ -193,6 +193,11 @@ end
 local pendingShareRequestID
 
 RegisterNetEvent("illenium-appearance:client:outfitShareRequest", function(data)
+    -- One dialog at a time (lib.alertDialog refuses a second one): a request arriving while one is open expires on the
+    -- server, and the open dialog keeps its id so its timer and answer still apply
+    if pendingShareRequestID then
+        return
+    end
     pendingShareRequestID = data.id
     SetTimeout(data.timeout * 1000, function()
         if pendingShareRequestID == data.id then

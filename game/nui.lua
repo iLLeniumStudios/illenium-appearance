@@ -61,6 +61,7 @@ RegisterNUICallback("appearance_orbit_camera", function(data, cb)
 end)
 
 RegisterNUICallback("appearance_change_model", function(model, cb)
+    client.forgetRemovedClothes()
     local playerPed = client.setPlayerModel(model)
 
     SetEntityHeading(cache.ped, client.getHeading())
@@ -80,6 +81,7 @@ RegisterNUICallback("appearance_change_component", function(component, cb)
     component.collection, component.localIndex, component.collectionDrawable = nil, nil, nil
     local previousDrawable = GetPedDrawableVariation(cache.ped, component.component_id)
     client.setPedComponent(cache.ped, component)
+    client.forgetRemovedSlot(false, component.component_id)
 
     -- Only UIs reporting autoArms show the linked arms change; others would save stale arms
     local linkedComponent = component.component_id == 11 and client.isUIFeatureActive("autoArms")
@@ -87,6 +89,7 @@ RegisterNUICallback("appearance_change_component", function(component, cb)
     local settings = client.getComponentSettings(cache.ped, component.component_id)
     if linkedComponent then
         settings.linkedComponents = { linkedComponent }
+        client.forgetRemovedSlot(false, linkedComponent.component.component_id)
     end
     cb(settings)
 end)
@@ -94,6 +97,7 @@ end)
 RegisterNUICallback("appearance_change_prop", function(prop, cb)
     prop.collection, prop.localIndex, prop.collectionDrawable = nil, nil, nil
     client.setPedProp(cache.ped, prop)
+    client.forgetRemovedSlot(true, prop.prop_id)
     cb(client.getPropSettings(cache.ped, prop.prop_id))
 end)
 

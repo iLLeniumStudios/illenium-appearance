@@ -98,8 +98,10 @@ function Framework.IsBoss(playerId, type)
         or player.hasPermission(("group.%s.manageOutfits"):format(group.name)) == true
 end
 
+-- true when stored (a failed transaction returns false, a connection error throws)
 function Framework.SaveAppearance(appearance, charId)
-    Database.PlayerSkins.SaveActive(charId, appearance.model, json.encode(appearance))
+    local ok, committed = pcall(Database.PlayerSkins.SaveActive, charId, appearance.model, json.encode(appearance))
+    return ok and committed == true
 end
 
 function Framework.GetAppearance(charId, model)
@@ -119,4 +121,7 @@ AddEventHandler("ox:deletedCharacter", function(_, _, charId)
     ResetOutfitCache(citizenID)
     Database.PlayerSkins.DeleteByCitizenID(citizenID)
     Database.PlayerOutfits.DeleteByCitizenID(citizenID)
+    if Config.ClothingItems.enabled then
+        Database.WornClothing.DeleteByCitizenID(citizenID)
+    end
 end)

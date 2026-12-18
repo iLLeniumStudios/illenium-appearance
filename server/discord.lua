@@ -33,6 +33,8 @@ local function getHeader(headers, name)
             return value
         end
     end
+    -- An explicit value: tonumber() of no value throws
+    return nil
 end
 
 local function httpGet(url, headers)
@@ -81,10 +83,20 @@ local function requestMemberRoles(discordId)
     return nil
 end
 
+-- A failing lookup (bad JSON, unexpected response) answers nil for that job only; the queue keeps running
 local function processQueue()
     while #queue > 0 do
         local job = table.remove(queue, 1)
-        job.promise:resolve(not httpDisabled and requestMemberRoles(job.discordId) or nil)
+        local roles
+        if not httpDisabled then
+            local ok, result = pcall(requestMemberRoles, job.discordId)
+            if ok then
+                roles = result
+            else
+                warn(("Discord API role lookup failed: %s"):format(result))
+            end
+        end
+        job.promise:resolve(roles)
     end
     queueRunning = false
 end
@@ -148,7 +160,13 @@ local function refresh(src)
     else
         local provider = resolveProvider()
         if provider then
-            roles = providers[provider](src, discordId)
+            -- A provider export that throws counts as a failed lookup (retried after ERROR_RETRY_MS)
+            local ok, result = pcall(providers[provider], src, discordId)
+            if ok then
+                roles = type(result) == "table" and result or nil
+            else
+                warn(("Discord role lookup via %s failed: %s"):format(provider, result))
+            end
         elseif not warnedNoProvider then
             -- roles stays nil: retried after ERROR_RETRY_MS, a provider resource may start later
             warnedNoProvider = true
@@ -183,8 +201,11 @@ local function startRefresh(src)
     end
     inflight[src] = true
     CreateThread(function()
-        refresh(src)
+        local ok, err = pcall(refresh, src)
         inflight[src] = nil
+        if not ok then
+            warn(("Discord role lookup failed: %s"):format(err))
+        end
     end)
 end
 

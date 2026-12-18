@@ -37,7 +37,24 @@ local function notify(src, key, notifyType, ...)
     })
 end
 
--- Packs a copy of one of the player's saved outfits into an outfitItem
+local PACK_INTERVAL_MS = 2000
+local lastPack = {} -- [src] = GetGameTimer() of the last packed outfit
+
+AddEventHandler("playerDropped", function()
+    lastPack[source] = nil
+end)
+
+local function holdsBag(src)
+    for _, stack in ipairs(inventory.GetItems(src, Config.OutfitBag.item) or {}) do
+        if (tonumber(stack.count) or 0) > 0 then
+            return true
+        end
+    end
+    return false
+end
+
+-- Packs a copy of one of the player's saved outfits into an outfitItem. Needs the bag item when Config.OutfitBag.item
+-- is set; one outfit per PACK_INTERVAL_MS.
 RegisterNetEvent("illenium-appearance:server:packOutfit", function(outfitID)
     local src = source
     local citizenID = Framework.GetPlayerID(src)
@@ -45,21 +62,41 @@ RegisterNetEvent("illenium-appearance:server:packOutfit", function(outfitID)
     if not citizenID or not outfitID then
         return
     end
+    local now = GetGameTimer()
+    if lastPack[src] and now - lastPack[src] < PACK_INTERVAL_MS then
+        return
+    end
+    lastPack[src] = now
+    if Config.OutfitBag.item and not holdsBag(src) then
+        notify(src, "noBag", "error")
+        return
+    end
     local outfit = Database.PlayerOutfits.GetByIDAndCitizenID(outfitID, citizenID)
     if not outfit then
         return
     end
+    -- Rows saved before slots were sanitized may hold anything: only valid slots reach the item
+    local okComponents, components = pcall(json.decode, outfit.components)
+    local okProps, props = pcall(json.decode, outfit.props)
+    components = okComponents and Validation.SanitizeComponents(components)
+    props = okProps and Validation.SanitizeProps(props)
+    if not components or not props then
+        notify(src, "failure", "error")
+        return
+    end
+    -- Item descriptions are rendered as markdown by inventories
+    local name = SanitizeDisplayText(outfit.outfitname, 50)
     local metadata = {
-        description = string.format(_L("outfits.pack.itemDescription"), outfit.outfitname),
-        outfitName = outfit.outfitname,
+        description = string.format(_L("outfits.pack.itemDescription"), name),
+        outfitName = name,
         outfit = {
             model = outfit.model,
-            components = json.decode(outfit.components),
-            props = json.decode(outfit.props)
+            components = components,
+            props = props
         }
     }
     if inventory.AddItem(src, outfitItem, 1, metadata) then
-        notify(src, "success", "success", outfit.outfitname)
+        notify(src, "success", "success", name)
     else
         notify(src, "failure", "error")
     end

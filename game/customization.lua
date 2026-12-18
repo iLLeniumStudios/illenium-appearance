@@ -90,14 +90,19 @@ local function allowedForPlayer(item)
         or (item.discordRoles and listContainsAny(item.discordRoles, allowedDiscordRoles))
 end
 
+-- Each model once: a ped listed in several entries (an open list and a gated one) would repeat in the UI's model list
 local function filterPedModelsForPlayer(pedConfigs)
-    local playerPeds = {}
+    local playerPeds, listed = {}, {}
 
     for i = 1, #pedConfigs do
         local config = pedConfigs[i]
         if not isGated(config) or allowedForPlayer(config) then
             for j = 1, #config.peds do
-                playerPeds[#playerPeds + 1] = config.peds[j]
+                local model = config.peds[j]
+                if not listed[model] then
+                    listed[model] = true
+                    playerPeds[#playerPeds + 1] = model
+                end
             end
         end
     end
@@ -417,7 +422,7 @@ end
 
 -- NUI payload for Config.ClothingGroups: extra sections stepping only through a group's drawables (freemode peds only)
 local function getClothingGroupSettings(ped, components, props)
-    if not Config.ClothingGroups or #Config.ClothingGroups == 0 or not client.isPedFreemodeModel(ped) then
+    if #Config.ClothingGroups == 0 or not client.isPedFreemodeModel(ped) then
         return nil
     end
 
@@ -590,6 +595,8 @@ local config
 function client.getConfig() return config end
 
 local isCameraInterpolating
+-- Preset requested while a transition ran; applied once it ends (the UI does not repeat the request)
+local queuedCamera
 local currentCamera
 local cameraHandle
 -- Camera being interpolated to; owned by the worker until it becomes cameraHandle
@@ -636,6 +643,11 @@ local function interpolateCamera(camCoords, camPoint)
         cameraHandle = tmpCamera
         pendingCamera = nil
         isCameraInterpolating = false
+        if queuedCamera then
+            local key = queuedCamera
+            queuedCamera = nil
+            client.setCamera(key)
+        end
     end)
 end
 
@@ -643,6 +655,7 @@ end
 local function destroyCameras(easeDuration)
     cameraSession = cameraSession + 1
     orbit = nil
+    queuedCamera = nil
     flushRetiringCameras()
 
     local handles = {}
@@ -666,29 +679,32 @@ local function destroyCameras(easeDuration)
     for i = 1, #handles do DestroyCam(handles[i], false) end
 end
 local function setCamera(key)
-    if not isCameraInterpolating then
-        orbit = nil
+    if isCameraInterpolating then
+        -- The last request wins
+        queuedCamera = key
+        return
+    end
+    orbit = nil
 
-        if key ~= "current" then
-            currentCamera = key
-        end
+    if key ~= "current" then
+        currentCamera = key
+    end
 
-        local coords, point = table.unpack(constants.CAMERAS[currentCamera])
-        local reverseFactor = reverseCamera and -1 or 1
+    local coords, point = table.unpack(constants.CAMERAS[currentCamera])
+    local reverseFactor = reverseCamera and -1 or 1
 
-        if cameraHandle then
-            -- Turning around mirrors the horizontal offset only; height stays above the pivot
-            local camCoords = GetOffsetFromEntityInWorldCoords(cache.ped, coords.x * reverseFactor, coords.y * reverseFactor, coords.z)
-            local camPoint = GetOffsetFromEntityInWorldCoords(cache.ped, point.x, point.y, point.z)
-            interpolateCamera(camCoords, camPoint)
-        else
-            local camCoords = GetOffsetFromEntityInWorldCoords(cache.ped, coords.x, coords.y, coords.z)
-            local camPoint = GetOffsetFromEntityInWorldCoords(cache.ped, point.x, point.y, point.z)
-            cameraHandle = CreateCameraWithParams("DEFAULT_SCRIPTED_CAMERA", camCoords.x, camCoords.y, camCoords.z, 0.0, 0.0, 0.0, 49.0, false, 0)
+    if cameraHandle then
+        -- Turning around mirrors the horizontal offset only; height stays above the pivot
+        local camCoords = GetOffsetFromEntityInWorldCoords(cache.ped, coords.x * reverseFactor, coords.y * reverseFactor, coords.z)
+        local camPoint = GetOffsetFromEntityInWorldCoords(cache.ped, point.x, point.y, point.z)
+        interpolateCamera(camCoords, camPoint)
+    else
+        local camCoords = GetOffsetFromEntityInWorldCoords(cache.ped, coords.x, coords.y, coords.z)
+        local camPoint = GetOffsetFromEntityInWorldCoords(cache.ped, point.x, point.y, point.z)
+        cameraHandle = CreateCameraWithParams("DEFAULT_SCRIPTED_CAMERA", camCoords.x, camCoords.y, camCoords.z, 0.0, 0.0, 0.0, 49.0, false, 0)
 
-            PointCamAtCoord(cameraHandle, camPoint.x, camPoint.y, camPoint.z)
-            SetCamActive(cameraHandle, true)
-        end
+        PointCamAtCoord(cameraHandle, camPoint.x, camPoint.y, camPoint.z)
+        SetCamActive(cameraHandle, true)
     end
 end
 client.setCamera = setCamera
@@ -838,7 +854,13 @@ function client.turnPed(degrees)
     end)
 end
 
+-- Clothes the UI's toggles took off in this session: [typeClothes] = { components = { [id] = { drawable, texture } },
+-- props = { [id] = { drawable, texture } } } with what the ped wore before. Putting them back before an outfit or random
+-- outfit keeps the answer (and a later save) from keeping the stripped slots.
+local removedClothes = {}
+
 local function wearClothes(data, typeClothes)
+    removedClothes[typeClothes] = nil
     local dataClothes = constants.DATA_CLOTHES[typeClothes]
     local animationsOn = dataClothes.animations.on
     local components = dataClothes.components[client.getPedDecorationType()]
@@ -882,6 +904,20 @@ local function removeClothes(typeClothes)
     local components = dataClothes.components[client.getPedDecorationType()]
     local props = dataClothes.props[client.getPedDecorationType()]
 
+    -- A repeated toggle must not record the stripped values
+    if not removedClothes[typeClothes] then
+        local before = { components = {}, props = {} }
+        for i = 1, #components do
+            local id = components[i][1]
+            before.components[id] = { GetPedDrawableVariation(cache.ped, id), GetPedTextureVariation(cache.ped, id) }
+        end
+        for i = 1, #props do
+            local id = props[i][1]
+            before.props[id] = { GetPedPropIndex(cache.ped, id), GetPedPropTextureIndex(cache.ped, id) }
+        end
+        removedClothes[typeClothes] = before
+    end
+
     RequestAnimDict(animationsOff.dict)
     while not HasAnimDictLoaded(animationsOff.dict) do
         Wait(0)
@@ -900,6 +936,36 @@ local function removeClothes(typeClothes)
     RemoveAnimDict(animationsOff.dict)
 end
 client.removeClothes = removeClothes
+
+-- Puts back what the clothes toggles took off (no animation); the UI resets its toggles with the answer
+function client.restoreRemovedClothes()
+    local ped = cache.ped
+    for _, before in pairs(removedClothes) do
+        for id, value in pairs(before.components) do
+            SetPedComponentVariation(ped, id, value[1], value[2], 0)
+        end
+        for id, value in pairs(before.props) do
+            if value[1] == -1 then
+                ClearPedProp(ped, id)
+            else
+                SetPedPropIndex(ped, id, value[1], value[2], true)
+            end
+        end
+    end
+    removedClothes = {}
+end
+
+-- The menu changed a slot itself (or the model): what was taken off there no longer applies
+function client.forgetRemovedSlot(isProp, id)
+    local key = isProp and "props" or "components"
+    for _, before in pairs(removedClothes) do
+        before[key][id] = nil
+    end
+end
+
+function client.forgetRemovedClothes()
+    removedClothes = {}
+end
 
 local playerHeading
 function client.getHeading() return playerHeading end
@@ -926,18 +992,34 @@ local function waitForScreenReady()
     end
 end
 
+-- A start is waiting (screen fade, UI ready, permissions): repeated requests must not stack sessions
+local opening = false
+
+local function prepareSession()
+    waitForScreenReady()
+    -- Right after resource start the loader may still be opening the UI variant, which would miss appearance_display
+    client.waitForUIReady()
+    -- One round trip per session: component, prop and hair changes reuse these
+    return lib.callback.await("illenium-appearance:server:GetPlayerPermissions", false)
+end
+
 function client.startPlayerCustomization(cb, conf)
+    if opening or customizing then
+        return
+    end
     -- A required appearance (server export setRequiredAppearance) keeps optional editors closed; character creation still opens
     if (not conf or conf.enableExit ~= false) and client.isAppearanceLocked() then
         return
     end
 
-    waitForScreenReady()
-    -- Right after resource start the loader may still be opening the UI variant, which would miss appearance_display
-    client.waitForUIReady()
-
-    -- One round trip per session: component, prop and hair changes reuse these
-    local permissions = lib.callback.await("illenium-appearance:server:GetPlayerPermissions", false) or {}
+    opening = true
+    local ok, permissions = pcall(prepareSession)
+    opening = false
+    if not ok then
+        print(("^1[illenium-appearance] Could not open the appearance menu: %s^0"):format(tostring(permissions)))
+        return
+    end
+    permissions = permissions or {}
     allowedAces = permissions.aces or {}
     allowedDiscordRoles = permissions.discordRoles or {}
 
@@ -950,6 +1032,8 @@ function client.startPlayerCustomization(cb, conf)
     config = conf
     reverseCamera = false
     isCameraInterpolating = false
+    queuedCamera = nil
+    removedClothes = {}
     cameraSession = cameraSession + 1
     -- The previous session may still be easing out
     flushRetiringCameras()
@@ -1000,6 +1084,15 @@ function client.exitPlayerCustomization(appearance)
 
     RestorePlayerStats()
 
+    -- Before the callback and the end event: either may open the next editor, whose session state must survive
+    config = nil
+    playerAppearance = nil
+    currentCamera = nil
+    reverseCamera = nil
+    isCameraInterpolating = nil
+    queuedCamera = nil
+    removedClothes = {}
+
     -- Before the callback: it may yield (purchase) or open the next editor, whose start must follow this end
     if customizing then
         customizing = false
@@ -1013,13 +1106,6 @@ function client.exitPlayerCustomization(appearance)
     if onExit then
         onExit(appearance)
     end
-
-    config = nil
-    playerAppearance = nil
-    currentCamera = nil
-    reverseCamera = nil
-    isCameraInterpolating = nil
-
 end
 
 AddEventHandler("onResourceStop", function(resource)

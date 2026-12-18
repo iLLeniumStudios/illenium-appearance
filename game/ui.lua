@@ -8,23 +8,26 @@ local READY_TIMEOUT_SECONDS = 10
 local SERVER_FEATURES = {
     orbitCamera = function() return Config.EnableOrbitCamera end,
     randomize = function() return Config.EnableRandomize end,
-    clothingGroups = function() return Config.ClothingGroups ~= nil and #Config.ClothingGroups > 0 end,
+    clothingGroups = function() return #Config.ClothingGroups > 0 end,
     autoArms = function() return Config.AutoArms end,
     pedsInClothingShops = function() return Config.EnablePedsInClothingShops end,
-    clothingItems = function() return Config.ClothingItems ~= nil and Config.ClothingItems.enabled end,
+    clothingItems = function() return Config.ClothingItems.enabled and client.hasItemInventory() end,
     cameraLight = function() return Config.CameraLight end,
     cameraPoses = function() return Config.CameraPoses end,
     cameraTurnPed = function() return Config.EnableOrbitCamera and Config.CameraTurnPed end,
-    thumbnails = function() return Config.Thumbnails ~= nil and Config.Thumbnails.enabled end,
+    thumbnails = function() return Config.Thumbnails.enabled end,
     outfitsInEditor = function() return Config.OutfitsInEditor end,
-    starterOutfits = function() return Config.StarterOutfits ~= nil and Config.StarterOutfits.enabled end,
-    randomOutfit = function() return Config.RandomOutfit ~= nil and Config.RandomOutfit.enabled end,
+    starterOutfits = function() return Config.StarterOutfits.enabled end,
+    randomOutfit = function() return Config.RandomOutfit.enabled end,
     faceImportExport = function() return Config.FaceImportExport end,
 }
 
 local variant
 local uiReady -- what the running variant reported through appearance_ui_ready
-local readyWaitTimedOut = false
+-- The variant has until this game time to report ready: counted from script load, restarted when the loader asks for the
+-- variant (page (re)load); a menu opened later never waits for a variant that does not report ready
+local readyDeadline = GetGameTimer() + READY_TIMEOUT_SECONDS * 1000
+local readyWarned = false
 
 local function variantExists(name)
     return type(name) == "string" and name:match("^[%w_%-]+$") ~= nil
@@ -35,7 +38,7 @@ end
 local function resolveVariant()
     local requested = GetConvar("illenium-appearance:ui", "")
     if requested == "" then
-        requested = Config.UI or DEFAULT_VARIANT
+        requested = Config.UI
     end
 
     if variantExists(requested) then
@@ -70,15 +73,14 @@ function client.getUIFeatures()
 end
 
 -- The loader navigates to the variant shortly after resource start; a menu opened before it reports ready would lose its
--- appearance_display message. Waits once per page load at most READY_TIMEOUT_SECONDS (variants that never report ready).
+-- appearance_display message. Waits until readyDeadline at most (variants that never report ready).
 function client.waitForUIReady()
-    if uiReady or readyWaitTimedOut then return end
-
-    local deadline = GetGameTimer() + READY_TIMEOUT_SECONDS * 1000
     while not uiReady do
-        if GetGameTimer() > deadline then
-            readyWaitTimedOut = true
-            print(("^3[illenium-appearance] UI variant '%s' did not report appearance_ui_ready within %d s; optional UI features stay off.^0"):format(client.getUIVariant(), READY_TIMEOUT_SECONDS))
+        if GetGameTimer() > readyDeadline then
+            if not readyWarned then
+                readyWarned = true
+                print(("^3[illenium-appearance] UI variant '%s' did not report appearance_ui_ready within %d s; optional UI features stay off.^0"):format(client.getUIVariant(), READY_TIMEOUT_SECONDS))
+            end
             return
         end
         Wait(50)
@@ -88,7 +90,8 @@ end
 RegisterNUICallback("appearance_get_ui", function(_, cb)
     -- The loader only runs on a (re)load of the NUI page: the previous variant's report no longer applies
     uiReady = nil
-    readyWaitTimedOut = false
+    readyDeadline = GetGameTimer() + READY_TIMEOUT_SECONDS * 1000
+    readyWarned = false
     cb({ variant = client.getUIVariant() })
 end)
 

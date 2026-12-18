@@ -403,8 +403,10 @@ function Validation.RunInOrder(key, fn, ...)
 end
 
 ---Saves a full appearance from a trusted server caller (exports): shape and size checks only, ordered per character.
+---With Config.ClothingItems the look is kept whole (mode "trusted"): pieces the player holds as items are taken out of
+---the inventory, owned pieces it replaces go back to it, other pieces are worn unowned.
 ---Blocking (awaits the database write).
----@return boolean ok, string|nil err "no_character" | "invalid_appearance" | "too_large"
+---@return boolean ok, string|nil err "no_character" | "invalid_appearance" | "too_large" | "save_failed", table|nil stored the appearance stored
 function Validation.SaveTrusted(src, appearance)
     local citizenID = Framework.GetPlayerID(src)
     if not citizenID then
@@ -414,8 +416,24 @@ function Validation.SaveTrusted(src, appearance)
     if not sanitized then
         return false, err
     end
-    Validation.RunInOrder(citizenID, Framework.SaveAppearance, sanitized, citizenID)
-    return true
+    return Validation.RunInOrder(citizenID, function()
+        local result, clothingPlan = sanitized, nil
+        if ClothingItems.IsActive(sanitized.model) then
+            result, clothingPlan = ClothingItems.Resolve(src, citizenID, Framework.GetAppearance(citizenID), sanitized, "trusted")
+            ClothingItems.Commit(src, clothingPlan, result)
+        end
+        if not Framework.SaveAppearance(result, citizenID) then
+            if clothingPlan then
+                ClothingItems.Rollback(src, clothingPlan)
+            end
+            print(("^1[illenium-appearance] Failed to store the appearance of player %s (export save)^0"):format(src))
+            return false, "save_failed"
+        end
+        if clothingPlan then
+            ClothingItems.Finish(src, clothingPlan)
+        end
+        return true, nil, result
+    end)
 end
 
 -- Edit windows: the next free save of that character may change more than clothes (/pedmenu, /skin, exports)
@@ -514,22 +532,67 @@ function Validation.GetOwnedTattoos(appearance)
     return owned
 end
 
+-- Hair fades: with Config.AutomaticFade off the barber menu's Fade slider is a ZONE_HAIR tattoo of Config.Tattoos. It is
+-- part of the hair (never paid per tattoo): one fade at most, taken from the submitted look where the hair may change.
+local HAIR_FADE_ZONE = "ZONE_HAIR"
+
+local function managesHairFades()
+    return not Config.AutomaticFade and not Config.RCoreTattoosCompatibility
+end
+
+-- A pick for resolveTattoos accepting the first Config.Tattoos hair fade, else deferring to `fallback`
+local function withHairFade(fallback)
+    local taken = false
+    return function(tattoo, key, configTattoo)
+        if tattoo.zone == HAIR_FADE_ZONE and configTattoo and managesHairFades() then
+            if taken then
+                return
+            end
+            taken = true
+            return configTattoo
+        end
+        if fallback then
+            return fallback(tattoo, key, configTattoo)
+        end
+    end
+end
+
 -- Player saves: the tattoos the character owned before (stored copy) and those canAdd(key, configTattoo) accepts
--- (Config.Tattoos data); the client's hashes, collections and labels are never used. With rcore_tattoos the tattoos
--- are not ours: the stored field is kept untouched.
-local function resolvePlayerTattoos(submitted, stored, paidTattoos, freeTattoos)
+-- (Config.Tattoos data); the client's hashes, collections and labels are never used. freeFade: a Config.Tattoos hair
+-- fade is kept without payment (the hair may change in this save). With rcore_tattoos the tattoos are not ours: the
+-- stored field is kept untouched.
+local function resolvePlayerTattoos(submitted, stored, paidTattoos, freeTattoos, freeFade)
     if Config.RCoreTattoosCompatibility then
         return type(stored) == "table" and stored.tattoos or nil
     end
     local owned = Validation.GetOwnedTattoos(stored)
-    return resolveTattoos(submitted.tattoos, function(_, key, configTattoo)
+    local pick = function(_, key, configTattoo)
         if owned[key] then
             return configTattoo or owned[key]
         end
         if configTattoo and ((paidTattoos ~= nil and paidTattoos[key] ~= nil) or freeTattoos) then
             return configTattoo
         end
-    end)
+    end
+    return resolveTattoos(submitted.tattoos, freeFade and withHairFade(pick) or pick)
+end
+
+-- Barber: the stored tattoos with the hair fade replaced by the submitted one (none when the client sent none)
+local function mergeHairFade(storedTattoos, submittedTattoos)
+    if not managesHairFades() or submittedTattoos == nil then
+        return storedTattoos
+    end
+    local merged = {}
+    if type(storedTattoos) == "table" then
+        for zone, zoneTattoos in pairs(storedTattoos) do
+            if zone ~= HAIR_FADE_ZONE then
+                merged[zone] = zoneTattoos
+            end
+        end
+    end
+    local fade = resolveTattoos(submittedTattoos and { [HAIR_FADE_ZONE] = submittedTattoos[HAIR_FADE_ZONE] }, withHairFade())
+    merged[HAIR_FADE_ZONE] = fade and fade[HAIR_FADE_ZONE] or {}
+    return merged
 end
 
 -- Slots
@@ -660,8 +723,7 @@ local function getTattooKeySet(appearance)
     return keys
 end
 
-local function sameTattoos(a, b)
-    local aKeys, bKeys = getTattooKeySet(a), getTattooKeySet(b)
+local function sameKeySets(aKeys, bKeys)
     for key in pairs(aKeys) do
         if not bKeys[key] then
             return false
@@ -673,6 +735,20 @@ local function sameTattoos(a, b)
         end
     end
     return true
+end
+
+local function sameTattoos(a, b)
+    return sameKeySets(getTattooKeySet(a), getTattooKeySet(b))
+end
+
+local function getHairFadeKeys(appearance)
+    local keys = {}
+    for key in pairs(Validation.GetOwnedTattoos(appearance)) do
+        if key:find("^ZONE_HAIR:") then
+            keys[key] = true
+        end
+    end
+    return keys
 end
 
 local SECTION_COMPARES = {
@@ -711,6 +787,9 @@ local SECTION_COMPARES = {
     end,
     tattoos = function(a, b)
         return Config.RCoreTattoosCompatibility or sameTattoos(a, b)
+    end,
+    hairFade = function(a, b)
+        return not managesHairFades() or sameKeySets(getHairFadeKeys(a), getHairFadeKeys(b))
     end
 }
 
@@ -734,13 +813,13 @@ end
 
 -- Hair and makeup worn from saved outfits (Config.OutfitsIncludeHairAndMakeup)
 
-local function isOutfitHair(outfits, model, hair)
+-- The hair of the character's saved outfit matching `hair`, or nil
+local function findOutfitHair(outfits, model, hair)
     for i = 1, #outfits do
         if outfits[i].model == model and type(outfits[i].hair) == "table" and sameHair(outfits[i].hair, hair) then
-            return true
+            return outfits[i].hair
         end
     end
-    return false
 end
 
 local function isOutfitOverlay(outfits, model, name, overlay)
@@ -780,7 +859,7 @@ local function resolveEditSave(src, submitted, stored, paidTattoos, kind)
         return nil, "model_not_allowed"
     end
     local freeTattoos = not Config.ChargePerTattoo and (not isCreation or Config.NewCharacterSections.Tattoos)
-    submitted.tattoos = resolvePlayerTattoos(submitted, stored, paidTattoos, freeTattoos)
+    submitted.tattoos = resolvePlayerTattoos(submitted, stored, paidTattoos, freeTattoos, true)
     return submitted
 end
 
@@ -798,17 +877,35 @@ local function resolveClothingSave(citizenID, submitted, stored, outfits)
     end
     local model = baseline.model
     local result = shallowCopy(baseline)
-    local takeHair = false
+    local outfitHair
     if Config.OutfitsIncludeHairAndMakeup and FREEMODE_MODELS[model] and outfits then
-        takeHair = submitted.hair ~= nil and not sameHair(submitted.hair, baseline.hair) and isOutfitHair(outfits, model, submitted.hair)
-        if takeHair then
-            result.hair = submitted.hair
-        end
+        outfitHair = submitted.hair ~= nil and not sameHair(submitted.hair, baseline.hair)
+            and sanitizeHair(findOutfitHair(outfits, model, submitted.hair)) or nil
         result.headOverlays = mergeOutfitOverlays(baseline.headOverlays, submitted.headOverlays, outfits, model)
     end
     result.components = mergeSlots(baseline.components, submitted.components, "component_id", COMPONENT_IDS, function(id)
-        return isClothingComponent(model, id) or (takeHair and id == 2)
+        return isClothingComponent(model, id)
     end)
+    if outfitHair then
+        -- The outfit's own hair, component 2 and collection reference: nothing of the client's hair is kept
+        result.hair = outfitHair
+        local hairSlot = {
+            component_id = 2,
+            drawable = outfitHair.style,
+            texture = outfitHair.texture,
+            collection = outfitHair.collection,
+            localIndex = outfitHair.localIndex,
+            collectionDrawable = outfitHair.collectionDrawable
+        }
+        local components = {}
+        for _, slot in ipairs(result.components) do
+            if toInteger(slot.component_id) ~= 2 then
+                components[#components + 1] = slot
+            end
+        end
+        components[#components + 1] = hairSlot
+        result.components = components
+    end
     result.props = submitted.props
     return result
 end
@@ -853,7 +950,7 @@ local SHOP_MERGES = {}
 -- The sections each shop takes from the client: a difference there means part of the purchase was refused
 local SHOP_SECTIONS = {
     clothing = { "model", "clothes" },
-    barber = { "hair", "headOverlays", "eyeColor" },
+    barber = { "hair", "headOverlays", "eyeColor", "hairFade" },
     surgeon = { "headBlend", "faceFeatures" },
     tattoo = { "tattoos" }
 }
@@ -889,6 +986,7 @@ function SHOP_MERGES.barber(_, submitted, stored)
     result.components = mergeSlots(stored.components, submitted.components, "component_id", COMPONENT_IDS, function(id)
         return id == 2
     end)
+    result.tattoos = mergeHairFade(stored.tattoos, submitted.tattoos)
     return result
 end
 
@@ -916,8 +1014,9 @@ end
 ---Paid shop saves (purchaseAppearance): the shop type's sections merged into the stored appearance. A character without a
 ---stored appearance is resolved like character creation. Blocking (may read Discord roles, the database and the inventory).
 ---With Config.ClothingItems, clothing shops price every changed piece (clothingPlan.price, ClothingItems.Resolve).
+---storeIndex: the validated Config.Stores index (its blacklist / whitelist gate the pieces sold), or nil.
 ---@return table|nil appearance to store, string|nil err, boolean|nil diverged true when the shop's sections differ from the submitted ones, table|nil clothingPlan
-function Validation.ResolvePurchase(src, appearance, shopType, stored, paidTattoos)
+function Validation.ResolvePurchase(src, appearance, shopType, stored, paidTattoos, storeIndex)
     local merge = SHOP_MERGES[shopType]
     if not merge then
         return nil, "invalid_shop"
@@ -940,7 +1039,7 @@ function Validation.ResolvePurchase(src, appearance, shopType, stored, paidTatto
     local clothingPlan
     if shopType == "clothing" or isNewCharacter(stored) then
         result, clothingPlan = ClothingItems.Resolve(src, Framework.GetPlayerID(src), stored, result,
-            isNewCharacter(stored) and "creation" or "shop")
+            isNewCharacter(stored) and "creation" or "shop", { storeIndex = storeIndex })
     end
     result, err = checkSize(result)
     if not result then
@@ -952,3 +1051,5 @@ end
 Validation.ToInteger = toInteger
 Validation.ToIndex = toIndex
 Validation.SanitizeHair = sanitizeHair
+Validation.SanitizeComponents = sanitizeComponents
+Validation.SanitizeProps = sanitizeProps

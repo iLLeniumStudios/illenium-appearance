@@ -8,7 +8,7 @@
 --   RemoveItem(src, itemName, count, ref)     takes `count` from that stack, returns true on success
 Inventory = {}
 
--- "auto" picks the first installed inventory in this order
+-- "auto" picks the first started (or starting) inventory in this order, else the first installed one
 local INVENTORY_ORDER = { "ox_inventory", "qb-inventory", "qs-inventory", "core_inventory", "codem-inventory" }
 
 local adapters = {}
@@ -35,12 +35,19 @@ function Inventory.Get()
     end
     local name = Config.Inventory
     if name == "auto" then
+        local chosen
         for i = 1, #INVENTORY_ORDER do
-            if isResourceInstalled(INVENTORY_ORDER[i]) then
-                name = INVENTORY_ORDER[i]
-                break
+            local candidate = INVENTORY_ORDER[i]
+            if isResourceInstalled(candidate) then
+                local state = GetResourceState(candidate)
+                if state == "started" or state == "starting" then
+                    chosen = candidate
+                    break
+                end
+                chosen = chosen or candidate
             end
         end
+        name = chosen or name
     end
     selectedAdapter = adapters[name] or false
     if not selectedAdapter then

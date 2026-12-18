@@ -9,6 +9,8 @@ local ENDED_EVENT = "illenium-appearance:client:customizationEnded"
 local requiredAppearance
 -- Config of the open editor, from customizationStarted
 local editorConfig
+-- A required appearance changed while a mandatory editor (character creation) stayed open: put it on when it ends
+local requiredChangedInEditor = false
 
 local function putRequiredAppearance()
     if not requiredAppearance then
@@ -39,6 +41,14 @@ function client.applyPlayerAppearance(appearance, source)
         appearance = nil
     end
     client.appearanceApplied(source, appearance)
+end
+
+-- Puts the required pieces back after something else changed the player ped (skinchanger compatibility); fires
+-- appearanceApplied when it did
+function client.reapplyRequiredAppearance(source)
+    if putRequiredAppearance() then
+        client.appearanceApplied(source)
+    end
 end
 
 function client.isAppearanceRequired()
@@ -90,6 +100,7 @@ end)
 RegisterNetEvent("illenium-appearance:client:setRequiredAppearance", function(appearance)
     requiredAppearance = type(appearance) == "table" and appearance or nil
     if not closeEditor() then
+        requiredChangedInEditor = true
         return
     end
     BackupPlayerStats()
@@ -109,6 +120,7 @@ end)
 -- Required pieces belong to one character: forget them when the character is unloaded
 local function forgetRequiredAppearance()
     requiredAppearance = nil
+    requiredChangedInEditor = false
 end
 
 if Framework.QBLike() then
@@ -136,6 +148,17 @@ end)
 AddEventHandler(ENDED_EVENT, function()
     editorConfig = nil
     setQsInventoryInClothing(false)
+    if requiredChangedInEditor then
+        requiredChangedInEditor = false
+        -- Cleared meanwhile: the look the editor ended with stays
+        if requiredAppearance then
+            BackupPlayerStats()
+            putRequiredAppearance()
+            client.appearanceApplied("required")
+            RestorePlayerStats()
+            Framework.CachePed()
+        end
+    end
 end)
 
 exports("isPlayerCustomizing", function()

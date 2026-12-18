@@ -15,3 +15,7 @@ function Database.WornClothing.Set(citizenID, model, pieces, pending)
         { citizenID, model, pieces, pending }
     )
 end
+
+function Database.WornClothing.DeleteByCitizenID(citizenID)
+    MySQL.query.await("DELETE FROM player_worn_clothing WHERE citizenid = ?", { citizenID })
+end

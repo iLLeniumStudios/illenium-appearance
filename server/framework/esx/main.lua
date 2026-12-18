@@ -97,8 +97,10 @@ function Framework.IsBoss(src)
     return highestGrade == job.grade
 end
 
+-- true when stored (oxmysql throws on query errors)
 function Framework.SaveAppearance(appearance, citizenID)
-    Database.Users.UpdateSkinForUser(citizenID, json.encode(appearance))
+    local ok, affectedRows = pcall(Database.Users.UpdateSkinForUser, citizenID, json.encode(appearance))
+    return ok and type(affectedRows) == "number"
 end
 
 -- ESX drops the player object right after this event, so the per-character outfit cache is cleared here (logout and disconnect)

@@ -85,6 +85,7 @@ server_scripts {
 
 shared_scripts {
   "shared/config.lua",
+  "shared/defaults.lua",
   "shared/blacklist.lua",
   "shared/whitelist.lua",
   "shared/peds.lua",
@@ -117,28 +118,12 @@ shared_scripts {
 }
 
 files {
-  -- UI loader; it opens the configured variant from web/dist/<variant>/ (Config.UI)
-  "web/dist/index.html",
-  -- Every UI variant's pages, scripts, styles, data, images and fonts
-  "web/dist/**/*.html",
-  "web/dist/**/*.js",
-  "web/dist/**/*.css",
-  "web/dist/**/*.json",
-  "web/dist/**/*.png",
-  "web/dist/**/*.jpg",
-  "web/dist/**/*.jpeg",
-  "web/dist/**/*.webp",
-  "web/dist/**/*.gif",
-  "web/dist/**/*.svg",
-  "web/dist/**/*.ico",
-  "web/dist/**/*.woff",
-  "web/dist/**/*.woff2",
-  "web/dist/**/*.ttf",
-  "web/dist/**/*.otf",
-  -- Clothing thumbnails (Config.Thumbnails); new images need a resource restart before the UI can load them
-  "thumbnails/**/*.webp",
-  "thumbnails/**/*.png",
-  "thumbnails/**/*.jpg",
+  -- The UI loader (web/dist/index.html) and every UI variant in web/dist/<variant>/ (Config.UI); one broad pattern, as a
+  -- pattern matching no file prints a "could not find file" warning on every start
+  "web/dist/**/*",
+  -- Clothing thumbnails (Config.Thumbnails; thumbnails/README.md keeps the pattern matching without images); new images
+  -- need a resource restart before the UI can load them
+  "thumbnails/**/*",
 }
 
 dependencies {
