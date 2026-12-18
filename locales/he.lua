@@ -16,6 +16,7 @@ Locales["he"] = {
             title = "פד",
             model = "דגם"
         },
+        randomize = "מראה אקראי",
         headBlend = {
             title = "גנטיקה",
             shape = {
@@ -148,7 +149,115 @@ Locales["he"] = {
             apply = "ישם",
             delete = "למחוק",
             deleteAll = "למחוק כל קעקועים",
-            opacity = "אטימות"
+            opacity = "אטימות",
+            preview = "תצוגה מקדימה"
+        },
+        editor = {
+            title = "התאמה אישית",
+            subtitle = "הדמות שלך",
+            search = "חיפוש...",
+            selectedOnly = "הצג נבחרים בלבד",
+            none = "ללא",
+            noResults = "אין אפשרויות תואמות",
+            textures = "צבע וטקסטורה",
+            camera = "מצלמה",
+            cameraBody = "גוף",
+            cameraHead = "פנים",
+            cameraBottom = "רגליים",
+            rotateLeft = "סובב שמאלה",
+            rotateRight = "סובב ימינה",
+            turnAround = "הסתובב",
+            clothes = "בגדים",
+            clothesHead = "כובע",
+            clothesBody = "חולצה",
+            clothesBottom = "מכנסיים",
+            confirm = "אישור",
+            saving = "שומר…",
+            back = "חזרה",
+            categories = "קטגוריות",
+            dismiss = "סגור",
+            loadFailed = "לא ניתן לטעון את המראה",
+            updateFailed = "לא ניתן לעדכן את המראה",
+            tattooDeclined = "לא ניתן היה לרכוש את הקעקוע",
+            exit = "יציאה"
+        },
+        camera = {
+            light = "תאורה",
+            pose = "תנוחה",
+            poses = {
+                none = "עמידה",
+                idle = "רגוע",
+                armsOut = "ידיים פרושות",
+                handsUp = "ידיים למעלה"
+            },
+            resetView = "איפוס תצוגה",
+            hint = "גרירה: סיבוב והטיה · Shift + גרירה: גובה · גלגלת: זום",
+            hintTurnPed = "גרירה עם לחצן ימני: סיבוב"
+        },
+        thumbnails = {
+            browse = "עיון",
+            close = "סגור",
+            none = "ללא"
+        },
+        outfits = {
+            title = "תלבושות",
+            empty = "אין עדיין תלבושות לפד הזה",
+            apply = "לבש",
+            update = "דרוס עם המראה הנוכחי",
+            save = "שמור את המראה הנוכחי",
+            namePlaceholder = "שם התלבושת",
+            count = "%d / %d שמורות",
+            sources = {
+                player = "שמורות",
+                job = "עבודה",
+                gang = "כנופיה",
+                starter = "התחלה"
+            },
+            saved = "התלבושת נשמרה",
+            updated = "התלבושת עודכנה",
+            errors = {
+                limit = "אינך יכול לשמור תלבושות נוספות",
+                exists = "כבר קיימת תלבושת בשם הזה",
+                invalid = "הזן שם (עד 50 תווים)",
+                failed = "לא ניתן היה לשמור את התלבושת",
+                apply = "לא ניתן ללבוש את התלבושת הזו כאן"
+            }
+        },
+        starterOutfits = {
+            title = "תלבושות התחלה",
+            description = "בחר תלבושת להתחלה"
+        },
+        randomOutfit = "תלבושת אקראית",
+        clothingItems = {
+            worn = "לבוש",
+            owned = "בבעלותך",
+            free = "חינם",
+            buy = "קנה $%d",
+            missing = "לא בבעלותך",
+            ownedOnly = "רק מה שבבעלותך",
+            takeOff = "הורד",
+            cart = "פריטים חדשים",
+            cartEmpty = "אין פריטים חדשים",
+            fromInventory = "מהתיק",
+            storeFee = "עמלת חנות",
+            total = "סה״כ",
+            missingWarning = "%d פריט(ים) שאינם בבעלותך יוחזרו בעת השמירה"
+        },
+        faceCode = {
+            title = "קוד פנים",
+            export = "ייצוא פנים",
+            import = "ייבוא פנים",
+            copy = "העתק",
+            copied = "הועתק",
+            apply = "החל",
+            placeholder = "הדבק קוד פנים",
+            imported = "הפנים יובאו",
+            errors = {
+                json = "זה לא קוד פנים",
+                version = "קוד הפנים הזה מגרסה אחרת",
+                shape = "קוד הפנים הזה חלקי",
+                range = "קוד הפנים הזה מכיל ערכים שהשרת הזה לא מאפשר"
+            }
         }
     },
     outfitManagement = {
@@ -159,6 +268,83 @@ Locales["he"] = {
     cancelled = {
         title = "התאמה אישית שבוטלה",
         description = "התאמה אישית לא נשמרה"
+    },
+    saveRejected = {
+        title = "לא נשמר",
+        description = "לא ניתן לשמור את השינויים האלה כאן"
+    },
+    saveFailed = {
+        title = "לא נשמר",
+        description = "לא ניתן היה לשמור את המראה שלך, לא חויבת"
+    },
+    clothingItems = {
+        slots = {
+            component_0 = "ראש",
+            component_1 = "מסכה",
+            component_2 = "שיער",
+            component_3 = "ידיים",
+            component_4 = "מכנסיים",
+            component_5 = "תיק",
+            component_6 = "נעליים",
+            component_7 = "אקססורי",
+            component_8 = "גופייה",
+            component_9 = "אפוד מגן",
+            component_10 = "מדבקה",
+            component_11 = "חולצה",
+            prop_0 = "כובע",
+            prop_1 = "משקפיים",
+            prop_2 = "אוזנייה",
+            prop_6 = "שעון",
+            prop_7 = "צמיד"
+        },
+        fitsMale = "מתאים לדמויות גבריות",
+        fitsFemale = "מתאים לדמויות נשיות",
+        fitsModel = "מתאים ל-%s",
+        worn = {
+            title = "ביגוד",
+            description = "לבשת %s"
+        },
+        takenOff = {
+            title = "ביגוד",
+            description = "%s חזר לתיק שלך"
+        },
+        cannotTakeOff = {
+            title = "ביגוד",
+            description = "לא ניתן להוריד את %s"
+        },
+        wrongModel = {
+            title = "לא מתאים",
+            description = "הפריט הזה מיועד לגוף אחר"
+        },
+        alreadyWorn = {
+            title = "ביגוד",
+            description = "אתה כבר לובש את זה"
+        },
+        missing = {
+            title = "בגדים חסרים",
+            description = "אין ברשותך: %s"
+        },
+        blocked = {
+            title = "לא למכירה",
+            description = "אינך יכול לקנות: %s"
+        },
+        inventoryFull = {
+            title = "התיק מלא",
+            description = "%d פריט(י) ביגוד יוחזרו אליך כשיהיה לך מקום"
+        },
+        menu = {
+            help = "הורד בגדים או פתח את הארון שלך",
+            title = "ביגוד",
+            wardrobe = "ארון בגדים",
+            wardrobeDescription = "החלף לבגדים שבבעלותך",
+            wardrobeBlocked = "אינך יכול להחליף בגדים כרגע",
+            takeOff = "הורד %s",
+            nothingWorn = "אינך לובש פריטי ביגוד"
+        }
+    },
+    requiredAppearance = {
+        title = "המראה נעול",
+        description = "אינך יכול לשנות את המראה שלך כרגע"
     },
     outfits = {
         import = {
@@ -175,8 +361,7 @@ Locales["he"] = {
             },
             success = {
                 title = "תלבושת יובאה",
-                description =
-                "אתה עכשיו יכול לשנות את התלבושת עם התפריט תלבושות"
+                description = "אתה עכשיו יכול לשנות את התלבושת עם התפריט תלבושות"
             },
             failure = {
                 title = "כשל ביבוא",
@@ -211,11 +396,25 @@ Locales["he"] = {
                 female = "נקבה"
             },
             rank = {
-                label = "דרגה מינימלית"
+                label = "דרגה מינימלית",
+                maxLabel = "דרגה מקסימלית",
+                maxDescription = "אופציונלי, השאר ריק עבור כל הדרגות מהמינימום ומעלה",
+                invalid = {
+                    title = "השמירה נכשלה",
+                    description = "הדרגה המקסימלית לא יכולה להיות נמוכה מהדרגה המינימלית"
+                }
             },
             failure = {
                 title = "שמירה נכשלה",
                 description = "תלבושת עם שם זה קיימת"
+            },
+            limit = {
+                title = "השמירה נכשלה",
+                description = "לא ניתן להחזיק יותר מ-%s תלבושות שמורות"
+            },
+            invalid = {
+                title = "השמירה נכשלה",
+                description = "לא ניתן היה לשמור את התלבושת בשם הזה"
             },
             success = {
                 title = "הצלחה",
@@ -254,11 +453,130 @@ Locales["he"] = {
             success = {
                 title = "הצלחה",
                 description = "התלבושת נמחקה"
+            },
+            confirm = {
+                title = "מחק תלבושת",
+                description = 'למחוק את "%s"? לא ניתן לבטל פעולה זו.',
+                confirm = "מחק",
+                cancel = "ביטול"
+            },
+            management = {
+                success = {
+                    title = "הצלחה",
+                    description = "תלבושת הניהול נמחקה"
+                }
+            }
+        },
+        rename = {
+            title = "שנה שם לתלבושת",
+            description = "תן שם חדש לאחת התלבושות השמורות שלך",
+            dialogTitle = 'שינוי שם של "%s"',
+            success = {
+                title = "שם התלבושת שונה",
+                description = 'התלבושת נקראת עכשיו "%s"'
+            },
+            failure = {
+                title = "שינוי השם נכשל",
+                description = "לא ניתן היה לשנות את שם התלבושת"
+            },
+            exists = {
+                title = "שינוי השם נכשל",
+                description = "כבר קיימת תלבושת בשם הזה"
+            }
+        },
+        share = {
+            title = "שתף תלבושת",
+            description = "תן עותק של תלבושת שמורה לשחקן קרוב",
+            dialogTitle = 'שתף את "%s"',
+            playerLabel = "שחקן קרוב",
+            noPlayers = {
+                title = "שתף תלבושת",
+                description = "אף אחד לא קרוב מספיק"
+            },
+            request = {
+                title = "הוצעה תלבושת",
+                description = '%s רוצה לתת לך עותק של התלבושת "%s".',
+                accept = "קבל",
+                decline = "דחה"
+            },
+            sent = {
+                title = "הוצעה תלבושת",
+                description = 'ממתין שהשחקן יקבל את "%s"'
+            },
+            notNearby = {
+                title = "השיתוף נכשל",
+                description = "השחקן הזה לא קרוב מספיק"
+            },
+            busy = {
+                title = "השיתוף נכשל",
+                description = "השחקן הזה כבר מחליט לגבי תלבושת אחרת"
+            },
+            modelMismatch = {
+                title = "השיתוף נכשל",
+                description = "התלבושת נשמרה על מודל דמות אחר"
+            },
+            expired = {
+                title = "השיתוף פג",
+                description = "השחקן לא ענה בזמן"
+            },
+            declined = {
+                title = "השיתוף נדחה",
+                description = "השחקן דחה את התלבושת"
+            },
+            unavailable = {
+                title = "השיתוף נכשל",
+                description = "התלבושת כבר לא זמינה"
+            },
+            failed = {
+                title = "השיתוף נכשל",
+                description = "השחקן לא הצליח לקבל את התלבושת"
+            },
+            received = {
+                title = "התקבלה תלבושת",
+                description = 'נשמרה בשם "%s" בתלבושות שלך'
+            },
+            accepted = {
+                title = "התלבושת שותפה",
+                description = 'השחקן קיבל את "%s"'
+            },
+            cooldown = {
+                title = "השיתוף נכשל",
+                description = "המתן %d שניות לפני שתציע לשחקן הזה תלבושת נוספת"
+            }
+        },
+        pack = {
+            title = "ארוז תלבושת",
+            description = "ארוז עותק של תלבושת שמורה לתוך פריט",
+            itemDescription = "תלבושת: %s",
+            success = {
+                title = "התלבושת נארזה",
+                description = '"%s" נארזה'
+            },
+            failure = {
+                title = "האריזה נכשלה",
+                description = "אינך יכול לשאת את התלבושת"
+            },
+            noBag = {
+                title = "האריזה נכשלה",
+                description = "אתה צריך תיק תלבושות כדי לארוז תלבושות"
+            },
+            wear = {
+                failure = {
+                    title = "לא ניתן ללבוש את התלבושת",
+                    description = "התלבושת לא מתאימה למודל הדמות הנוכחי"
+                }
+            }
+        },
+        group = {
+            failure = {
+                title = "תלבושות עבודה",
+                description = "אינך חבר ב-%s"
             }
         },
         manage = {
             title = "👔 | נהל תלבושות %s"
-        }
+        },
+        none = "אין תלבושות שמורות"
     },
     jobOutfits = {
         title = "תלבושות עבודה",
@@ -318,6 +636,33 @@ Locales["he"] = {
         },
         bossmanagedoutfits = {
             title = "פותח תפריט תלבושות מנוהלות על ידי בוס"
+        },
+        starteroutfits = {
+            title = "נהל את תלבושות ההתחלה המוצעות לדמויות חדשות"
+        }
+    },
+    starterOutfits = {
+        title = "תלבושות התחלה",
+        add = {
+            title = "הוסף את המראה הנוכחי",
+            description = "הצע את הבגדים שאתה לובש עכשיו לדמויות חדשות של הפד הזה",
+            name = "שם התלבושת"
+        },
+        delete = {
+            title = "מחק תלבושת התחלה",
+            description = 'להסיר את "%s" מתלבושות ההתחלה?'
+        },
+        added = {
+            title = "תלבושת התחלה נוספה",
+            description = '"%s" מוצעת לדמויות חדשות'
+        },
+        deleted = {
+            title = "תלבושת ההתחלה הוסרה",
+            description = '"%s" כבר לא מוצעת'
+        },
+        failed = {
+            title = "לא נשמר",
+            description = "לא ניתן היה לשמור את תלבושת ההתחלה"
         }
     },
     textUI = {
@@ -344,6 +689,10 @@ Locales["he"] = {
         }
     },
     purchase = {
+        notFreemode = {
+            title = "לא זמין",
+            description = "החנות הזו זמינה רק לדמויות freemode"
+        },
         tattoo = {
             success = {
                 title = "הצלחה",
@@ -352,6 +701,10 @@ Locales["he"] = {
             failure = {
                 title = "החלת קעקוע נכשלה",
                 description = "אין לך מספיק כסף!"
+            },
+            refund = {
+                title = "החזר כספי",
+                description = "הוחזרו $%s עבור %s קעקוע(ים) שלא שמרת"
             }
         },
         store = {
@@ -362,6 +715,10 @@ Locales["he"] = {
             failure = {
                 title = "ניסיון לרמות!",
                 description = "לא היה לך מספיק כסף! ניסית לנצל את המערכת!"
+            },
+            notAtStore = {
+                title = "הרכישה נכשלה",
+                description = "עליך להיות בחנות כדי לקנות את זה"
             }
         }
     }

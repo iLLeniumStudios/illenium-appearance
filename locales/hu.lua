@@ -16,6 +16,7 @@ Locales["hu"] = {
             title = "Ped",
             model = "Model"
         },
+        randomize = "Véletlenszerű kinézet",
         headBlend = {
             title = "Öröklődés",
             shape = {
@@ -148,7 +149,115 @@ Locales["hu"] = {
             apply = "Mentés",
             delete = "Törlés",
             deleteAll = "Összes tetkó törlése",
-            opacity = "Átlátszóság"
+            opacity = "Átlátszóság",
+            preview = "Előnézet"
+        },
+        editor = {
+            title = "Testreszabás",
+            subtitle = "A karaktered",
+            search = "Keresés...",
+            selectedOnly = "Csak a kiválasztottak",
+            none = "Nincs",
+            noResults = "Nincs találat",
+            textures = "Szín és textúra",
+            camera = "Kamera",
+            cameraBody = "Test",
+            cameraHead = "Arc",
+            cameraBottom = "Lábak",
+            rotateLeft = "Forgatás balra",
+            rotateRight = "Forgatás jobbra",
+            turnAround = "Megfordulás",
+            clothes = "Ruhák",
+            clothesHead = "Kalap",
+            clothesBody = "Felső",
+            clothesBottom = "Nadrág",
+            confirm = "Megerősítés",
+            saving = "Mentés…",
+            back = "Vissza",
+            categories = "Kategóriák",
+            dismiss = "Bezárás",
+            loadFailed = "A kinézet nem tölthető be",
+            updateFailed = "A kinézet nem frissíthető",
+            tattooDeclined = "A tetoválást nem sikerült megvásárolni",
+            exit = "Kilépés"
+        },
+        camera = {
+            light = "Fény",
+            pose = "Póz",
+            poses = {
+                none = "Állás",
+                idle = "Laza",
+                armsOut = "Kitárt karok",
+                handsUp = "Kezeket fel"
+            },
+            resetView = "Nézet visszaállítása",
+            hint = "Húzás: forgatás és döntés · Shift + húzás: magasság · Görgő: nagyítás",
+            hintTurnPed = "Jobb gombos húzás: forgatás"
+        },
+        thumbnails = {
+            browse = "Böngészés",
+            close = "Bezárás",
+            none = "Nincs"
+        },
+        outfits = {
+            title = "Ruházatok",
+            empty = "Ehhez a pedhez még nincs ruházat",
+            apply = "Felvétel",
+            update = "Felülírás a jelenlegi kinézettel",
+            save = "Jelenlegi kinézet mentése",
+            namePlaceholder = "Ruházat neve",
+            count = "%d / %d mentve",
+            sources = {
+                player = "Mentett",
+                job = "Munka",
+                gang = "Banda",
+                starter = "Kezdő"
+            },
+            saved = "Ruházat mentve",
+            updated = "Ruházat frissítve",
+            errors = {
+                limit = "Nem menthetsz több ruházatot",
+                exists = "Már létezik ruházat ezzel a névvel",
+                invalid = "Adj meg egy nevet (legfeljebb 50 karakter)",
+                failed = "A ruházatot nem sikerült menteni",
+                apply = "Ez a ruházat itt nem viselhető"
+            }
+        },
+        starterOutfits = {
+            title = "Kezdő ruházatok",
+            description = "Válassz egy ruházatot a kezdéshez"
+        },
+        randomOutfit = "Véletlenszerű ruházat",
+        clothingItems = {
+            worn = "Viselve",
+            owned = "Birtokolt",
+            free = "Ingyenes",
+            buy = "Vásárlás $%d",
+            missing = "Nincs meg",
+            ownedOnly = "Csak a sajátok",
+            takeOff = "Levétel",
+            cart = "Új darabok",
+            cartEmpty = "Nincsenek új darabok",
+            fromInventory = "Az inventoryból",
+            storeFee = "Bolti díj",
+            total = "Összesen",
+            missingWarning = "%d darab, ami nem a tiéd, mentéskor visszakerül"
+        },
+        faceCode = {
+            title = "Arckód",
+            export = "Arc exportálása",
+            import = "Arc importálása",
+            copy = "Másolás",
+            copied = "Másolva",
+            apply = "Alkalmaz",
+            placeholder = "Illessz be egy arckódot",
+            imported = "Arc importálva",
+            errors = {
+                json = "Ez nem arckód",
+                version = "Ez az arckód egy másik verzióból származik",
+                shape = "Ez az arckód hiányos",
+                range = "Ez az arckód olyan értékeket tartalmaz, amelyeket ez a szerver nem enged"
+            }
         }
     },
     outfitManagement = {
@@ -159,6 +268,83 @@ Locales["hu"] = {
     cancelled = {
         title = "Testreszabás Visszavonva",
         description = "Testreszabás Nincs Mentve"
+    },
+    saveRejected = {
+        title = "Nincs mentve",
+        description = "Ezek a változtatások itt nem menthetők"
+    },
+    saveFailed = {
+        title = "Nincs mentve",
+        description = "A kinézetedet nem sikerült menteni, semmit sem vontunk le"
+    },
+    clothingItems = {
+        slots = {
+            component_0 = "Fej",
+            component_1 = "Maszk",
+            component_2 = "Haj",
+            component_3 = "Karok",
+            component_4 = "Nadrág",
+            component_5 = "Táska",
+            component_6 = "Cipő",
+            component_7 = "Kiegészítő",
+            component_8 = "Alsóing",
+            component_9 = "Golyóálló mellény",
+            component_10 = "Matrica",
+            component_11 = "Felső",
+            prop_0 = "Kalap",
+            prop_1 = "Szemüveg",
+            prop_2 = "Fülhallgató",
+            prop_6 = "Óra",
+            prop_7 = "Karkötő"
+        },
+        fitsMale = "Férfi karakterekre jó",
+        fitsFemale = "Női karakterekre jó",
+        fitsModel = "Ráillik: %s",
+        worn = {
+            title = "Ruházat",
+            description = "Felvetted: %s"
+        },
+        takenOff = {
+            title = "Ruházat",
+            description = "%s visszakerült az inventorydba"
+        },
+        cannotTakeOff = {
+            title = "Ruházat",
+            description = "%s nem vehető le"
+        },
+        wrongModel = {
+            title = "Nem illik rád",
+            description = "Ez a darab egy másik testre készült"
+        },
+        alreadyWorn = {
+            title = "Ruházat",
+            description = "Ez már rajtad van"
+        },
+        missing = {
+            title = "Hiányzó ruhák",
+            description = "Nincs meg neked: %s"
+        },
+        blocked = {
+            title = "Nem eladó",
+            description = "Nem vásárolhatod meg: %s"
+        },
+        inventoryFull = {
+            title = "Tele az inventory",
+            description = "%d ruhadarabot visszakapsz, ha lesz helyed"
+        },
+        menu = {
+            help = "Vegyél le ruhát vagy nyisd meg a ruhatáradat",
+            title = "Ruházat",
+            wardrobe = "Ruhatár",
+            wardrobeDescription = "Öltözz át a saját ruháidba",
+            wardrobeBlocked = "Most nem tudsz átöltözni",
+            takeOff = "%s levétele",
+            nothingWorn = "Nem viselsz ruhadarabokat"
+        }
+    },
+    requiredAppearance = {
+        title = "Kinézet zárolva",
+        description = "Most nem változtathatod meg a kinézeted"
     },
     outfits = {
         import = {
@@ -210,11 +396,25 @@ Locales["hu"] = {
                 female = "Nő"
             },
             rank = {
-                label = "Minimális Rang"
+                label = "Minimális Rang",
+                maxLabel = "Maximális rang",
+                maxDescription = "Opcionális, hagyd üresen a minimumtól felfelé minden ranghoz",
+                invalid = {
+                    title = "Mentés sikertelen",
+                    description = "A maximális rang nem lehet alacsonyabb a minimális rangnál"
+                }
             },
             failure = {
                 title = "Sikertelen Mentés",
                 description = "Ezzel a nével már létezik ruházat"
+            },
+            limit = {
+                title = "Mentés sikertelen",
+                description = "Nem lehet %s mentett ruházatnál többed"
+            },
+            invalid = {
+                title = "Mentés sikertelen",
+                description = "A ruházatot nem sikerült ezen a néven menteni"
             },
             success = {
                 title = "Sikeres",
@@ -253,11 +453,130 @@ Locales["hu"] = {
             success = {
                 title = "Sikeres",
                 description = "Ruházat Törölve"
+            },
+            confirm = {
+                title = "Ruházat törlése",
+                description = 'Törlöd: "%s"? Ez nem vonható vissza.',
+                confirm = "Törlés",
+                cancel = "Mégse"
+            },
+            management = {
+                success = {
+                    title = "Sikeres",
+                    description = "Kezelt ruházat törölve"
+                }
+            }
+        },
+        rename = {
+            title = "Ruházat átnevezése",
+            description = "Adj új nevet egyik mentett ruházatodnak",
+            dialogTitle = '"%s" átnevezése',
+            success = {
+                title = "Ruházat átnevezve",
+                description = 'A ruházat új neve: "%s"'
+            },
+            failure = {
+                title = "Átnevezés sikertelen",
+                description = "A ruházatot nem sikerült átnevezni"
+            },
+            exists = {
+                title = "Átnevezés sikertelen",
+                description = "Már létezik ruházat ezzel a névvel"
+            }
+        },
+        share = {
+            title = "Ruházat megosztása",
+            description = "Adj egy mentett ruházat másolatát egy közeli játékosnak",
+            dialogTitle = '"%s" megosztása',
+            playerLabel = "Közeli játékos",
+            noPlayers = {
+                title = "Ruházat megosztása",
+                description = "Senki sincs elég közel"
+            },
+            request = {
+                title = "Ruházat felajánlva",
+                description = '%s szeretné neked adni a(z) "%s" ruházat másolatát.',
+                accept = "Elfogadás",
+                decline = "Elutasítás"
+            },
+            sent = {
+                title = "Ruházat felajánlva",
+                description = 'Várakozás, hogy a játékos elfogadja: "%s"'
+            },
+            notNearby = {
+                title = "Megosztás sikertelen",
+                description = "Az a játékos nincs elég közel"
+            },
+            busy = {
+                title = "Megosztás sikertelen",
+                description = "Az a játékos már egy másik ruházatról dönt"
+            },
+            modelMismatch = {
+                title = "Megosztás sikertelen",
+                description = "A ruházat egy másik karaktermodellre lett mentve"
+            },
+            expired = {
+                title = "Megosztás lejárt",
+                description = "A játékos nem válaszolt időben"
+            },
+            declined = {
+                title = "Megosztás elutasítva",
+                description = "A játékos elutasította a ruházatot"
+            },
+            unavailable = {
+                title = "Megosztás sikertelen",
+                description = "A ruházat már nem elérhető"
+            },
+            failed = {
+                title = "Megosztás sikertelen",
+                description = "A játékos nem tudta fogadni a ruházatot"
+            },
+            received = {
+                title = "Ruházat fogadva",
+                description = 'Mentve "%s" néven a ruházataid közé'
+            },
+            accepted = {
+                title = "Ruházat megosztva",
+                description = 'A játékos elfogadta: "%s"'
+            },
+            cooldown = {
+                title = "Megosztás sikertelen",
+                description = "Várj %d másodpercet, mielőtt újabb ruházatot ajánlasz annak a játékosnak"
+            }
+        },
+        pack = {
+            title = "Ruházat becsomagolása",
+            description = "Csomagold egy mentett ruházat másolatát egy tárgyba",
+            itemDescription = "Ruházat: %s",
+            success = {
+                title = "Ruházat becsomagolva",
+                description = '"%s" becsomagolva'
+            },
+            failure = {
+                title = "Csomagolás sikertelen",
+                description = "Nem tudod magadnál tartani a ruházatot"
+            },
+            noBag = {
+                title = "Csomagolás sikertelen",
+                description = "Ruhatáska kell a ruházatok becsomagolásához"
+            },
+            wear = {
+                failure = {
+                    title = "A ruházat nem vehető fel",
+                    description = "A ruházat nem illik a jelenlegi karaktermodellhez"
+                }
+            }
+        },
+        group = {
+            failure = {
+                title = "Munkaruházatok",
+                description = "Nem vagy tagja ennek: %s"
             }
         },
         manage = {
             title = "👔 | %s Ruházatok Kezelése"
-        }
+        },
+        none = "Nincsenek mentett ruházatok"
     },
     jobOutfits = {
         title = "Munkaruhák",
@@ -314,12 +633,42 @@ Locales["hu"] = {
         },
         gangoutfits = {
             title = "Bandaruházati menü megnyitása"
+        },
+        bossmanagedoutfits = {
+            title = "Főnök által kezelt ruházatok menü megnyitása"
+        },
+        starteroutfits = {
+            title = "Az új karaktereknek felajánlott kezdő ruházatok kezelése"
+        }
+    },
+    starterOutfits = {
+        title = "Kezdő ruházatok",
+        add = {
+            title = "Jelenlegi kinézet hozzáadása",
+            description = "Ajánld fel a most viselt ruháidat ennek a pednek az új karaktereinek",
+            name = "Ruházat neve"
+        },
+        delete = {
+            title = "Kezdő ruházat törlése",
+            description = 'Eltávolítod "%s" ruházatot a kezdő ruházatok közül?'
+        },
+        added = {
+            title = "Kezdő ruházat hozzáadva",
+            description = '"%s" felajánlva az új karaktereknek'
+        },
+        deleted = {
+            title = "Kezdő ruházat eltávolítva",
+            description = '"%s" már nincs felajánlva'
+        },
+        failed = {
+            title = "Nincs mentve",
+            description = "A kezdő ruházatot nem sikerült menteni"
         }
     },
     textUI = {
         clothing = "Ruhabolt - Ár: $%d",
         barber = "Fodrászat - Ár: $%d",
-        tattoo = "Tetováló Szalon - Ár: $d",
+        tattoo = "Tetováló Szalon - Ár: $%d",
         surgeon = "Sebészet - Ár: $%d",
         clothingRoom = "Ruhatár",
         playerOutfitRoom = "Ruházatok"
@@ -340,6 +689,10 @@ Locales["hu"] = {
         }
     },
     purchase = {
+        notFreemode = {
+            title = "Nem elérhető",
+            description = "Ez a bolt csak freemode karakterek számára érhető el"
+        },
         tattoo = {
             success = {
                 title = "Sikeres",
@@ -348,16 +701,24 @@ Locales["hu"] = {
             failure = {
                 title = "Tetoválás alkalmazása sikertelen",
                 description = "Nincs elég pénzed!"
+            },
+            refund = {
+                title = "Visszatérítés",
+                description = "$%s visszatérítve %s meg nem tartott tetoválásért"
             }
         },
         store = {
             success = {
                 title = "Sikeres",
-                description = "Ennyit fizettél: $%s" --"Gave $100 to clothing" doesn't really make sense, I just removed the second %s
+                description = "Kifizettél $%s összeget: %s"
             },
             failure = {
                 title = "Hiba",
                 description = "Nincs elég pénzed! Megpróbáltad kihasználni a rendszert!"
+            },
+            notAtStore = {
+                title = "Vásárlás sikertelen",
+                description = "A boltban kell lenned, hogy ezt megvehesd"
             }
         }
     }

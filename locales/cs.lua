@@ -16,6 +16,7 @@ Locales["cs"] = {
             title = "Postava",
             model = "Model"
         },
+        randomize = "Náhodný vzhled",
         headBlend = {
             title = "Dědičnost",
             shape = {
@@ -148,7 +149,115 @@ Locales["cs"] = {
             apply = "Aplikovat",
             delete = "Odstranit",
             deleteAll = "Odstranit všechna tetování",
-            opacity = "Neprůhlednost"
+            opacity = "Neprůhlednost",
+            preview = "Náhled"
+        },
+        editor = {
+            title = "Úpravy",
+            subtitle = "Tvoje postava",
+            search = "Hledat...",
+            selectedOnly = "Zobrazit jen vybrané",
+            none = "Žádné",
+            noResults = "Žádné odpovídající možnosti",
+            textures = "Barva a textura",
+            camera = "Kamera",
+            cameraBody = "Tělo",
+            cameraHead = "Obličej",
+            cameraBottom = "Nohy",
+            rotateLeft = "Otočit doleva",
+            rotateRight = "Otočit doprava",
+            turnAround = "Otočit se",
+            clothes = "Oblečení",
+            clothesHead = "Klobouk",
+            clothesBody = "Vršek",
+            clothesBottom = "Kalhoty",
+            confirm = "Potvrdit",
+            saving = "Ukládání…",
+            back = "Zpět",
+            categories = "Kategorie",
+            dismiss = "Zavřít",
+            loadFailed = "Vzhled nelze načíst",
+            updateFailed = "Vzhled se nepodařilo aktualizovat",
+            tattooDeclined = "Tetování se nepodařilo koupit",
+            exit = "Odejít"
+        },
+        camera = {
+            light = "Světlo",
+            pose = "Póza",
+            poses = {
+                none = "Stoj",
+                idle = "Volný postoj",
+                armsOut = "Rozpažení",
+                handsUp = "Ruce nahoru"
+            },
+            resetView = "Obnovit pohled",
+            hint = "Tažení: otáčení a náklon · Shift + tažení: výška · Kolečko: přiblížení",
+            hintTurnPed = "Tažení pravým: otočit"
+        },
+        thumbnails = {
+            browse = "Procházet",
+            close = "Zavřít",
+            none = "Žádné"
+        },
+        outfits = {
+            title = "Outfity",
+            empty = "Pro tohoto peda zatím nejsou žádné outfity",
+            apply = "Obléct",
+            update = "Přepsat aktuálním vzhledem",
+            save = "Uložit aktuální vzhled",
+            namePlaceholder = "Název outfitu",
+            count = "%d / %d uloženo",
+            sources = {
+                player = "Uložené",
+                job = "Práce",
+                gang = "Gang",
+                starter = "Startovní"
+            },
+            saved = "Outfit uložen",
+            updated = "Outfit aktualizován",
+            errors = {
+                limit = "Další outfity už uložit nemůžeš",
+                exists = "Outfit s tímto názvem už existuje",
+                invalid = "Zadej název (max. 50 znaků)",
+                failed = "Outfit se nepodařilo uložit",
+                apply = "Tento outfit zde nelze nosit"
+            }
+        },
+        starterOutfits = {
+            title = "Startovní outfity",
+            description = "Vyber si outfit, se kterým začneš"
+        },
+        randomOutfit = "Náhodný outfit",
+        clothingItems = {
+            worn = "Na sobě",
+            owned = "Vlastněno",
+            free = "Zdarma",
+            buy = "Koupit $%d",
+            missing = "Nevlastněno",
+            ownedOnly = "Jen vlastněné",
+            takeOff = "Svléct",
+            cart = "Nové kousky",
+            cartEmpty = "Žádné nové kousky",
+            fromInventory = "Z inventáře",
+            storeFee = "Poplatek obchodu",
+            total = "Celkem",
+            missingWarning = "%d kus(ů), které nevlastníš, se při uložení vrátí zpět"
+        },
+        faceCode = {
+            title = "Kód obličeje",
+            export = "Exportovat obličej",
+            import = "Importovat obličej",
+            copy = "Kopírovat",
+            copied = "Zkopírováno",
+            apply = "Použít",
+            placeholder = "Vlož kód obličeje",
+            imported = "Obličej importován",
+            errors = {
+                json = "Toto není kód obličeje",
+                version = "Tento kód obličeje pochází z jiné verze",
+                shape = "Tento kód obličeje je neúplný",
+                range = "Tento kód obličeje obsahuje hodnoty, které tento server nepovoluje"
+            }
         }
     },
     outfitManagement = {
@@ -159,6 +268,83 @@ Locales["cs"] = {
     cancelled = {
         title = "Přizpůsobení zrušeno",
         description = "Přizpůsobení nebylo uloženo"
+    },
+    saveRejected = {
+        title = "Neuloženo",
+        description = "Tyto změny zde nelze uložit"
+    },
+    saveFailed = {
+        title = "Neuloženo",
+        description = "Tvůj vzhled se nepodařilo uložit, nic ti nebylo strženo"
+    },
+    clothingItems = {
+        slots = {
+            component_0 = "Hlava",
+            component_1 = "Maska",
+            component_2 = "Vlasy",
+            component_3 = "Paže",
+            component_4 = "Kalhoty",
+            component_5 = "Batoh",
+            component_6 = "Boty",
+            component_7 = "Doplněk",
+            component_8 = "Spodní triko",
+            component_9 = "Neprůstřelná vesta",
+            component_10 = "Nášivka",
+            component_11 = "Vršek",
+            prop_0 = "Klobouk",
+            prop_1 = "Brýle",
+            prop_2 = "Sluchátko",
+            prop_6 = "Hodinky",
+            prop_7 = "Náramek"
+        },
+        fitsMale = "Pro mužské postavy",
+        fitsFemale = "Pro ženské postavy",
+        fitsModel = "Pro %s",
+        worn = {
+            title = "Oblečení",
+            description = "Oblékl(a) sis %s"
+        },
+        takenOff = {
+            title = "Oblečení",
+            description = "%s se vrátilo do tvého inventáře"
+        },
+        cannotTakeOff = {
+            title = "Oblečení",
+            description = "%s nelze svléct"
+        },
+        wrongModel = {
+            title = "Nesedí",
+            description = "Tento kousek je určen pro jiné tělo"
+        },
+        alreadyWorn = {
+            title = "Oblečení",
+            description = "Tohle už máš na sobě"
+        },
+        missing = {
+            title = "Chybějící oblečení",
+            description = "Nevlastníš: %s"
+        },
+        blocked = {
+            title = "Není na prodej",
+            description = "Nemůžeš koupit: %s"
+        },
+        inventoryFull = {
+            title = "Plný inventář",
+            description = "%d kus(ů) oblečení dostaneš zpět, až budeš mít místo"
+        },
+        menu = {
+            help = "Svlékni oblečení nebo otevři šatník",
+            title = "Oblečení",
+            wardrobe = "Šatník",
+            wardrobeDescription = "Převleč se do oblečení, které vlastníš",
+            wardrobeBlocked = "Teď se nemůžeš převléknout",
+            takeOff = "Svléct %s",
+            nothingWorn = "Nemáš na sobě žádné kusy oblečení"
+        }
+    },
+    requiredAppearance = {
+        title = "Vzhled uzamčen",
+        description = "Teď nemůžeš měnit svůj vzhled"
     },
     outfits = {
         import = {
@@ -210,11 +396,25 @@ Locales["cs"] = {
                 female = "Žena"
             },
             rank = {
-                label = "Minimální hodnost"
+                label = "Minimální hodnost",
+                maxLabel = "Maximální hodnost",
+                maxDescription = "Volitelné, nech prázdné pro všechny hodnosti od minima výš",
+                invalid = {
+                    title = "Uložení selhalo",
+                    description = "Maximální hodnost nemůže být nižší než minimální"
+                }
             },
             failure = {
                 title = "Uložení selhalo",
                 description = "Oblečení s tímto názvem již existuje"
+            },
+            limit = {
+                title = "Uložení selhalo",
+                description = "Nemůžeš mít víc než %s uložených outfitů"
+            },
+            invalid = {
+                title = "Uložení selhalo",
+                description = "Outfit nelze uložit pod tímto názvem"
             },
             success = {
                 title = "Úspěch",
@@ -239,7 +439,7 @@ Locales["cs"] = {
             pDescription = "Vyberte si z jakéhokoli z vašich aktuálně uložených oblečení",
             failure = {
                 title = "Něco se pokazilo",
-                description = "Oblečení, na které se pokoušíte změnit, nemá základní vzhled"
+                description = "Oblečení, na které se pokoušíte změnit, nemá základní vzhled",
             }
         },
         delete = {
@@ -253,11 +453,130 @@ Locales["cs"] = {
             success = {
                 title = "Úspěch",
                 description = "Oblečení bylo odstraněno"
+            },
+            confirm = {
+                title = "Smazat outfit",
+                description = 'Smazat "%s"? Tuto akci nelze vrátit.',
+                confirm = "Smazat",
+                cancel = "Zrušit"
+            },
+            management = {
+                success = {
+                    title = "Úspěch",
+                    description = "Spravovaný outfit smazán"
+                }
+            }
+        },
+        rename = {
+            title = "Přejmenovat outfit",
+            description = "Dej jednomu ze svých uložených outfitů nový název",
+            dialogTitle = 'Přejmenovat "%s"',
+            success = {
+                title = "Outfit přejmenován",
+                description = 'Outfit se nyní jmenuje "%s"'
+            },
+            failure = {
+                title = "Přejmenování selhalo",
+                description = "Outfit se nepodařilo přejmenovat"
+            },
+            exists = {
+                title = "Přejmenování selhalo",
+                description = "Outfit s tímto názvem už existuje"
+            }
+        },
+        share = {
+            title = "Sdílet outfit",
+            description = "Dej kopii uloženého outfitu hráči poblíž",
+            dialogTitle = 'Sdílet "%s"',
+            playerLabel = "Hráč poblíž",
+            noPlayers = {
+                title = "Sdílet outfit",
+                description = "Nikdo není dost blízko"
+            },
+            request = {
+                title = "Nabídnutý outfit",
+                description = '%s ti chce dát kopii outfitu "%s".',
+                accept = "Přijmout",
+                decline = "Odmítnout"
+            },
+            sent = {
+                title = "Nabídnutý outfit",
+                description = 'Čeká se, až hráč přijme "%s"'
+            },
+            notNearby = {
+                title = "Sdílení selhalo",
+                description = "Tento hráč není dost blízko"
+            },
+            busy = {
+                title = "Sdílení selhalo",
+                description = "Tento hráč už rozhoduje o jiném outfitu"
+            },
+            modelMismatch = {
+                title = "Sdílení selhalo",
+                description = "Outfit byl uložen na jiném modelu postavy"
+            },
+            expired = {
+                title = "Sdílení vypršelo",
+                description = "Hráč neodpověděl včas"
+            },
+            declined = {
+                title = "Sdílení odmítnuto",
+                description = "Hráč outfit odmítl"
+            },
+            unavailable = {
+                title = "Sdílení selhalo",
+                description = "Outfit už není dostupný"
+            },
+            failed = {
+                title = "Sdílení selhalo",
+                description = "Hráč nemohl outfit přijmout"
+            },
+            received = {
+                title = "Outfit přijat",
+                description = 'Uloženo jako "%s" mezi tvé outfity'
+            },
+            accepted = {
+                title = "Outfit nasdílen",
+                description = 'Hráč přijal "%s"'
+            },
+            cooldown = {
+                title = "Sdílení selhalo",
+                description = "Počkej %d sekund, než tomuto hráči nabídneš další outfit"
+            }
+        },
+        pack = {
+            title = "Zabalit outfit",
+            description = "Zabal kopii uloženého outfitu do předmětu",
+            itemDescription = "Outfit: %s",
+            success = {
+                title = "Outfit zabalen",
+                description = '"%s" zabalen'
+            },
+            failure = {
+                title = "Zabalení selhalo",
+                description = "Outfit nemůžeš unést"
+            },
+            noBag = {
+                title = "Zabalení selhalo",
+                description = "K balení outfitů potřebuješ tašku na outfity"
+            },
+            wear = {
+                failure = {
+                    title = "Outfit nelze obléct",
+                    description = "Outfit neodpovídá aktuálnímu modelu postavy"
+                }
+            }
+        },
+        group = {
+            failure = {
+                title = "Pracovní outfity",
+                description = "Nejsi členem %s"
             }
         },
         manage = {
             title = "👔 | Správa %s oblečení"
-        }
+        },
+        none = "Žádné uložené outfity"
     },
     jobOutfits = {
         title = "Pracovní oblečení",
@@ -317,6 +636,33 @@ Locales["cs"] = {
         },
         bossmanagedoutfits = {
             title = "Otevřít nabídku oblečení spravovaných šéfem"
+        },
+        starteroutfits = {
+            title = "Spravovat startovní outfity nabízené novým postavám"
+        }
+    },
+    starterOutfits = {
+        title = "Startovní outfity",
+        add = {
+            title = "Přidat aktuální vzhled",
+            description = "Nabídni oblečení, které máš na sobě, novým postavám tohoto peda",
+            name = "Název outfitu"
+        },
+        delete = {
+            title = "Smazat startovní outfit",
+            description = 'Odebrat "%s" ze startovních outfitů?'
+        },
+        added = {
+            title = "Startovní outfit přidán",
+            description = '"%s" je nabízen novým postavám'
+        },
+        deleted = {
+            title = "Startovní outfit odebrán",
+            description = '"%s" už není nabízen'
+        },
+        failed = {
+            title = "Neuloženo",
+            description = "Startovní outfit se nepodařilo uložit"
         }
     },
     textUI = {
@@ -343,6 +689,10 @@ Locales["cs"] = {
         }
     },
     purchase = {
+        notFreemode = {
+            title = "Nedostupné",
+            description = "Tento obchod je dostupný jen pro freemode postavy"
+        },
         tattoo = {
             success = {
                 title = "Úspěch",
@@ -351,6 +701,10 @@ Locales["cs"] = {
             failure = {
                 title = "Chyba aplikace tetování",
                 description = "Nemáte dostatek peněz!"
+            },
+            refund = {
+                title = "Vrácení peněz",
+                description = "Vráceno $%s za %s neponechaných tetování"
             }
         },
         store = {
@@ -361,6 +715,10 @@ Locales["cs"] = {
             failure = {
                 title = "Podvod!",
                 description = "Neměli jste dost peněz! Pokusili jste se zneužít systém!"
+            },
+            notAtStore = {
+                title = "Nákup selhal",
+                description = "Pro nákup musíš být v obchodě"
             }
         }
     }

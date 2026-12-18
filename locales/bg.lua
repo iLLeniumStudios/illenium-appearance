@@ -16,6 +16,7 @@ Locales["bg"] = {
             title = "Пед",
             model = "Модел"
         },
+        randomize = "Случаен външен вид",
         headBlend = {
             title = "Генове",
             shape = {
@@ -148,7 +149,115 @@ Locales["bg"] = {
             apply = "Прилагане",
             delete = "Премахване",
             deleteAll = "Премахване на всички татуировки",
-            opacity = "Непрозрачност"
+            opacity = "Непрозрачност",
+            preview = "Преглед"
+        },
+        editor = {
+            title = "Персонализиране",
+            subtitle = "Твоят персонаж",
+            search = "Търсене...",
+            selectedOnly = "Само избраните",
+            none = "Няма",
+            noResults = "Няма съвпадащи опции",
+            textures = "Цвят и текстура",
+            camera = "Камера",
+            cameraBody = "Тяло",
+            cameraHead = "Лице",
+            cameraBottom = "Крака",
+            rotateLeft = "Завърти наляво",
+            rotateRight = "Завърти надясно",
+            turnAround = "Обърни се",
+            clothes = "Дрехи",
+            clothesHead = "Шапка",
+            clothesBody = "Горнище",
+            clothesBottom = "Панталон",
+            confirm = "Потвърди",
+            saving = "Запазване…",
+            back = "Назад",
+            categories = "Категории",
+            dismiss = "Затвори",
+            loadFailed = "Външният вид не може да се зареди",
+            updateFailed = "Външният вид не може да се обнови",
+            tattooDeclined = "Татуировката не можа да бъде закупена",
+            exit = "Изход"
+        },
+        camera = {
+            light = "Светлина",
+            pose = "Поза",
+            poses = {
+                none = "Изправен",
+                idle = "Свободно",
+                armsOut = "Разперени ръце",
+                handsUp = "Горе ръцете"
+            },
+            resetView = "Нулирай изгледа",
+            hint = "Плъзгане: завъртане и наклон · Shift + плъзгане: височина · Колелце: мащаб",
+            hintTurnPed = "Плъзгане с десен бутон: завъртане"
+        },
+        thumbnails = {
+            browse = "Разгледай",
+            close = "Затвори",
+            none = "Няма"
+        },
+        outfits = {
+            title = "Тоалети",
+            empty = "Все още няма тоалети за този пед",
+            apply = "Облечи",
+            update = "Презапиши с текущия вид",
+            save = "Запази текущия вид",
+            namePlaceholder = "Име на тоалета",
+            count = "%d / %d запазени",
+            sources = {
+                player = "Запазени",
+                job = "Работа",
+                gang = "Банда",
+                starter = "Начален"
+            },
+            saved = "Тоалетът е запазен",
+            updated = "Тоалетът е обновен",
+            errors = {
+                limit = "Не можеш да запазиш повече тоалети",
+                exists = "Вече има тоалет с това име",
+                invalid = "Въведи име (до 50 символа)",
+                failed = "Тоалетът не можа да бъде запазен",
+                apply = "Този тоалет не може да се носи тук"
+            }
+        },
+        starterOutfits = {
+            title = "Начални тоалети",
+            description = "Избери тоалет, с който да започнеш"
+        },
+        randomOutfit = "Случаен тоалет",
+        clothingItems = {
+            worn = "Облечено",
+            owned = "Притежавано",
+            free = "Безплатно",
+            buy = "Купи $%d",
+            missing = "Не е твое",
+            ownedOnly = "Само притежаваните",
+            takeOff = "Съблечи",
+            cart = "Нови дрехи",
+            cartEmpty = "Няма нови дрехи",
+            fromInventory = "От инвентара",
+            storeFee = "Такса на магазина",
+            total = "Общо",
+            missingWarning = "%d дреха(и), които не притежаваш, ще бъдат върнати при запазване"
+        },
+        faceCode = {
+            title = "Код на лицето",
+            export = "Експортирай лице",
+            import = "Импортирай лице",
+            copy = "Копирай",
+            copied = "Копирано",
+            apply = "Приложи",
+            placeholder = "Постави код на лице",
+            imported = "Лицето е импортирано",
+            errors = {
+                json = "Това не е код на лице",
+                version = "Този код на лице е от друга версия",
+                shape = "Този код на лице е непълен",
+                range = "Този код на лице съдържа стойности, които сървърът не позволява"
+            }
         }
     },
     outfitManagement = {
@@ -159,6 +268,83 @@ Locales["bg"] = {
     cancelled = {
         title = "Отменена персонализация",
         description = "Персонализацията не е запазена"
+    },
+    saveRejected = {
+        title = "Не е запазено",
+        description = "Тези промени не могат да бъдат запазени тук"
+    },
+    saveFailed = {
+        title = "Не е запазено",
+        description = "Външният ти вид не можа да бъде запазен, нищо не е таксувано"
+    },
+    clothingItems = {
+        slots = {
+            component_0 = "Глава",
+            component_1 = "Маска",
+            component_2 = "Коса",
+            component_3 = "Ръце",
+            component_4 = "Панталон",
+            component_5 = "Чанта",
+            component_6 = "Обувки",
+            component_7 = "Аксесоар",
+            component_8 = "Потник",
+            component_9 = "Бронежилетка",
+            component_10 = "Стикер",
+            component_11 = "Горнище",
+            prop_0 = "Шапка",
+            prop_1 = "Очила",
+            prop_2 = "Слушалка",
+            prop_6 = "Часовник",
+            prop_7 = "Гривна"
+        },
+        fitsMale = "За мъжки персонажи",
+        fitsFemale = "За женски персонажи",
+        fitsModel = "За %s",
+        worn = {
+            title = "Облекло",
+            description = "Облече %s"
+        },
+        takenOff = {
+            title = "Облекло",
+            description = "%s се върна в инвентара ти"
+        },
+        cannotTakeOff = {
+            title = "Облекло",
+            description = "%s не може да бъде съблечено"
+        },
+        wrongModel = {
+            title = "Не ти става",
+            description = "Тази дреха е за друго тяло"
+        },
+        alreadyWorn = {
+            title = "Облекло",
+            description = "Вече носиш това"
+        },
+        missing = {
+            title = "Липсващи дрехи",
+            description = "Не притежаваш: %s"
+        },
+        blocked = {
+            title = "Не се продава",
+            description = "Не можеш да купиш: %s"
+        },
+        inventoryFull = {
+            title = "Инвентарът е пълен",
+            description = "%d дреха(и) ще ти бъдат върнати, когато имаш място"
+        },
+        menu = {
+            help = "Съблечи дрехи или отвори гардероба си",
+            title = "Облекло",
+            wardrobe = "Гардероб",
+            wardrobeDescription = "Облечи дрехи, които притежаваш",
+            wardrobeBlocked = "Не можеш да се преобличаш в момента",
+            takeOff = "Съблечи %s",
+            nothingWorn = "Не носиш дрехи от инвентара"
+        }
+    },
+    requiredAppearance = {
+        title = "Външният вид е заключен",
+        description = "Не можеш да променяш външния си вид в момента"
     },
     outfits = {
         import = {
@@ -210,11 +396,25 @@ Locales["bg"] = {
                 female = "Жена"
             },
             rank = {
-                label = "Минимален ранг"
+                label = "Минимален ранг",
+                maxLabel = "Максимален ранг",
+                maxDescription = "По избор, остави празно за всички рангове от минималния нагоре",
+                invalid = {
+                    title = "Неуспешно запазване",
+                    description = "Максималният ранг не може да е по-нисък от минималния"
+                }
             },
             failure = {
                 title = "Запазването е неуспешно",
                 description = "Дреха с това име вече съществува"
+            },
+            limit = {
+                title = "Неуспешно запазване",
+                description = "Не можеш да имаш повече от %s запазени тоалета"
+            },
+            invalid = {
+                title = "Неуспешно запазване",
+                description = "Тоалетът не може да бъде запазен с това име"
             },
             success = {
                 title = "Успешно",
@@ -253,11 +453,130 @@ Locales["bg"] = {
             success = {
                 title = "Успех",
                 description = "Дрехата е изтрита"
+            },
+            confirm = {
+                title = "Изтрий тоалет",
+                description = 'Изтриване на "%s"? Това не може да бъде отменено.',
+                confirm = "Изтрий",
+                cancel = "Отказ"
+            },
+            management = {
+                success = {
+                    title = "Успех",
+                    description = "Управляваният тоалет е изтрит"
+                }
+            }
+        },
+        rename = {
+            title = "Преименувай тоалет",
+            description = "Дай ново име на някой от запазените си тоалети",
+            dialogTitle = 'Преименувай "%s"',
+            success = {
+                title = "Тоалетът е преименуван",
+                description = 'Тоалетът вече се казва "%s"'
+            },
+            failure = {
+                title = "Неуспешно преименуване",
+                description = "Тоалетът не можа да бъде преименуван"
+            },
+            exists = {
+                title = "Неуспешно преименуване",
+                description = "Вече има тоалет с това име"
+            }
+        },
+        share = {
+            title = "Сподели тоалет",
+            description = "Дай копие на запазен тоалет на играч наблизо",
+            dialogTitle = 'Сподели "%s"',
+            playerLabel = "Играч наблизо",
+            noPlayers = {
+                title = "Сподели тоалет",
+                description = "Никой не е достатъчно близо"
+            },
+            request = {
+                title = "Предложен тоалет",
+                description = '%s иска да ти даде копие на тоалета "%s".',
+                accept = "Приеми",
+                decline = "Откажи"
+            },
+            sent = {
+                title = "Предложен тоалет",
+                description = 'Изчакване играчът да приеме "%s"'
+            },
+            notNearby = {
+                title = "Неуспешно споделяне",
+                description = "Този играч не е достатъчно близо"
+            },
+            busy = {
+                title = "Неуспешно споделяне",
+                description = "Този играч вече решава за друг тоалет"
+            },
+            modelMismatch = {
+                title = "Неуспешно споделяне",
+                description = "Тоалетът е запазен за друг модел на персонаж"
+            },
+            expired = {
+                title = "Изтекло споделяне",
+                description = "Играчът не отговори навреме"
+            },
+            declined = {
+                title = "Отказано споделяне",
+                description = "Играчът отказа тоалета"
+            },
+            unavailable = {
+                title = "Неуспешно споделяне",
+                description = "Тоалетът вече не е наличен"
+            },
+            failed = {
+                title = "Неуспешно споделяне",
+                description = "Играчът не можа да получи тоалета"
+            },
+            received = {
+                title = "Получен тоалет",
+                description = 'Запазен като "%s" в тоалетите ти'
+            },
+            accepted = {
+                title = "Тоалетът е споделен",
+                description = 'Играчът прие "%s"'
+            },
+            cooldown = {
+                title = "Неуспешно споделяне",
+                description = "Изчакай %d секунди, преди да предложиш друг тоалет на този играч"
+            }
+        },
+        pack = {
+            title = "Опаковай тоалет",
+            description = "Опаковай копие на запазен тоалет в предмет",
+            itemDescription = "Тоалет: %s",
+            success = {
+                title = "Тоалетът е опакован",
+                description = '"%s" е опакован'
+            },
+            failure = {
+                title = "Неуспешно опаковане",
+                description = "Не можеш да носиш тоалета"
+            },
+            noBag = {
+                title = "Неуспешно опаковане",
+                description = "Нужна ти е чанта за тоалети, за да опаковаш тоалети"
+            },
+            wear = {
+                failure = {
+                    title = "Тоалетът не може да бъде облечен",
+                    description = "Тоалетът не пасва на текущия модел на персонажа"
+                }
+            }
+        },
+        group = {
+            failure = {
+                title = "Работни тоалети",
+                description = "Не си член на %s"
             }
         },
         manage = {
             title = "👔 | Управлявай %s дрехи"
-        }
+        },
+        none = "Няма запазени тоалети"
     },
     jobOutfits = {
         title = "Работни Облекла",
@@ -317,6 +636,33 @@ Locales["bg"] = {
         },
         bossmanagedoutfits = {
             title = "Отваря менюто за управление на дрехи на шефа"
+        },
+        starteroutfits = {
+            title = "Управлявай началните тоалети за нови персонажи"
+        }
+    },
+    starterOutfits = {
+        title = "Начални тоалети",
+        add = {
+            title = "Добави текущия вид",
+            description = "Предложи дрехите, които носиш сега, на новите персонажи с този пед",
+            name = "Име на тоалета"
+        },
+        delete = {
+            title = "Изтрий начален тоалет",
+            description = 'Да се премахне ли "%s" от началните тоалети?'
+        },
+        added = {
+            title = "Началният тоалет е добавен",
+            description = '"%s" се предлага на новите персонажи'
+        },
+        deleted = {
+            title = "Началният тоалет е премахнат",
+            description = '"%s" вече не се предлага'
+        },
+        failed = {
+            title = "Не е запазено",
+            description = "Началният тоалет не можа да бъде запазен"
         }
     },
     textUI = {
@@ -343,6 +689,10 @@ Locales["bg"] = {
         }
     },
     purchase = {
+        notFreemode = {
+            title = "Недостъпно",
+            description = "Този магазин е само за freemode персонажи"
+        },
         tattoo = {
             success = {
                 title = "Успех",
@@ -351,6 +701,10 @@ Locales["bg"] = {
             failure = {
                 title = "Неуспешно нанасяне на татус",
                 description = "Нямате достатъчно пари!"
+            },
+            refund = {
+                title = "Възстановяване",
+                description = "Възстановени $%s за %s татуировка(и), които не задържа"
             }
         },
         store = {
@@ -361,6 +715,10 @@ Locales["bg"] = {
             failure = {
                 title = "Експлоатация!",
                 description = "Нямате достатъчно пари! Опит за експлоатиране на системата!"
+            },
+            notAtStore = {
+                title = "Неуспешна покупка",
+                description = "Трябва да си в магазина, за да купиш това"
             }
         }
     }

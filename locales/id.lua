@@ -16,6 +16,7 @@ Locales["id"] = {
             title = "Karakter",
             model = "Pilihan"
         },
+        randomize = "Acak penampilan",
         headBlend = {
             title = "Bagian Kepala",
             shape = {
@@ -148,7 +149,115 @@ Locales["id"] = {
             apply = "Terapkan",
             delete = "Hapus",
             deleteAll = "Hapus Semua Tato",
-            opacity = "Kegelapan"
+            opacity = "Kegelapan",
+            preview = "Pratinjau"
+        },
+        editor = {
+            title = "Kustomisasi",
+            subtitle = "Karaktermu",
+            search = "Cari...",
+            selectedOnly = "Tampilkan yang dipilih saja",
+            none = "Tidak ada",
+            noResults = "Tidak ada opsi yang cocok",
+            textures = "Warna & Tekstur",
+            camera = "Kamera",
+            cameraBody = "Badan",
+            cameraHead = "Wajah",
+            cameraBottom = "Kaki",
+            rotateLeft = "Putar ke kiri",
+            rotateRight = "Putar ke kanan",
+            turnAround = "Balik badan",
+            clothes = "Pakaian",
+            clothesHead = "Topi",
+            clothesBody = "Atasan",
+            clothesBottom = "Celana",
+            confirm = "Konfirmasi",
+            saving = "Menyimpan…",
+            back = "Kembali",
+            categories = "Kategori",
+            dismiss = "Tutup",
+            loadFailed = "Tidak dapat memuat penampilan",
+            updateFailed = "Gagal memperbarui penampilan",
+            tattooDeclined = "Tato tidak dapat dibeli",
+            exit = "Keluar"
+        },
+        camera = {
+            light = "Cahaya",
+            pose = "Pose",
+            poses = {
+                none = "Berdiri",
+                idle = "Santai",
+                armsOut = "Rentangkan tangan",
+                handsUp = "Angkat tangan"
+            },
+            resetView = "Atur ulang tampilan",
+            hint = "Seret: putar & miringkan · Shift + seret: tinggi · Scroll: zoom",
+            hintTurnPed = "Seret klik kanan: putar badan"
+        },
+        thumbnails = {
+            browse = "Jelajahi",
+            close = "Tutup",
+            none = "Tidak ada"
+        },
+        outfits = {
+            title = "Pakaian",
+            empty = "Belum ada pakaian untuk ped ini",
+            apply = "Pakai",
+            update = "Timpa dengan tampilan saat ini",
+            save = "Simpan tampilan saat ini",
+            namePlaceholder = "Nama pakaian",
+            count = "%d / %d tersimpan",
+            sources = {
+                player = "Tersimpan",
+                job = "Pekerjaan",
+                gang = "Gang",
+                starter = "Awal"
+            },
+            saved = "Pakaian disimpan",
+            updated = "Pakaian diperbarui",
+            errors = {
+                limit = "Kamu tidak bisa menyimpan pakaian lagi",
+                exists = "Pakaian dengan nama ini sudah ada",
+                invalid = "Masukkan nama (maksimal 50 karakter)",
+                failed = "Pakaian tidak dapat disimpan",
+                apply = "Pakaian ini tidak bisa dipakai di sini"
+            }
+        },
+        starterOutfits = {
+            title = "Pakaian awal",
+            description = "Pilih pakaian untuk memulai"
+        },
+        randomOutfit = "Pakaian acak",
+        clothingItems = {
+            worn = "Dipakai",
+            owned = "Dimiliki",
+            free = "Gratis",
+            buy = "Beli $%d",
+            missing = "Tidak dimiliki",
+            ownedOnly = "Hanya yang dimiliki",
+            takeOff = "Lepas",
+            cart = "Item baru",
+            cartEmpty = "Tidak ada item baru",
+            fromInventory = "Dari inventaris",
+            storeFee = "Biaya toko",
+            total = "Total",
+            missingWarning = "%d item yang tidak kamu miliki akan dikembalikan saat menyimpan"
+        },
+        faceCode = {
+            title = "Kode wajah",
+            export = "Ekspor wajah",
+            import = "Impor wajah",
+            copy = "Salin",
+            copied = "Tersalin",
+            apply = "Terapkan",
+            placeholder = "Tempel kode wajah",
+            imported = "Wajah diimpor",
+            errors = {
+                json = "Ini bukan kode wajah",
+                version = "Kode wajah ini berasal dari versi lain",
+                shape = "Kode wajah ini tidak lengkap",
+                range = "Kode wajah ini berisi nilai yang tidak diizinkan server ini"
+            }
         }
     },
     outfitManagement = {
@@ -159,6 +268,83 @@ Locales["id"] = {
     cancelled = {
         title = "Kostumisasi di batalkan",
         description = "Kustomisasi tidak disimpan"
+    },
+    saveRejected = {
+        title = "Tidak disimpan",
+        description = "Perubahan ini tidak bisa disimpan di sini"
+    },
+    saveFailed = {
+        title = "Tidak disimpan",
+        description = "Penampilanmu tidak dapat disimpan, tidak ada biaya yang ditagih"
+    },
+    clothingItems = {
+        slots = {
+            component_0 = "Kepala",
+            component_1 = "Masker",
+            component_2 = "Rambut",
+            component_3 = "Lengan",
+            component_4 = "Celana",
+            component_5 = "Tas",
+            component_6 = "Sepatu",
+            component_7 = "Aksesoris",
+            component_8 = "Kaos dalam",
+            component_9 = "Rompi Antipeluru",
+            component_10 = "Stiker",
+            component_11 = "Atasan",
+            prop_0 = "Topi",
+            prop_1 = "Kacamata",
+            prop_2 = "Earpiece",
+            prop_6 = "Jam tangan",
+            prop_7 = "Gelang"
+        },
+        fitsMale = "Cocok untuk karakter pria",
+        fitsFemale = "Cocok untuk karakter wanita",
+        fitsModel = "Cocok untuk %s",
+        worn = {
+            title = "Pakaian",
+            description = "Kamu memakai %s"
+        },
+        takenOff = {
+            title = "Pakaian",
+            description = "%s kembali ke inventarismu"
+        },
+        cannotTakeOff = {
+            title = "Pakaian",
+            description = "%s tidak bisa dilepas"
+        },
+        wrongModel = {
+            title = "Tidak cocok",
+            description = "Item ini dibuat untuk tubuh lain"
+        },
+        alreadyWorn = {
+            title = "Pakaian",
+            description = "Kamu sudah memakai ini"
+        },
+        missing = {
+            title = "Pakaian tidak ada",
+            description = "Kamu tidak memiliki: %s"
+        },
+        blocked = {
+            title = "Tidak dijual",
+            description = "Kamu tidak bisa membeli: %s"
+        },
+        inventoryFull = {
+            title = "Inventaris penuh",
+            description = "%d item pakaian akan dikembalikan saat kamu punya ruang"
+        },
+        menu = {
+            help = "Lepas pakaian atau buka lemari pakaianmu",
+            title = "Pakaian",
+            wardrobe = "Lemari pakaian",
+            wardrobeDescription = "Ganti dengan pakaian yang kamu miliki",
+            wardrobeBlocked = "Kamu tidak bisa ganti pakaian sekarang",
+            takeOff = "Lepas %s",
+            nothingWorn = "Kamu tidak memakai item pakaian"
+        }
+    },
+    requiredAppearance = {
+        title = "Penampilan terkunci",
+        description = "Kamu tidak bisa mengubah penampilan sekarang"
     },
     outfits = {
         import = {
@@ -210,11 +396,25 @@ Locales["id"] = {
                 female = "Perempuan"
             },
             rank = {
-                label = "Pangkat Minimal"
+                label = "Pangkat Minimal",
+                maxLabel = "Pangkat Maksimal",
+                maxDescription = "Opsional, kosongkan untuk semua pangkat dari minimal ke atas",
+                invalid = {
+                    title = "Gagal Menyimpan",
+                    description = "Pangkat maksimal tidak boleh lebih rendah dari pangkat minimal"
+                }
             },
             failure = {
                 title = "Gagal Menyimpan",
                 description = "Pakaian dengan nama ini sudah ada"
+            },
+            limit = {
+                title = "Gagal Menyimpan",
+                description = "Kamu tidak bisa memiliki lebih dari %s pakaian tersimpan"
+            },
+            invalid = {
+                title = "Gagal Menyimpan",
+                description = "Pakaian tidak dapat disimpan dengan nama ini"
             },
             success = {
                 title = "Berhasil Menyimpan",
@@ -253,11 +453,130 @@ Locales["id"] = {
             success = {
                 title = "Berhasil",
                 description = "Pakaian di hapus"
+            },
+            confirm = {
+                title = "Hapus Pakaian",
+                description = 'Hapus "%s"? Tindakan ini tidak bisa dibatalkan.',
+                confirm = "Hapus",
+                cancel = "Batal"
+            },
+            management = {
+                success = {
+                    title = "Berhasil",
+                    description = "Pakaian manajemen dihapus"
+                }
+            }
+        },
+        rename = {
+            title = "Ganti Nama Pakaian",
+            description = "Beri nama baru untuk salah satu pakaian tersimpanmu",
+            dialogTitle = 'Ganti nama "%s"',
+            success = {
+                title = "Nama Pakaian Diganti",
+                description = 'Pakaian sekarang bernama "%s"'
+            },
+            failure = {
+                title = "Gagal Mengganti Nama",
+                description = "Nama pakaian tidak dapat diganti"
+            },
+            exists = {
+                title = "Gagal Mengganti Nama",
+                description = "Pakaian dengan nama ini sudah ada"
+            }
+        },
+        share = {
+            title = "Bagikan Pakaian",
+            description = "Berikan salinan pakaian tersimpan ke pemain terdekat",
+            dialogTitle = 'Bagikan "%s"',
+            playerLabel = "Pemain terdekat",
+            noPlayers = {
+                title = "Bagikan Pakaian",
+                description = "Tidak ada yang cukup dekat"
+            },
+            request = {
+                title = "Pakaian Ditawarkan",
+                description = '%s ingin memberimu salinan pakaian "%s".',
+                accept = "Terima",
+                decline = "Tolak"
+            },
+            sent = {
+                title = "Pakaian Ditawarkan",
+                description = 'Menunggu pemain menerima "%s"'
+            },
+            notNearby = {
+                title = "Gagal Membagikan",
+                description = "Pemain itu tidak cukup dekat"
+            },
+            busy = {
+                title = "Gagal Membagikan",
+                description = "Pemain itu sedang mempertimbangkan pakaian lain"
+            },
+            modelMismatch = {
+                title = "Gagal Membagikan",
+                description = "Pakaian disimpan pada model karakter yang berbeda"
+            },
+            expired = {
+                title = "Tawaran Kedaluwarsa",
+                description = "Pemain tidak menjawab tepat waktu"
+            },
+            declined = {
+                title = "Tawaran Ditolak",
+                description = "Pemain menolak pakaian tersebut"
+            },
+            unavailable = {
+                title = "Gagal Membagikan",
+                description = "Pakaian sudah tidak tersedia"
+            },
+            failed = {
+                title = "Gagal Membagikan",
+                description = "Pemain tidak dapat menerima pakaian"
+            },
+            received = {
+                title = "Pakaian Diterima",
+                description = 'Disimpan sebagai "%s" di pakaianmu'
+            },
+            accepted = {
+                title = "Pakaian Dibagikan",
+                description = 'Pemain menerima "%s"'
+            },
+            cooldown = {
+                title = "Gagal Membagikan",
+                description = "Tunggu %d detik sebelum menawarkan pakaian lain ke pemain itu"
+            }
+        },
+        pack = {
+            title = "Kemas Pakaian",
+            description = "Kemas salinan pakaian tersimpan menjadi item",
+            itemDescription = "Pakaian: %s",
+            success = {
+                title = "Pakaian Dikemas",
+                description = '"%s" dikemas'
+            },
+            failure = {
+                title = "Gagal Mengemas",
+                description = "Kamu tidak bisa membawa pakaian ini"
+            },
+            noBag = {
+                title = "Gagal Mengemas",
+                description = "Kamu butuh tas pakaian untuk mengemas pakaian"
+            },
+            wear = {
+                failure = {
+                    title = "Tidak Bisa Memakai Pakaian",
+                    description = "Pakaian tidak cocok dengan model karakter saat ini"
+                }
+            }
+        },
+        group = {
+            failure = {
+                title = "Pakaian Kerja",
+                description = "Kamu bukan anggota %s"
             }
         },
         manage = {
             title = "👔 | Atur %s Pakaian"
-        }
+        },
+        none = "Tidak ada pakaian tersimpan"
     },
     jobOutfits = {
         title = "Pakaian Pekerjaan",
@@ -317,6 +636,33 @@ Locales["id"] = {
         },
         bossmanagedoutfits = {
             title = "Membuka Menu Pakaian yang Dikelola Bos"
+        },
+        starteroutfits = {
+            title = "Kelola pakaian awal yang ditawarkan ke karakter baru"
+        }
+    },
+    starterOutfits = {
+        title = "Pakaian Awal",
+        add = {
+            title = "Tambahkan tampilan saat ini",
+            description = "Tawarkan pakaian yang kamu pakai sekarang ke karakter baru dengan ped ini",
+            name = "Nama pakaian"
+        },
+        delete = {
+            title = "Hapus pakaian awal",
+            description = 'Hapus "%s" dari pakaian awal?'
+        },
+        added = {
+            title = "Pakaian awal ditambahkan",
+            description = '"%s" ditawarkan ke karakter baru'
+        },
+        deleted = {
+            title = "Pakaian awal dihapus",
+            description = '"%s" tidak lagi ditawarkan'
+        },
+        failed = {
+            title = "Tidak disimpan",
+            description = "Pakaian awal tidak dapat disimpan"
         }
     },
     textUI = {
@@ -343,6 +689,10 @@ Locales["id"] = {
         }
     },
     purchase = {
+        notFreemode = {
+            title = "Tidak tersedia",
+            description = "Toko ini hanya tersedia untuk karakter freemode"
+        },
         tattoo = {
             success = {
                 title = "Berhasil",
@@ -351,6 +701,10 @@ Locales["id"] = {
             failure = {
                 title = "Penerapan Tato Gagal",
                 description = "Kamu tidak memiliki cukup uang!"
+            },
+            refund = {
+                title = "Pengembalian dana",
+                description = "$%s dikembalikan untuk %s tato yang tidak kamu simpan"
             }
         },
         store = {
@@ -361,6 +715,10 @@ Locales["id"] = {
             failure = {
                 title = "Exploit!",
                 description = "Anda tidak punya cukup uang! Mencoba mengeksploitasi sistem!"
+            },
+            notAtStore = {
+                title = "Pembelian gagal",
+                description = "Kamu harus berada di toko untuk membeli ini"
             }
         }
     }

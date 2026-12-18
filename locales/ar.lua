@@ -16,6 +16,7 @@ Locales["ar"] = {
             title = "الشكل",
             model = "النوع"
         },
+        randomize = "مظهر عشوائي",
         headBlend = {
             title = "شكلك",
             shape = {
@@ -148,7 +149,115 @@ Locales["ar"] = {
             apply = "تأكيد",
             delete = "حدف",
             deleteAll = "حدف كل الوشم",
-            opacity = "الغضب"
+            opacity = "الغضب",
+            preview = "معاينة"
+        },
+        editor = {
+            title = "تخصيص",
+            subtitle = "شخصيتك",
+            search = "بحث...",
+            selectedOnly = "عرض المحدد فقط",
+            none = "لا شيء",
+            noResults = "لا توجد خيارات مطابقة",
+            textures = "اللون والنقشة",
+            camera = "الكاميرا",
+            cameraBody = "الجسم",
+            cameraHead = "الوجه",
+            cameraBottom = "الساقين",
+            rotateLeft = "تدوير لليسار",
+            rotateRight = "تدوير لليمين",
+            turnAround = "استدر",
+            clothes = "الملابس",
+            clothesHead = "قبعة",
+            clothesBody = "قطعة علوية",
+            clothesBottom = "بنطال",
+            confirm = "تأكيد",
+            saving = "جارٍ الحفظ…",
+            back = "رجوع",
+            categories = "الفئات",
+            dismiss = "إغلاق",
+            loadFailed = "تعذر تحميل المظهر",
+            updateFailed = "تعذر تحديث المظهر",
+            tattooDeclined = "تعذر شراء الوشم",
+            exit = "خروج"
+        },
+        camera = {
+            light = "الإضاءة",
+            pose = "الوضعية",
+            poses = {
+                none = "وقوف",
+                idle = "استرخاء",
+                armsOut = "ذراعان ممدودتان",
+                handsUp = "ارفع يديك"
+            },
+            resetView = "إعادة ضبط العرض",
+            hint = "سحب: دوران وإمالة · Shift + سحب: الارتفاع · العجلة: تكبير",
+            hintTurnPed = "سحب بالزر الأيمن: تدوير"
+        },
+        thumbnails = {
+            browse = "تصفح",
+            close = "إغلاق",
+            none = "لا شيء"
+        },
+        outfits = {
+            title = "الأزياء",
+            empty = "لا توجد أزياء لهذه الشخصية بعد",
+            apply = "ارتداء",
+            update = "استبدال بالمظهر الحالي",
+            save = "حفظ المظهر الحالي",
+            namePlaceholder = "اسم الزي",
+            count = "%d / %d محفوظ",
+            sources = {
+                player = "محفوظ",
+                job = "الوظيفة",
+                gang = "العصابة",
+                starter = "بداية"
+            },
+            saved = "تم حفظ الزي",
+            updated = "تم تحديث الزي",
+            errors = {
+                limit = "لا يمكنك حفظ المزيد من الأزياء",
+                exists = "يوجد زي بهذا الاسم بالفعل",
+                invalid = "أدخل اسمًا (حتى 50 حرفًا)",
+                failed = "تعذر حفظ الزي",
+                apply = "لا يمكن ارتداء هذا الزي هنا"
+            }
+        },
+        starterOutfits = {
+            title = "أزياء البداية",
+            description = "اختر زيًا لتبدأ به"
+        },
+        randomOutfit = "زي عشوائي",
+        clothingItems = {
+            worn = "مرتدى",
+            owned = "مملوك",
+            free = "مجاني",
+            buy = "شراء $%d",
+            missing = "غير مملوك",
+            ownedOnly = "المملوك فقط",
+            takeOff = "خلع",
+            cart = "قطع جديدة",
+            cartEmpty = "لا توجد قطع جديدة",
+            fromInventory = "من الحقيبة",
+            storeFee = "رسوم المتجر",
+            total = "المجموع",
+            missingWarning = "سيتم إرجاع %d قطعة لا تملكها عند الحفظ"
+        },
+        faceCode = {
+            title = "رمز الوجه",
+            export = "تصدير الوجه",
+            import = "استيراد وجه",
+            copy = "نسخ",
+            copied = "تم النسخ",
+            apply = "تطبيق",
+            placeholder = "الصق رمز وجه",
+            imported = "تم استيراد الوجه",
+            errors = {
+                json = "هذا ليس رمز وجه",
+                version = "رمز الوجه هذا من إصدار آخر",
+                shape = "رمز الوجه هذا غير مكتمل",
+                range = "رمز الوجه هذا يحتوي على قيم لا يسمح بها هذا السيرفر"
+            }
         }
     },
     outfitManagement = {
@@ -159,6 +268,83 @@ Locales["ar"] = {
     cancelled = {
         title = "إلغاء التخصيص",
         description = "لم يتم حفظ التخصيص"
+    },
+    saveRejected = {
+        title = "لم يتم الحفظ",
+        description = "لا يمكن حفظ هذه التغييرات هنا"
+    },
+    saveFailed = {
+        title = "لم يتم الحفظ",
+        description = "تعذر حفظ مظهرك، ولم يتم خصم أي مبلغ"
+    },
+    clothingItems = {
+        slots = {
+            component_0 = "الرأس",
+            component_1 = "قناع",
+            component_2 = "الشعر",
+            component_3 = "الذراعين",
+            component_4 = "بنطال",
+            component_5 = "حقيبة",
+            component_6 = "حذاء",
+            component_7 = "إكسسوار",
+            component_8 = "قميص داخلي",
+            component_9 = "درع واقٍ",
+            component_10 = "ملصق",
+            component_11 = "قطعة علوية",
+            prop_0 = "قبعة",
+            prop_1 = "نظارات",
+            prop_2 = "سماعة أذن",
+            prop_6 = "ساعة",
+            prop_7 = "سوار"
+        },
+        fitsMale = "مناسب للشخصيات الذكورية",
+        fitsFemale = "مناسب للشخصيات الأنثوية",
+        fitsModel = "مناسب لـ %s",
+        worn = {
+            title = "الملابس",
+            description = "لقد ارتديت %s"
+        },
+        takenOff = {
+            title = "الملابس",
+            description = "عاد %s إلى حقيبتك"
+        },
+        cannotTakeOff = {
+            title = "الملابس",
+            description = "لا يمكن خلع %s"
+        },
+        wrongModel = {
+            title = "غير مناسب",
+            description = "هذه القطعة مصممة لجسم آخر"
+        },
+        alreadyWorn = {
+            title = "الملابس",
+            description = "أنت ترتدي هذا بالفعل"
+        },
+        missing = {
+            title = "ملابس مفقودة",
+            description = "لا تملك: %s"
+        },
+        blocked = {
+            title = "غير معروض للبيع",
+            description = "لا يمكنك شراء: %s"
+        },
+        inventoryFull = {
+            title = "الحقيبة ممتلئة",
+            description = "سيتم إرجاع %d قطعة ملابس عندما تتوفر لديك مساحة"
+        },
+        menu = {
+            help = "اخلع ملابسك أو افتح خزانتك",
+            title = "الملابس",
+            wardrobe = "الخزانة",
+            wardrobeDescription = "البس ملابس تملكها",
+            wardrobeBlocked = "لا يمكنك تغيير ملابسك الآن",
+            takeOff = "خلع %s",
+            nothingWorn = "أنت لا ترتدي أي قطع ملابس"
+        }
+    },
+    requiredAppearance = {
+        title = "المظهر مقفل",
+        description = "لا يمكنك تغيير مظهرك الآن"
     },
     outfits = {
         import = {
@@ -210,11 +396,25 @@ Locales["ar"] = {
                 female = "أنثى"
             },
             rank = {
-                label = "الرتبة الأدنى"
+                label = "الرتبة الأدنى",
+                maxLabel = "أعلى رتبة",
+                maxDescription = "اختياري، اتركه فارغًا لكل الرتب من الحد الأدنى فما فوق",
+                invalid = {
+                    title = "فشل الحفظ",
+                    description = "لا يمكن أن تكون أعلى رتبة أقل من أدنى رتبة"
+                }
             },
             failure = {
                 title = "فشل الحفظ",
                 description = "يوجد مظهر بنفس الاسم بالفعل"
+            },
+            limit = {
+                title = "فشل الحفظ",
+                description = "لا يمكنك امتلاك أكثر من %s زي محفوظ"
+            },
+            invalid = {
+                title = "فشل الحفظ",
+                description = "تعذر حفظ الزي بهذا الاسم"
             },
             success = {
                 title = "نجاح",
@@ -253,11 +453,130 @@ Locales["ar"] = {
             success = {
                 title = "نجاح",
                 description = "تم حذف المظهر"
+            },
+            confirm = {
+                title = "حذف الزي",
+                description = 'حذف "%s"؟ لا يمكن التراجع عن ذلك.',
+                confirm = "حذف",
+                cancel = "إلغاء"
+            },
+            management = {
+                success = {
+                    title = "نجاح",
+                    description = "تم حذف زي الإدارة"
+                }
+            }
+        },
+        rename = {
+            title = "إعادة تسمية الزي",
+            description = "أعطِ أحد أزيائك المحفوظة اسمًا جديدًا",
+            dialogTitle = 'إعادة تسمية "%s"',
+            success = {
+                title = "تمت إعادة تسمية الزي",
+                description = 'أصبح اسم الزي الآن "%s"'
+            },
+            failure = {
+                title = "فشلت إعادة التسمية",
+                description = "تعذرت إعادة تسمية الزي"
+            },
+            exists = {
+                title = "فشلت إعادة التسمية",
+                description = "يوجد زي بهذا الاسم بالفعل"
+            }
+        },
+        share = {
+            title = "مشاركة الزي",
+            description = "أعطِ نسخة من زي محفوظ للاعب قريب",
+            dialogTitle = 'مشاركة "%s"',
+            playerLabel = "لاعب قريب",
+            noPlayers = {
+                title = "مشاركة الزي",
+                description = "لا يوجد أحد قريب بما يكفي"
+            },
+            request = {
+                title = "عرض زي",
+                description = '%s يريد أن يعطيك نسخة من الزي "%s".',
+                accept = "قبول",
+                decline = "رفض"
+            },
+            sent = {
+                title = "عرض زي",
+                description = 'بانتظار موافقة اللاعب على "%s"'
+            },
+            notNearby = {
+                title = "فشلت المشاركة",
+                description = "هذا اللاعب ليس قريبًا بما يكفي"
+            },
+            busy = {
+                title = "فشلت المشاركة",
+                description = "هذا اللاعب يقرر بشأن زي آخر بالفعل"
+            },
+            modelMismatch = {
+                title = "فشلت المشاركة",
+                description = "تم حفظ الزي على موديل شخصية مختلف"
+            },
+            expired = {
+                title = "انتهت المشاركة",
+                description = "لم يرد اللاعب في الوقت المحدد"
+            },
+            declined = {
+                title = "رُفضت المشاركة",
+                description = "رفض اللاعب الزي"
+            },
+            unavailable = {
+                title = "فشلت المشاركة",
+                description = "الزي لم يعد متاحًا"
+            },
+            failed = {
+                title = "فشلت المشاركة",
+                description = "تعذر على اللاعب استلام الزي"
+            },
+            received = {
+                title = "تم استلام زي",
+                description = 'تم الحفظ باسم "%s" في أزيائك'
+            },
+            accepted = {
+                title = "تمت مشاركة الزي",
+                description = 'وافق اللاعب على "%s"'
+            },
+            cooldown = {
+                title = "فشلت المشاركة",
+                description = "انتظر %d ثانية قبل أن تعرض زيًا آخر على هذا اللاعب"
+            }
+        },
+        pack = {
+            title = "تغليف الزي",
+            description = "غلّف نسخة من زي محفوظ في عنصر",
+            itemDescription = "الزي: %s",
+            success = {
+                title = "تم تغليف الزي",
+                description = 'تم تغليف "%s"'
+            },
+            failure = {
+                title = "فشل التغليف",
+                description = "لا يمكنك حمل الزي"
+            },
+            noBag = {
+                title = "فشل التغليف",
+                description = "تحتاج إلى حقيبة أزياء لتغليف الأزياء"
+            },
+            wear = {
+                failure = {
+                    title = "لا يمكن ارتداء الزي",
+                    description = "الزي لا يناسب موديل الشخصية الحالي"
+                }
+            }
+        },
+        group = {
+            failure = {
+                title = "أزياء العمل",
+                description = "أنت لست عضوًا في %s"
             }
         },
         manage = {
             title = "👔 | إدارة مظاهر %s"
-        }
+        },
+        none = "لا توجد أزياء محفوظة"
     },
     jobOutfits = {
         title = "مظاهر العمل",
@@ -317,6 +636,33 @@ Locales["ar"] = {
         },
         bossmanagedoutfits = {
             title = "يفتح قائمة ملابس المدير"
+        },
+        starteroutfits = {
+            title = "إدارة أزياء البداية المعروضة على الشخصيات الجديدة"
+        }
+    },
+    starterOutfits = {
+        title = "أزياء البداية",
+        add = {
+            title = "إضافة المظهر الحالي",
+            description = "اعرض الملابس التي ترتديها الآن على الشخصيات الجديدة لهذا الموديل",
+            name = "اسم الزي"
+        },
+        delete = {
+            title = "حذف زي البداية",
+            description = 'إزالة "%s" من أزياء البداية؟'
+        },
+        added = {
+            title = "تمت إضافة زي البداية",
+            description = 'يُعرض "%s" على الشخصيات الجديدة'
+        },
+        deleted = {
+            title = "تمت إزالة زي البداية",
+            description = 'لم يعد "%s" معروضًا'
+        },
+        failed = {
+            title = "لم يتم الحفظ",
+            description = "تعذر حفظ زي البداية"
         }
     },
     textUI = {
@@ -343,6 +689,10 @@ Locales["ar"] = {
         }
     },
     purchase = {
+        notFreemode = {
+            title = "غير متاح",
+            description = "هذا المتجر متاح فقط لشخصيات freemode"
+        },
         tattoo = {
             success = {
                 title = "نجاح",
@@ -351,6 +701,10 @@ Locales["ar"] = {
             failure = {
                 title = "فشل في تطبيق العلامة الجسمية",
                 description = "ليس لديك ما يكفي من المال!"
+            },
+            refund = {
+                title = "استرداد",
+                description = "تم استرداد $%s مقابل %s وشم لم تحتفظ به"
             }
         },
         store = {
@@ -361,6 +715,10 @@ Locales["ar"] = {
             failure = {
                 title = "استغلال!",
                 description = "لم يكن لديك ما يكفي من المال! حاولت أن تستغل النظام!"
+            },
+            notAtStore = {
+                title = "فشل الشراء",
+                description = "يجب أن تكون في المتجر لشراء هذا"
             }
         }
     }

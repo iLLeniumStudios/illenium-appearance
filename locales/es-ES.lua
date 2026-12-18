@@ -16,6 +16,7 @@ Locales["es-ES"] = {
             title = "Ped",
             model = "Modelo"
         },
+        randomize = "Apariencia aleatoria",
         headBlend = {
             title = "Herencia",
             shape = {
@@ -148,7 +149,115 @@ Locales["es-ES"] = {
             apply = "Aplicar",
             delete = "Borrar",
             deleteAll = "Borrar todo",
-            opacity = "Opacidad"
+            opacity = "Opacidad",
+            preview = "Vista previa"
+        },
+        editor = {
+            title = "Personalizar",
+            subtitle = "Tu personaje",
+            search = "Buscar...",
+            selectedOnly = "Mostrar solo lo seleccionado",
+            none = "Ninguno",
+            noResults = "No hay opciones que coincidan",
+            textures = "Color y textura",
+            camera = "Cámara",
+            cameraBody = "Cuerpo",
+            cameraHead = "Cara",
+            cameraBottom = "Piernas",
+            rotateLeft = "Girar a la izquierda",
+            rotateRight = "Girar a la derecha",
+            turnAround = "Darse la vuelta",
+            clothes = "Ropa",
+            clothesHead = "Sombrero",
+            clothesBody = "Parte de arriba",
+            clothesBottom = "Pantalones",
+            confirm = "Confirmar",
+            saving = "Guardando…",
+            back = "Atrás",
+            categories = "Categorías",
+            dismiss = "Cerrar",
+            loadFailed = "No se puede cargar la apariencia",
+            updateFailed = "No se pudo actualizar la apariencia",
+            tattooDeclined = "No se pudo comprar el tatuaje",
+            exit = "Salir"
+        },
+        camera = {
+            light = "Luz",
+            pose = "Pose",
+            poses = {
+                none = "De pie",
+                idle = "Relajado",
+                armsOut = "Brazos abiertos",
+                handsUp = "Manos arriba"
+            },
+            resetView = "Restablecer vista",
+            hint = "Arrastrar: orbitar e inclinar · Shift + arrastrar: altura · Rueda: zoom",
+            hintTurnPed = "Arrastrar con botón derecho: girar"
+        },
+        thumbnails = {
+            browse = "Explorar",
+            close = "Cerrar",
+            none = "Ninguno"
+        },
+        outfits = {
+            title = "Atuendos",
+            empty = "Aún no hay atuendos para este ped",
+            apply = "Ponerse",
+            update = "Sobrescribir con el look actual",
+            save = "Guardar look actual",
+            namePlaceholder = "Nombre del atuendo",
+            count = "%d / %d guardados",
+            sources = {
+                player = "Guardado",
+                job = "Trabajo",
+                gang = "Banda",
+                starter = "Inicial"
+            },
+            saved = "Atuendo guardado",
+            updated = "Atuendo actualizado",
+            errors = {
+                limit = "No puedes guardar más atuendos",
+                exists = "Ya existe un atuendo con este nombre",
+                invalid = "Introduce un nombre (hasta 50 caracteres)",
+                failed = "No se pudo guardar el atuendo",
+                apply = "Este atuendo no se puede usar aquí"
+            }
+        },
+        starterOutfits = {
+            title = "Atuendos iniciales",
+            description = "Elige un atuendo para empezar"
+        },
+        randomOutfit = "Atuendo aleatorio",
+        clothingItems = {
+            worn = "Puesto",
+            owned = "En propiedad",
+            free = "Gratis",
+            buy = "Comprar $%d",
+            missing = "No lo tienes",
+            ownedOnly = "Solo los míos",
+            takeOff = "Quitarse",
+            cart = "Prendas nuevas",
+            cartEmpty = "No hay prendas nuevas",
+            fromInventory = "Del inventario",
+            storeFee = "Tarifa de la tienda",
+            total = "Total",
+            missingWarning = "%d prenda(s) que no tienes se devolverán al guardar"
+        },
+        faceCode = {
+            title = "Código de cara",
+            export = "Exportar cara",
+            import = "Importar cara",
+            copy = "Copiar",
+            copied = "Copiado",
+            apply = "Aplicar",
+            placeholder = "Pega un código de cara",
+            imported = "Cara importada",
+            errors = {
+                json = "Esto no es un código de cara",
+                version = "Este código de cara es de otra versión",
+                shape = "Este código de cara está incompleto",
+                range = "Este código de cara tiene valores que este servidor no permite"
+            }
         }
     },
     outfitManagement = {
@@ -159,6 +268,83 @@ Locales["es-ES"] = {
     cancelled = {
         title = "Personalización cancelada",
         description = "Personalización no guardada"
+    },
+    saveRejected = {
+        title = "No guardado",
+        description = "Estos cambios no se pueden guardar aquí"
+    },
+    saveFailed = {
+        title = "No guardado",
+        description = "No se pudo guardar tu apariencia, no se ha cobrado nada"
+    },
+    clothingItems = {
+        slots = {
+            component_0 = "Cabeza",
+            component_1 = "Máscara",
+            component_2 = "Pelo",
+            component_3 = "Brazos",
+            component_4 = "Pantalones",
+            component_5 = "Mochila",
+            component_6 = "Zapatos",
+            component_7 = "Accesorio",
+            component_8 = "Camiseta interior",
+            component_9 = "Chaleco antibalas",
+            component_10 = "Calcomanía",
+            component_11 = "Parte de arriba",
+            prop_0 = "Sombrero",
+            prop_1 = "Gafas",
+            prop_2 = "Auricular",
+            prop_6 = "Reloj",
+            prop_7 = "Pulsera"
+        },
+        fitsMale = "Para personajes masculinos",
+        fitsFemale = "Para personajes femeninos",
+        fitsModel = "Para %s",
+        worn = {
+            title = "Ropa",
+            description = "Te has puesto %s"
+        },
+        takenOff = {
+            title = "Ropa",
+            description = "%s ha vuelto a tu inventario"
+        },
+        cannotTakeOff = {
+            title = "Ropa",
+            description = "%s no se puede quitar"
+        },
+        wrongModel = {
+            title = "No te queda",
+            description = "Esta prenda está hecha para otro cuerpo"
+        },
+        alreadyWorn = {
+            title = "Ropa",
+            description = "Ya llevas esto puesto"
+        },
+        missing = {
+            title = "Ropa que falta",
+            description = "No tienes: %s"
+        },
+        blocked = {
+            title = "No está a la venta",
+            description = "No puedes comprar: %s"
+        },
+        inventoryFull = {
+            title = "Inventario lleno",
+            description = "%d prenda(s) se te devolverán cuando tengas espacio"
+        },
+        menu = {
+            help = "Quítate ropa o abre tu armario",
+            title = "Ropa",
+            wardrobe = "Armario",
+            wardrobeDescription = "Ponte ropa que tengas",
+            wardrobeBlocked = "No puedes cambiarte de ropa ahora mismo",
+            takeOff = "Quitarse %s",
+            nothingWorn = "No llevas prendas de ropa"
+        }
+    },
+    requiredAppearance = {
+        title = "Apariencia bloqueada",
+        description = "No puedes cambiar tu apariencia ahora mismo"
     },
     outfits = {
         import = {
@@ -210,11 +396,25 @@ Locales["es-ES"] = {
                 female = "Femenino"
             },
             rank = {
-                label = "Rango Mínimo"
+                label = "Rango Mínimo",
+                maxLabel = "Rango máximo",
+                maxDescription = "Opcional, déjalo vacío para todos los rangos desde el mínimo",
+                invalid = {
+                    title = "Error al guardar",
+                    description = "El rango máximo no puede ser inferior al rango mínimo"
+                }
             },
             failure = {
                 title = "Fallo al Guardar",
                 description = "Ya existe una vestimenta con este nombre"
+            },
+            limit = {
+                title = "Error al guardar",
+                description = "No puedes tener más de %s atuendos guardados"
+            },
+            invalid = {
+                title = "Error al guardar",
+                description = "No se pudo guardar el atuendo con este nombre"
             },
             success = {
                 title = "Éxito",
@@ -253,11 +453,130 @@ Locales["es-ES"] = {
             success = {
                 title = "Éxito",
                 description = "Traje eliminado"
+            },
+            confirm = {
+                title = "Eliminar atuendo",
+                description = '¿Eliminar "%s"? Esto no se puede deshacer.',
+                confirm = "Eliminar",
+                cancel = "Cancelar"
+            },
+            management = {
+                success = {
+                    title = "Éxito",
+                    description = "Atuendo de gestión eliminado"
+                }
+            }
+        },
+        rename = {
+            title = "Renombrar atuendo",
+            description = "Ponle un nombre nuevo a uno de tus atuendos guardados",
+            dialogTitle = 'Renombrar "%s"',
+            success = {
+                title = "Atuendo renombrado",
+                description = 'El atuendo ahora se llama "%s"'
+            },
+            failure = {
+                title = "Error al renombrar",
+                description = "No se pudo renombrar el atuendo"
+            },
+            exists = {
+                title = "Error al renombrar",
+                description = "Ya existe un atuendo con este nombre"
+            }
+        },
+        share = {
+            title = "Compartir atuendo",
+            description = "Dale una copia de un atuendo guardado a un jugador cercano",
+            dialogTitle = 'Compartir "%s"',
+            playerLabel = "Jugador cercano",
+            noPlayers = {
+                title = "Compartir atuendo",
+                description = "No hay nadie lo bastante cerca"
+            },
+            request = {
+                title = "Atuendo ofrecido",
+                description = '%s quiere darte una copia del atuendo "%s".',
+                accept = "Aceptar",
+                decline = "Rechazar"
+            },
+            sent = {
+                title = "Atuendo ofrecido",
+                description = 'Esperando a que el jugador acepte "%s"'
+            },
+            notNearby = {
+                title = "Error al compartir",
+                description = "Ese jugador no está lo bastante cerca"
+            },
+            busy = {
+                title = "Error al compartir",
+                description = "Ese jugador ya está decidiendo sobre otro atuendo"
+            },
+            modelMismatch = {
+                title = "Error al compartir",
+                description = "El atuendo se guardó con otro modelo de personaje"
+            },
+            expired = {
+                title = "Oferta caducada",
+                description = "El jugador no respondió a tiempo"
+            },
+            declined = {
+                title = "Oferta rechazada",
+                description = "El jugador rechazó el atuendo"
+            },
+            unavailable = {
+                title = "Error al compartir",
+                description = "El atuendo ya no está disponible"
+            },
+            failed = {
+                title = "Error al compartir",
+                description = "El jugador no pudo recibir el atuendo"
+            },
+            received = {
+                title = "Atuendo recibido",
+                description = 'Guardado como "%s" en tus atuendos'
+            },
+            accepted = {
+                title = "Atuendo compartido",
+                description = 'El jugador aceptó "%s"'
+            },
+            cooldown = {
+                title = "Error al compartir",
+                description = "Espera %d segundos antes de ofrecerle otro atuendo a ese jugador"
+            }
+        },
+        pack = {
+            title = "Empaquetar atuendo",
+            description = "Empaqueta una copia de un atuendo guardado en un objeto",
+            itemDescription = "Atuendo: %s",
+            success = {
+                title = "Atuendo empaquetado",
+                description = '"%s" empaquetado'
+            },
+            failure = {
+                title = "Error al empaquetar",
+                description = "No puedes cargar con el atuendo"
+            },
+            noBag = {
+                title = "Error al empaquetar",
+                description = "Necesitas una bolsa de atuendos para empaquetar atuendos"
+            },
+            wear = {
+                failure = {
+                    title = "No puedes ponerte el atuendo",
+                    description = "El atuendo no encaja con el modelo de personaje actual"
+                }
+            }
+        },
+        group = {
+            failure = {
+                title = "Atuendos de trabajo",
+                description = "No eres miembro de %s"
             }
         },
         manage = {
             title = "👔 | Administrar trajes %s"
-        }
+        },
+        none = "No hay atuendos guardados"
     },
     jobOutfits = {
         title = "Trajes de trabajo",
@@ -317,6 +636,33 @@ Locales["es-ES"] = {
         },
         bossmanagedoutfits = {
             title = "Abre el menú de conjuntos gestionados por el jefe"
+        },
+        starteroutfits = {
+            title = "Gestionar los atuendos iniciales ofrecidos a los nuevos personajes"
+        }
+    },
+    starterOutfits = {
+        title = "Atuendos iniciales",
+        add = {
+            title = "Añadir look actual",
+            description = "Ofrece la ropa que llevas ahora a los nuevos personajes de este ped",
+            name = "Nombre del atuendo"
+        },
+        delete = {
+            title = "Eliminar atuendo inicial",
+            description = '¿Quitar "%s" de los atuendos iniciales?'
+        },
+        added = {
+            title = "Atuendo inicial añadido",
+            description = '"%s" se ofrece a los nuevos personajes'
+        },
+        deleted = {
+            title = "Atuendo inicial eliminado",
+            description = '"%s" ya no se ofrece'
+        },
+        failed = {
+            title = "No guardado",
+            description = "No se pudo guardar el atuendo inicial"
         }
     },
     textUI = {
@@ -343,6 +689,10 @@ Locales["es-ES"] = {
         }
     },
     purchase = {
+        notFreemode = {
+            title = "No disponible",
+            description = "Esta tienda solo está disponible para personajes freemode"
+        },
         tattoo = {
             success = {
                 title = "Éxito",
@@ -351,6 +701,10 @@ Locales["es-ES"] = {
             failure = {
                 title = "Fallo en la aplicación del tatuaje",
                 description = "¡No tienes suficiente dinero!"
+            },
+            refund = {
+                title = "Reembolso",
+                description = "Reembolsados $%s por %s tatuaje(s) que no te quedaste"
             }
         },
         store = {
@@ -361,6 +715,10 @@ Locales["es-ES"] = {
             failure = {
                 title = "¡Explotación!",
                 description = "¡No tienes suficiente dinero! Intentó explotar el sistema."
+            },
+            notAtStore = {
+                title = "Compra fallida",
+                description = "Tienes que estar en la tienda para comprar esto"
             }
         }
     }
