@@ -31,6 +31,8 @@ The ped models, tattoos and hair fades in `shared/peds.lua`, `shared/tattoos.lua
 
 ## Updating
 
+Upgrading from 5.x: follow [MIGRATION.md](MIGRATION.md). Changes per version: [CHANGELOG.md](CHANGELOG.md).
+
 `shared/defaults.lua` gives every setting added to `shared/config.lua` since v5.7.0 its shipped value when your config file does not have it, so a `shared/config.lua` kept from an older version still starts and behaves like the defaults (for example `Config.PurchaseRequiresStore = true`). Values your config sets are never changed; for settings tables (`Config.ClothingItems`, `Config.Thumbnails`, ...) only missing keys are added. Compare your file with the new `shared/config.lua` to see and change the new settings.
 
 ## Framework notes

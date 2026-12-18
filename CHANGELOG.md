@@ -1,0 +1,113 @@
+# Changelog
+
+All notable changes to illenium-appearance are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+## [6.0.0]
+
+6.0.0 is a major release: saves are now validated on the server, shop purchases require a store by default, a server
+event was removed and new tables and columns are added. Read [MIGRATION.md](MIGRATION.md) before upgrading from 5.x.
+
+### Added
+
+- Native Qbox layer on `qbx_core` exports (works with `setr qbx:enablebridge false`), current qb-core (1.3), ESX Legacy
+  1.16 and ox_core support; the framework is resolved once at startup, `setr illenium:framework` overrides it.
+- ESX: `esx_skin` / `skinchanger` replacement events and exports (`GetSkin`, `SaveSkin`, `ValidateSkin`, `SaveOutfit`,
+  `BeginSkinEdit`, skinchanger `GetSkin`/`LoadSkin`/`LoadClothes`), skinchanger flat fields in skins, `job2` for job
+  lists, `/skin` alias of `/pedmenu` without esx_skin, opt-in `provides`, `sql/esx_users_skin.sql`.
+- ox_core: prices in the ox_inventory `money` item, job/gang groups and ranks, `/bossmanagedoutfits`.
+- Integration API: client events `customizationStarted`, `customizationEnded`, `appearanceApplied`, `shopPurchased`;
+  client exports `isPlayerCustomizing`, `getPedTattoos`, `getGroupOutfits`, `openGroupOutfits`; server exports
+  `getPlayerAppearance`, `setPlayerAppearance`, `setRequiredAppearance`, `getRequiredAppearance`,
+  `allowAppearanceEdit`; server local event `shopPurchased`.
+- Switchable UI variants: `web/dist/index.html` loader, `Config.UI` / `setr illenium-appearance:ui`; ships `default`,
+  `chase` (port of chase5m/illenium-appearance, MIT) and `murderface` (port of fruitmob/murderface-appearance, MIT).
+- Clothing as inventory items (`Config.ClothingItems`, off by default) with adapters for ox_inventory, qb-inventory,
+  qs-inventory, core_inventory, codem-inventory and esx_inventory (outfit bag only); `/clothing` menu and wardrobe.
+- Outfit bag and packed outfit items (`Config.OutfitBag`).
+- Outfits: rename, delete confirmation, share with a nearby player (`Config.OutfitSharing`), hair and makeup in outfits
+  (`Config.OutfitsIncludeHairAndMakeup`), outfits inside the editor (`Config.OutfitsInEditor`), starter outfits
+  (`Config.StarterOutfits`), outfit cap (`Config.MaxOutfits`), menu icons (`Config.OutfitMenuIconColors`).
+- Shops: per-store `cost`, per-store and global clothing blacklist/whitelist (`shared/whitelist.lua`), peds in clothing
+  shops (`Config.EnablePedsInClothingShops`), tattoo refunds with `Config.ChargePerTattoo` (#333, #411, #450).
+- Permission gates: Discord roles (Badger_Discord_API, zdiscord or the Discord API; `Config.Discord`) and minimum grades
+  for jobs/gangs; max rank for boss-managed outfits.
+- Editor: random outfit (`Config.RandomOutfit`, port of Heritage-RP 621be2f), face code import/export
+  (`Config.FaceImportExport`), automatic arms (`Config.AutoArms`), clothing groups (`Config.ClothingGroups`), clothing
+  thumbnails (`Config.Thumbnails`, local files or uz_AutoShot), camera key light, poses, ped turn, orbit tilt and eased
+  open/close (`Config.CameraLight`, `CameraPoses`, `CameraTurnPed`, `CameraEaseDuration`).
+- Clothing collection natives keep saved looks stable when addon packs change.
+- Game data up to build 3717: +32 Chop Shop tattoos, +14 hair fades, +55 peds (Bottom Dollar Bounties, Agents of
+  Sabotage, Money Fronts, A Safehouse in the Hills).
+- Locales: Hebrew (#453, TickerDev), Turkish (#474, IRedScarface), Portuguese (#415, cosminwindox), Polish (#416,
+  userMacieG), Japanese (#519, Acc-Off); missing locales loaded in fxmanifest (#465, solareon).
+- `shared/defaults.lua` fills settings missing from older `shared/config.lua` files.
+- Missing tables are created and new columns migrated at startup from `sql/`; startup check for missing tables/columns.
+- Lua spec suite (`tests/`, busted on Lua 5.4 in CI, or fengari via Bun).
+
+### Changed
+
+- **Breaking:** free saves (outfit changes, `saveAppearance`, `esx_skin:save`, qb-clothing menus) keep only clothing
+  unless the server granted an edit window (character creation or `/pedmenu`, `Config.PedMenuEditWindow`); shops merge
+  only the sections they sell.
+- **Breaking:** `Config.PurchaseRequiresStore` defaults to `true`: purchases must happen at a `Config.Stores` store of
+  that type.
+- **Breaking:** prices (including tattoos) are computed and charged on the server before saving.
+- Skin saves run in one transaction, per character in order; reads use the newest active row (qb, qbx, ox).
+- The player model is swapped only when it changes (keeps weapons, armor, ESX revive state).
+- Private routing bucket only for characters without a saved appearance.
+- Permissions are fetched once per menu open.
+- UI rebuilt on React 19 / Vite 8 (illenium-appearance-source 7140b1c..03619ab).
+- `oxmysql` and `ox_lib` declared as dependencies (#451, azery12356).
+- Locale updates: Czech (#505, zdenda142).
+
+### Fixed
+
+- Stale tattoo list reverting tattoos after hair changes or saves (#520).
+- Camera height flip, camera leaks when closing mid transition or stopping the resource, menu waiting forever on a
+  faded-out screen.
+- Partial face data no longer aborts applying an appearance; model loads time out after 10 s.
+- Female "take off head" removes hats; job outfits apply watches and bracelets; qb grade picker sorted numerically.
+- Blacklisted textures no longer applied after a drawable change; locales retried with an English fallback so the menu
+  does not open blank (#164, #508, #342, #463, #482, #491, #518).
+- Hebrew locale nesting; NUI locale callback error (#514, CoreForge0); zones without `points` (#473, itsfaizy);
+  `onSubmit` passed to `CreateFirstCharacter` (#486, BackSH00TER); misspelled `outfitsCommand` event.
+- qb/qbx string genders, invalid component/prop ids, empty outfit menus, Qbox starting-apartment race, qb-prison skin
+  reload.
+- Hair fade sides naming a missing overlay are hidden; Brotherhood female fade hash.
+- Many issues fixed in 538452b and b4fef85: #148, #66, #489, #425, #517, #487, #495, #459, #419, #461, #336, #373,
+  #364, #334, #74, #308, #512, #355, #23, #470, #464, #406, #456, #460, #488, #493, #504, #483, #484, #507, #502, #468,
+  #436, #449, #427, #393, #446, #492, #480, #485, #457.
+
+### Security
+
+- Server authorization hardening (#524): outfit update/delete/share codes filtered by owner in SQL; management outfits
+  require `Config.BossManagedOutfits` and a server-side boss check; qb skin migration answers only from the requesting
+  admin; routing bucket reset only back to the original bucket.
+- Appearance saves validated and size capped on the server (models, tattoos, every section); gated peds checked with
+  the menu rules.
+- Outfit and sender names stripped of markdown/control characters; share cooldown; outfit pack rate limit; Discord
+  lookups cannot stall.
+
+### Removed
+
+- **Breaking:** server event `illenium-appearance:server:chargeCustomer`. Shops charge through the validated purchase;
+  use the `illenium-appearance:server:shopPurchased` local event to react to purchases.
+
+### Credits
+
+Translations and fixes by IRedScarface, TickerDev, cosminwindox, userMacieG, Acc-Off, zdenda142, itsfaizy,
+BackSH00TER, azery12356, CoreForge0 and solareon. Ideas and ports from Heritage-RP/hrp-illenium-appearance (DrHurel),
+ma3iich/pure_appearance, chase5m, fruitmob, B0STRA, WolfForce-azo, nexdonk, MasiahTech, sylvair, uz-scripts,
+mri-Qbox-Brasil, lKrypton, Pehesara, Bluecoastroleplay, dexter9006, Fox-lua, Project-Cobalt-FiveM, ktox-dev, s4t4n667,
+xxcodplayer3xx-hue and Epixx1337/qbx_appearance. Game data from DurtyFree/gta-v-data-dumps.
+
+## [5.7.0]
+
+See the [v5.7.0 release](https://github.com/iLLeniumStudios/illenium-appearance/releases/tag/v5.7.0).
+
+[Unreleased]: https://github.com/iLLeniumStudios/illenium-appearance/compare/v6.0.0...HEAD
+[6.0.0]: https://github.com/iLLeniumStudios/illenium-appearance/compare/v5.7.0...v6.0.0
+[5.7.0]: https://github.com/iLLeniumStudios/illenium-appearance/releases/tag/v5.7.0
