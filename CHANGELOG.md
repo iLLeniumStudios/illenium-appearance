@@ -5,6 +5,12 @@ All notable changes to illenium-appearance are documented here. The format follo
 
 ## [Unreleased]
 
+### Fixed
+
+- Hair fades matched to the game's own barber data: male Short Brushed, Spikey, Caesar and Chopped (base and
+  re-released versions), female Top Knot and Wavy Bob (used male fades), Big Bangs, Bandana and Braid, Layered Mod,
+  Skinbyrd, and the re-released female Messy Bun, Pin Up Girl, Tight Bun, Twisted Bob and Flapper Bob.
+
 ## [6.0.0] - 2026-12-18
 
 6.0.0 is a major release: saves are now validated on the server, shop purchases require a store by default, a server
