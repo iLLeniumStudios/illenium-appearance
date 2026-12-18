@@ -12,6 +12,9 @@ local function typeof(var)
 end
 
 function LoadJobOutfit(oData)
+    if client.isAppearanceLocked() then
+        return
+    end
     local ped = cache.ped
 
     local data = oData.outfitData
@@ -146,6 +149,7 @@ function LoadJobOutfit(oData)
             label = oData.name
         })
     end
+    client.appearanceApplied("jobOutfit")
 end
 
 RegisterNetEvent("illenium-appearance:client:loadJobOutfit", LoadJobOutfit)
@@ -157,4 +161,68 @@ end)
 RegisterNetEvent("illenium-appearance:client:outfitsCommand", function(isJob)
     local outfits = GetPlayerJobOutfits(isJob)
     TriggerEvent("illenium-appearance:client:openJobOutfitsMenu", outfits)
+end)
+
+-- Group outfits (idea from ktox-dev/illenium-appearance, MIT): the work outfits of a job or gang the player belongs to,
+-- which need not be the current job / gang (multi-job, ox groups). The server checks the membership.
+-- groupType: nil (job first, then gang), "job" or "gang". Returns nil when the player is not a member.
+function GetGroupOutfits(groupName, groupType)
+    if type(groupName) ~= "string" then
+        return
+    end
+    return lib.callback.await("illenium-appearance:server:getGroupOutfits", false, groupName, groupType, Framework.GetGender())
+end
+
+-- Opens the work outfits menu of a job or gang the player belongs to; false when the player is not a member
+function OpenGroupOutfits(groupName, groupType)
+    local outfits = GetGroupOutfits(groupName, groupType)
+    if not outfits then
+        lib.notify({
+            title = _L("outfits.group.failure.title"),
+            description = string.format(_L("outfits.group.failure.description"), tostring(groupName)),
+            type = "error",
+            position = Config.NotifyOptions.position
+        })
+        return false
+    end
+    OpenMenu(nil, "job-outfit", outfits)
+    return true
+end
+
+-- Outfit sharing: another player offers a copy of one of their outfits; the request expires on the server after data.timeout seconds
+local pendingShareRequestID
+
+RegisterNetEvent("illenium-appearance:client:outfitShareRequest", function(data)
+    pendingShareRequestID = data.id
+    SetTimeout(data.timeout * 1000, function()
+        if pendingShareRequestID == data.id then
+            lib.closeAlertDialog()
+        end
+    end)
+    local result = lib.alertDialog({
+        header = _L("outfits.share.request.title"),
+        content = string.format(_L("outfits.share.request.description"), data.sender, data.outfitName),
+        centered = true,
+        cancel = true,
+        labels = {
+            confirm = _L("outfits.share.request.accept"),
+            cancel = _L("outfits.share.request.decline")
+        }
+    })
+    if pendingShareRequestID ~= data.id then
+        return
+    end
+    pendingShareRequestID = nil
+    -- nil: closed because it expired (or another dialog was open); the server lets the request expire
+    if result == "confirm" or result == "cancel" then
+        TriggerServerEvent("illenium-appearance:server:respondOutfitShare", data.id, result == "confirm")
+    end
+end)
+
+-- The sender left before the answer
+RegisterNetEvent("illenium-appearance:client:outfitShareCancelled", function(requestID)
+    if pendingShareRequestID == requestID then
+        pendingShareRequestID = nil
+        lib.closeAlertDialog()
+    end
 end)

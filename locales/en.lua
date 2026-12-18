@@ -161,6 +161,14 @@ Locales["en"] = {
         title = "Cancelled Customization",
         description = "Customization not saved"
     },
+    saveRejected = {
+        title = "Not saved",
+        description = "These changes can't be saved here"
+    },
+    requiredAppearance = {
+        title = "Appearance locked",
+        description = "You cannot change your appearance right now"
+    },
     outfits = {
         import = {
             title = "Enter outfit code",
@@ -264,6 +272,116 @@ Locales["en"] = {
             success = {
                 title = "Success",
                 description = "Outfit Deleted"
+            },
+            confirm = {
+                title = "Delete Outfit",
+                description = 'Delete "%s"? This cannot be undone.',
+                confirm = "Delete",
+                cancel = "Cancel"
+            },
+            management = {
+                success = {
+                    title = "Success",
+                    description = "Management outfit deleted"
+                }
+            }
+        },
+        rename = {
+            title = "Rename Outfit",
+            description = "Give one of your saved outfits a new name",
+            dialogTitle = 'Rename "%s"',
+            success = {
+                title = "Outfit Renamed",
+                description = 'The outfit is now called "%s"'
+            },
+            failure = {
+                title = "Rename Failed",
+                description = "The outfit could not be renamed"
+            },
+            exists = {
+                title = "Rename Failed",
+                description = "Outfit with this name already exists"
+            }
+        },
+        share = {
+            title = "Share Outfit",
+            description = "Give a copy of a saved outfit to a nearby player",
+            dialogTitle = 'Share "%s"',
+            playerLabel = "Nearby player",
+            noPlayers = {
+                title = "Share Outfit",
+                description = "Nobody is close enough"
+            },
+            request = {
+                title = "Outfit Offered",
+                description = '%s wants to give you a copy of the outfit "%s".',
+                accept = "Accept",
+                decline = "Decline"
+            },
+            sent = {
+                title = "Outfit Offered",
+                description = 'Waiting for the player to accept "%s"'
+            },
+            notNearby = {
+                title = "Share Failed",
+                description = "That player is not close enough"
+            },
+            busy = {
+                title = "Share Failed",
+                description = "That player is already deciding on another outfit"
+            },
+            modelMismatch = {
+                title = "Share Failed",
+                description = "The outfit was saved on a different character model"
+            },
+            expired = {
+                title = "Share Expired",
+                description = "The player did not answer in time"
+            },
+            declined = {
+                title = "Share Declined",
+                description = "The player declined the outfit"
+            },
+            unavailable = {
+                title = "Share Failed",
+                description = "The outfit is no longer available"
+            },
+            failed = {
+                title = "Share Failed",
+                description = "The player could not receive the outfit"
+            },
+            received = {
+                title = "Outfit Received",
+                description = 'Saved as "%s" in your outfits'
+            },
+            accepted = {
+                title = "Outfit Shared",
+                description = 'The player accepted "%s"'
+            }
+        },
+        pack = {
+            title = "Pack Outfit",
+            description = "Pack a copy of a saved outfit into an item",
+            itemDescription = "Outfit: %s",
+            success = {
+                title = "Outfit Packed",
+                description = 'Packed "%s"'
+            },
+            failure = {
+                title = "Packing Failed",
+                description = "You cannot carry the outfit"
+            },
+            wear = {
+                failure = {
+                    title = "Cannot Wear Outfit",
+                    description = "The outfit does not fit the current character model"
+                }
+            }
+        },
+        group = {
+            failure = {
+                title = "Work Outfits",
+                description = "You are not a member of %s"
             }
         },
         manage = {
@@ -381,6 +499,10 @@ Locales["en"] = {
             failure = {
                 title = "Exploit!",
                 description = "You didn't have enough money! Tried to exploit the system!"
+            },
+            notAtStore = {
+                title = "Purchase failed",
+                description = "You need to be at the store to buy this"
             }
         }
     }

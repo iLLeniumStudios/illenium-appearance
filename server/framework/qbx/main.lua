@@ -38,6 +38,37 @@ function Framework.GetGang(src)
     return PlayerData and PlayerData.gang
 end
 
+-- The primary group, or a secondary one from PlayerData.jobs / gangs ([name] = grade level)
+local function findGroup(primary, groups, groupName)
+    if primary and primary.name == groupName then
+        return primary
+    end
+    local grade = groups and groups[groupName]
+    if grade then
+        return { name = groupName, grade = { level = grade } }
+    end
+end
+
+-- Group outfits: any job or gang of the player called groupName (multi-job). groupType: nil (either), "job" or "gang"
+function Framework.GetGroupMembership(src, groupName, groupType)
+    local PlayerData = getPlayerData(src)
+    if not PlayerData then
+        return
+    end
+    if groupType ~= "gang" then
+        local job = findGroup(PlayerData.job, PlayerData.jobs, groupName)
+        if job then
+            return job, "Job"
+        end
+    end
+    if groupType ~= "job" then
+        local gang = findGroup(PlayerData.gang, PlayerData.gangs, groupName)
+        if gang then
+            return gang, "Gang"
+        end
+    end
+end
+
 function Framework.IsBoss(src, type)
     local PlayerData = getPlayerData(src)
     if not PlayerData then

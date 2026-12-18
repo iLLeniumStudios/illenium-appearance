@@ -66,6 +66,14 @@ end
 Framework.GetJob = getJob
 Framework.GetGang = getJob
 
+-- Group outfits: ESX has one job, which also serves as the gang. groupType: nil, "job" or "gang"
+function Framework.GetGroupMembership(src, groupName, groupType)
+    local job = getJob(src)
+    if job and job.name == groupName then
+        return job, groupType == "gang" and "Gang" or "Job"
+    end
+end
+
 -- ESX has no boss flag: the "boss" grade name (ESX convention) or the highest grade of the job is the boss
 function Framework.IsBoss(src)
     local Player = ESX.GetPlayerFromId(src)

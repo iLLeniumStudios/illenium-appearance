@@ -1,3 +1,5 @@
+-- pedConfig entries without jobs/gangs/aces/citizenids/discordRoles are offered to everyone; gated entries only to matching
+-- players (gates as documented in shared/blacklist.lua), e.g. { peds = { "s_m_y_cop_01" }, jobs = { police = 3 } }
 Config.Peds = {
     pedConfig = {
         {

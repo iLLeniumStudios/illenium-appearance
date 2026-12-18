@@ -1,0 +1,162 @@
+-- Client integration API: exports and local events for other resources (documented in README.md, "Integration API")
+local client = client
+
+local APPLIED_EVENT = "illenium-appearance:client:appearanceApplied"
+local STARTED_EVENT = "illenium-appearance:client:customizationStarted"
+local ENDED_EVENT = "illenium-appearance:client:customizationEnded"
+
+-- Pieces the server forces on this character (server export setRequiredAppearance); nil when none
+local requiredAppearance
+-- Config of the open editor, from customizationStarted
+local editorConfig
+
+local function putRequiredAppearance()
+    if not requiredAppearance then
+        return false
+    end
+    local model = requiredAppearance.model
+    if model and GetEntityModel(cache.ped) ~= joaat(model) then
+        client.setPlayerModel(model)
+    end
+    client.setPedAppearance(cache.ped, requiredAppearance)
+    return true
+end
+
+-- Tells other resources what the player ped wears now. appearance defaults to the ped's current appearance
+-- (outfits only change some pieces).
+function client.appearanceApplied(source, appearance)
+    TriggerEvent(APPLIED_EVENT, appearance or client.getPedAppearance(cache.ped), source)
+end
+
+-- Puts an appearance on the player ped, the required pieces on top, and fires appearanceApplied
+function client.applyPlayerAppearance(appearance, source)
+    if source == "load" then
+        -- A character was loaded: its required pieces (if any) come from the server, never from another character
+        requiredAppearance = lib.callback.await("illenium-appearance:server:getRequiredAppearance", false)
+    end
+    client.setPlayerAppearance(appearance)
+    if putRequiredAppearance() then
+        appearance = nil
+    end
+    client.appearanceApplied(source, appearance)
+end
+
+function client.isAppearanceRequired()
+    return requiredAppearance ~= nil
+end
+
+-- True (and tells the player) while a required appearance blocks the player's own changes: shops, outfits
+function client.isAppearanceLocked()
+    if not requiredAppearance then
+        return false
+    end
+    lib.notify({
+        title = _L("requiredAppearance.title"),
+        description = _L("requiredAppearance.description"),
+        type = "error",
+        position = Config.NotifyOptions.position
+    })
+    return true
+end
+
+-- The server changes the look while the editor is open: close it without saving first (refunding the visit's
+-- tattoos, as the exit button does). A mandatory editor (character creation) stays open; false = leave the ped alone.
+local function closeEditor()
+    if not client.isPlayerCustomizing() then
+        return true
+    end
+    if editorConfig and editorConfig.enableExit == false then
+        return false
+    end
+    client.exitPlayerCustomization()
+    if Config.ChargePerTattoo then
+        TriggerServerEvent("illenium-appearance:server:cancelTattoos")
+    end
+    return true
+end
+
+-- Server export setPlayerAppearance: the appearance is already saved
+RegisterNetEvent("illenium-appearance:client:setPlayerAppearance", function(appearance)
+    if type(appearance) ~= "table" or not closeEditor() then
+        return
+    end
+    BackupPlayerStats()
+    client.applyPlayerAppearance(appearance, "server")
+    RestorePlayerStats()
+    Framework.CachePed()
+end)
+
+-- Server export setRequiredAppearance: nil puts the saved appearance back
+RegisterNetEvent("illenium-appearance:client:setRequiredAppearance", function(appearance)
+    requiredAppearance = type(appearance) == "table" and appearance or nil
+    if not closeEditor() then
+        return
+    end
+    BackupPlayerStats()
+    if requiredAppearance then
+        putRequiredAppearance()
+        client.appearanceApplied("required")
+    else
+        local saved = lib.callback.await("illenium-appearance:server:getAppearance", false)
+        if saved then
+            client.applyPlayerAppearance(saved, "requiredCleared")
+        end
+    end
+    RestorePlayerStats()
+    Framework.CachePed()
+end)
+
+-- Required pieces belong to one character: forget them when the character is unloaded
+local function forgetRequiredAppearance()
+    requiredAppearance = nil
+end
+
+if Framework.QBLike() then
+    RegisterNetEvent("QBCore:Client:OnPlayerUnload", forgetRequiredAppearance)
+    RegisterNetEvent("qb-multicharacter:client:chooseChar", forgetRequiredAppearance)
+elseif Framework.ESX() then
+    RegisterNetEvent("esx:onPlayerLogout", forgetRequiredAppearance)
+elseif Framework.Ox() then
+    AddEventHandler("ox:playerLogout", forgetRequiredAppearance)
+end
+
+-- qs-inventory turns worn clothes into items; it asks clothing menus to pause that while open
+-- (https://www.quasar-store.com/docs/inventory/integrations)
+local function setQsInventoryInClothing(inClothing)
+    if GetResourceState("qs-inventory") == "started" then
+        exports["qs-inventory"]:setInClothing(inClothing)
+    end
+end
+
+AddEventHandler(STARTED_EVENT, function(config)
+    editorConfig = config
+    setQsInventoryInClothing(true)
+end)
+
+AddEventHandler(ENDED_EVENT, function()
+    editorConfig = nil
+    setQsInventoryInClothing(false)
+end)
+
+exports("isPlayerCustomizing", function()
+    return client.isPlayerCustomizing()
+end)
+
+exports("getPedTattoos", function()
+    return client.getPedTattoos()
+end)
+
+exports("setPlayerAppearance", function(appearance)
+    if type(appearance) == "table" then
+        client.applyPlayerAppearance(appearance, "export")
+    end
+end)
+
+-- client/outfits.lua (job and gang outfits)
+exports("getGroupOutfits", function(...)
+    return GetGroupOutfits(...)
+end)
+
+exports("openGroupOutfits", function(...)
+    return OpenGroupOutfits(...)
+end)

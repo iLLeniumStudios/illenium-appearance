@@ -57,19 +57,37 @@ local function listContainsAny(items, containedItems)
     return false
 end
 
--- Aces the player holds out of every ace the configs reference; fetched once per customization session (startPlayerCustomization)
+-- Aces and Discord roles the player holds out of those the configs reference; fetched once per customization session (startPlayerCustomization)
 local allowedAces = {}
+local allowedDiscordRoles = {}
 
 local function isGated(item)
-    return item.jobs or item.gangs or item.aces or item.citizenids
+    return item.jobs or item.gangs or item.aces or item.citizenids or item.discordRoles
+end
+
+-- jobs / gangs: list form { "police" } (any grade) and/or map form { police = 2 } (minimum grade); server twin in server/permissions.lua
+local function groupMatches(rules, group)
+    if not group or not group.name then
+        return false
+    end
+    local minGrade = rules[group.name]
+    if minGrade == nil then
+        return listContains(rules, group.name)
+    end
+    if type(minGrade) ~= "number" then
+        return true
+    end
+    local level = tonumber(group.grade and group.grade.level)
+    return level ~= nil and level >= minGrade
 end
 
 -- client.job2 only exists on ESX servers running a job2 extension
 local function allowedForPlayer(item)
-    return (item.jobs and (listContains(item.jobs, client.job.name) or (client.job2 ~= nil and listContains(item.jobs, client.job2.name))))
-        or (item.gangs and listContains(item.gangs, client.gang.name))
+    return (item.jobs and (groupMatches(item.jobs, client.job) or groupMatches(item.jobs, client.job2)))
+        or (item.gangs and groupMatches(item.gangs, client.gang))
         or (item.aces and listContainsAny(item.aces, allowedAces))
         or (item.citizenids and listContains(item.citizenids, client.citizenid))
+        or (item.discordRoles and listContainsAny(item.discordRoles, allowedDiscordRoles))
 end
 
 local function filterPedModelsForPlayer(pedConfigs)
@@ -101,7 +119,7 @@ local function filterTattoosByGender(tattoos)
     return filtered
 end
 
--- Blacklist entries hide their drawables (or, with textures, those textures of their drawables) unless the player matches the entry's jobs/gangs/aces/citizenids
+-- Blacklist entries hide their drawables (or, with textures, those textures of their drawables) unless the player matches the entry's jobs/gangs/aces/citizenids/discordRoles
 local function addBlacklistEntries(blacklistSettings, items, drawableId)
     if not items then
         return
@@ -117,7 +135,7 @@ local function addBlacklistEntries(blacklistSettings, items, drawableId)
     end
 end
 
--- Whitelist entries apply to everyone, or only to the players matching their jobs/gangs/aces/citizenids.
+-- Whitelist entries apply to everyone, or only to the players matching their jobs/gangs/aces/citizenids/discordRoles.
 -- When at least one entry applies, every other drawable of the slot (0..maxDrawable) is blacklisted; an entry with textures
 -- also restricts its drawables to those textures. No applicable entry leaves the slot unrestricted.
 local function addWhitelistEntries(blacklistSettings, items, drawableId, maxDrawable, maxTexture)
@@ -813,7 +831,11 @@ local playerHeading
 function client.getHeading() return playerHeading end
 
 local callback
+-- Whether the editor is open; other resources follow it through customizationStarted / customizationEnded
+local customizing = false
 local SCREEN_WAIT_TIMEOUT_SECONDS = 10
+
+function client.isPlayerCustomizing() return customizing end
 
 -- Wait for spawn/teleport/switch fades to finish; multicharacter scripts sometimes leave the screen faded out, so never wait forever
 local function waitForScreenReady()
@@ -831,10 +853,19 @@ local function waitForScreenReady()
 end
 
 function client.startPlayerCustomization(cb, conf)
+    -- A required appearance (server export setRequiredAppearance) keeps optional editors closed; character creation still opens
+    if (not conf or conf.enableExit ~= false) and client.isAppearanceLocked() then
+        return
+    end
+
     waitForScreenReady()
+    -- Right after resource start the loader may still be opening the UI variant, which would miss appearance_display
+    client.waitForUIReady()
 
     -- One round trip per session: component, prop and hair changes reuse these
-    allowedAces = lib.callback.await("illenium-appearance:server:GetPlayerAces", false) or {}
+    local permissions = lib.callback.await("illenium-appearance:server:GetPlayerPermissions", false) or {}
+    allowedAces = permissions.aces or {}
+    allowedDiscordRoles = permissions.discordRoles or {}
 
     playerAppearance = client.getPedAppearance(cache.ped)
     playerHeading = GetEntityHeading(cache.ped)
@@ -859,9 +890,13 @@ function client.startPlayerCustomization(cb, conf)
     SendNuiMessage(json.encode({
         type = "appearance_display",
         payload = {
-            asynchronous = Config.AsynchronousLoading
+            asynchronous = Config.AsynchronousLoading,
+            features = client.getUIFeatures()
         }
     }))
+
+    customizing = true
+    TriggerEvent("illenium-appearance:client:customizationStarted", conf)
 end
 
 function client.exitPlayerCustomization(appearance)
@@ -885,6 +920,12 @@ function client.exitPlayerCustomization(appearance)
     end
 
     RestorePlayerStats()
+
+    -- Before the callback: it may yield (purchase) or open the next editor, whose start must follow this end
+    if customizing then
+        customizing = false
+        TriggerEvent("illenium-appearance:client:customizationEnded", appearance ~= nil)
+    end
 
     -- Clear the session before invoking the callback: it may yield (purchase), and a repeated save must not re-enter it
     local onExit = callback
@@ -912,6 +953,11 @@ AddEventHandler("onResourceStop", function(resource)
             if Config.HideRadar then DisplayRadar(true) end
             ClearPedTasksImmediately(cache.ped)
             SetEntityInvincible(cache.ped, false)
+        end
+        -- Other resources (HUDs, qs-inventory) must not stay in editor mode
+        if customizing then
+            customizing = false
+            TriggerEvent("illenium-appearance:client:customizationEnded", false)
         end
     end
 end)

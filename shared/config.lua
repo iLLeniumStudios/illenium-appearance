@@ -7,6 +7,7 @@ Config.BarberCost = 100
 Config.TattooCost = 100
 Config.SurgeonCost = 100
 -- A store can override its type's price with `cost = <amount>` in Config.Stores below
+Config.PurchaseRequiresStore = true -- Refuse shop purchases unless the player is at a Config.Stores store of that type (OneSync only); disable if other resources open the shops elsewhere
 
 Config.ChargePerTattoo = true -- Charge players per tattoo. Config.TattooCost will become the cost of 1 tattoo. The cost can be overridden by adding `cost` key in shared/tattoos.lua for specific tattoos
 
@@ -14,6 +15,10 @@ Config.ChargePerTattoo = true -- Charge players per tattoo. Config.TattooCost wi
 Config.RCoreTattoosCompatibility = false
 
 Config.AsynchronousLoading = false -- Change this to false if you want the NUI data to load before displaying the appearance UI
+
+Config.UI = "default" -- UI variant for the whole server (a folder in web/dist); the replicated convar `setr illenium-appearance:ui <variant>` overrides it
+Config.EnableOrbitCamera = true -- Drag / scroll the empty screen area to orbit and zoom the camera (when the UI variant supports it)
+Config.EnableRandomize = true -- "Randomize appearance" button for new characters and the ped menu (when the UI variant supports it)
 
 Config.UseTarget = false
 
@@ -29,6 +34,11 @@ Config.OutfitCodeLength = 10
 Config.MaxOutfits = 100 -- Maximum number of saved outfits per character
 Config.OutfitsIncludeHairAndMakeup = false -- Saved player outfits also store hair and the head overlays below (freemode peds only); outfits saved without them keep the current hair / makeup
 Config.OutfitHeadOverlays = { "beard", "eyebrows", "chestHair", "makeUp", "blush", "lipstick" } -- Head overlays saved with outfits when OutfitsIncludeHairAndMakeup is on (skin traits like ageing or blemishes are left out)
+Config.OutfitSharing = { enabled = true, distance = 8.0, timeout = 60 } -- Share a saved outfit with a player within `distance` metres, who has `timeout` seconds to accept
+Config.OutfitMenuIconColors = { shop = "#4dabf7", change = "#69db7c", update = "#ffd43b", save = "#69db7c", rename = "#a5d8ff", share = "#da77f2", code = "#74c0fc", import = "#74c0fc", pack = "#ffa94d", delete = "#ff6b6b", work = "#4dabf7", civilian = "#adb5bd" } -- Icon colours of the outfit menus (any CSS colour); false uses the menu's default colour
+
+Config.Inventory = "auto" -- Inventory used for items: "auto" (first one running), "ox_inventory", "qb-inventory", "qs-inventory", "core_inventory" or "codem-inventory"
+Config.OutfitBag = { enabled = false, item = "outfit_bag", outfitItem = false } -- Using `item` opens the outfit menu; `outfitItem` (e.g. "packed_outfit", false = off) holds one saved outfit in its metadata and puts it on when used. Item definitions: README "Outfit bag"
 
 Config.UseRadialMenu = false
 Config.UseOxRadial = false -- Set to true to use ox_lib radial menu, both this and UseRadialMenu must be true 
@@ -39,6 +49,7 @@ Config.EnablePedsForPlayerOutfitRooms = true
 
 Config.EnablePedMenu = true
 Config.PedMenuGroup = "group.admin" -- On ESX the ped menu is also available as /skin unless esx_skin is running
+Config.PedMenuEditWindow = 600 -- Seconds after /pedmenu (or /skin) in which the target's next save may change more than clothes (model, face, hair, tattoos)
 
 Config.EnablePedsInClothingShops = false -- Lets players pick a ped model in clothing shops (the ped list still follows the peds config / permissions)
 
@@ -121,6 +132,14 @@ Config.ClothingGroups = {
 
 ---@type string[]
 Config.Aces = {} -- extra ace permissions to check; aces used in Config.Peds, Config.Blacklist, Config.Whitelist and store lists are collected automatically
+
+-- Discord roles for `discordRoles = { "roleId", ... }` entries in Config.Peds, Config.Blacklist, Config.Whitelist and store lists (looked up on the server only when used)
+Config.Discord = {
+    provider = "auto", -- "auto" (Badger_Discord_API, then zdiscord when started, then the bot token below), "Badger_Discord_API", "zdiscord", "http" (bot token) or "none"
+    guildId = "", -- Discord server id for the bot token lookup; the bot must be a member of it
+    botToken = GetConvar("illenium-appearance:discordToken", ""), -- set it in server.cfg with `set` (never `setr`, never write it here: shared files are sent to clients)
+    refreshMinutes = 10, -- cached roles older than this are refreshed in the background (also on every join)
+}
 
 Config.Blips = {
     ["clothing"] = {
@@ -209,7 +228,7 @@ Config.Stores = {
         --cost = 250, -- overrides the price of this store's type (Config.ClothingCost etc.; with ChargePerTattoo the default price per tattoo)
         --targetModel = "s_m_m_doctor_01", -- overrides the target ped configured for the group
         --targetScenario = "" -- overrides the target scenario configure for the group
-        --blacklist = { male = { components = { jackets = { { drawables = { 5 } } } } } }, -- extra Config.Blacklist entries for this store only (same shape, every level optional)
+        --blacklist = { male = { components = { jackets = { { drawables = { 5 } } } } } }, -- extra Config.Blacklist entries for this store only (same shape and gates, every level optional)
         --whitelist = { male = { components = { jackets = { { drawables = { 0, 1 } } } } } }, -- Config.Whitelist entries for this store only; applies on top of the global lists
         points = {
             vector3(1686.9018554688, 4829.8330078125, 42.07),

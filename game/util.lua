@@ -603,7 +603,6 @@ exports("setPedComponent", setPedComponent)
 exports("setPedComponents", setPedComponents)
 exports("setPedProp", setPedProp)
 exports("setPedProps", setPedProps)
-exports("setPlayerAppearance", setPlayerAppearance)
 exports("setPedAppearance", setPedAppearance)
 exports("setPedTattoos", setPedTattoos)
 

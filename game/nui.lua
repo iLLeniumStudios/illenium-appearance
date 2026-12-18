@@ -75,7 +75,9 @@ RegisterNUICallback("appearance_change_component", function(component, cb)
     local previousDrawable = GetPedDrawableVariation(cache.ped, component.component_id)
     client.setPedComponent(cache.ped, component)
 
-    local linkedComponent = component.component_id == 11 and GetPedDrawableVariation(cache.ped, 11) ~= previousDrawable and client.applyAutoArms(cache.ped)
+    -- Only UIs reporting autoArms show the linked arms change; others would save stale arms
+    local linkedComponent = component.component_id == 11 and client.isUIFeatureActive("autoArms")
+        and GetPedDrawableVariation(cache.ped, 11) ~= previousDrawable and client.applyAutoArms(cache.ped)
     local settings = client.getComponentSettings(cache.ped, component.component_id)
     if linkedComponent then
         settings.linkedComponents = { linkedComponent }

@@ -64,6 +64,29 @@ function Framework.GetGang(playerId)
     return (getGroupByType(playerId, "gang"))
 end
 
+-- Group outfits: any group of the player called groupName; groups of type "gang" are gangs, every other group counts as a job.
+-- groupType: nil (either), "job" or "gang"
+function Framework.GetGroupMembership(playerId, groupName, groupType)
+    local player = getActivePlayer(playerId)
+    local grade = player and player.getGroup(groupName)
+    if not grade then
+        return
+    end
+    local group = Ox.GetGroup(groupName)
+    local isGang = group.type == "gang"
+    if groupType and (groupType == "gang") ~= isGang then
+        return
+    end
+    return {
+        name = groupName,
+        label = group.label,
+        grade = {
+            level = grade,
+            name = group.grades[grade]
+        }
+    }, isGang and "Gang" or "Job"
+end
+
 -- ox_core has no boss flag: the highest grade of the group is the boss, and lower grades can be
 -- granted access with the group permission "manageOutfits" (exports.ox_core:SetGroupPermission)
 function Framework.IsBoss(playerId, type)

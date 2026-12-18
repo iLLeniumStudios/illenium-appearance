@@ -13,6 +13,7 @@ client_scripts {
   "game/util.lua",
   "game/customization.lua",
   "game/nui.lua",
+  "game/ui.lua",
   "client/outfits.lua",
   "client/common.lua",
   "client/zones.lua",
@@ -40,6 +41,8 @@ client_scripts {
   "client/blips.lua",
   "client/props.lua",
   "client/client.lua",
+  "client/outfitbag.lua",
+  "client/exports.lua",
 }
 
 server_scripts {
@@ -61,8 +64,15 @@ server_scripts {
   "server/framework/esx/management.lua",
   "server/framework/ox/main.lua",
   "server/util.lua",
+  "server/validation.lua",
   "server/server.lua",
-  "server/permissions.lua"
+  "server/inventory/inventory.lua",
+  "server/inventory/ox.lua",
+  "server/inventory/framework.lua",
+  "server/outfitbag.lua",
+  "server/discord.lua",
+  "server/permissions.lua",
+  "server/exports.lua"
 }
 
 shared_scripts {
@@ -99,8 +109,24 @@ shared_scripts {
 }
 
 files {
+  -- UI loader; it opens the configured variant from web/dist/<variant>/ (Config.UI)
   "web/dist/index.html",
-  "web/dist/assets/*.js"
+  -- Every UI variant's pages, scripts, styles, data, images and fonts
+  "web/dist/**/*.html",
+  "web/dist/**/*.js",
+  "web/dist/**/*.css",
+  "web/dist/**/*.json",
+  "web/dist/**/*.png",
+  "web/dist/**/*.jpg",
+  "web/dist/**/*.jpeg",
+  "web/dist/**/*.webp",
+  "web/dist/**/*.gif",
+  "web/dist/**/*.svg",
+  "web/dist/**/*.ico",
+  "web/dist/**/*.woff",
+  "web/dist/**/*.woff2",
+  "web/dist/**/*.ttf",
+  "web/dist/**/*.otf",
 }
 
 dependencies {

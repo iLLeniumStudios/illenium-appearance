@@ -48,6 +48,21 @@ function Framework.GetGang(src)
     end
 end
 
+-- Group outfits: the player's job or gang called groupName (qb-core has one of each). groupType: nil (either), "job" or "gang"
+function Framework.GetGroupMembership(src, groupName, groupType)
+    local Player = QBCore.Functions.GetPlayer(src)
+    if not Player then
+        return
+    end
+    local job, gang = Player.PlayerData.job, Player.PlayerData.gang
+    if groupType ~= "gang" and job and job.name == groupName then
+        return job, "Job"
+    end
+    if groupType ~= "job" and gang and gang.name == groupName then
+        return gang, "Gang"
+    end
+end
+
 function Framework.IsBoss(src, type)
     local Player = QBCore.Functions.GetPlayer(src)
     if not Player then

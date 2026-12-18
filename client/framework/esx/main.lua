@@ -23,9 +23,9 @@ local function setClientJob(job)
     client.gang = client.job
 end
 
--- job2 is a non-standard ESX extension (esx:setJob2); it only counts as an extra job for ped/blacklist/whitelist permissions
+-- job2 is a non-standard ESX extension (esx:setJob2); it only counts as an extra job (with its grade) for ped/blacklist/whitelist permissions
 local function setClientJob2(job2)
-    client.job2 = type(job2) == "table" and job2.name and { name = job2.name } or nil
+    client.job2 = type(job2) == "table" and job2.name and { name = job2.name, grade = { level = tonumber(job2.grade) or 0 } } or nil
 end
 
 -- esx_identity, esx_multicharacter or any multicharacter (ESX Config.Multichar) open the creator themselves

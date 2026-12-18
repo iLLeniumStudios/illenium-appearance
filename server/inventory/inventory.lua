@@ -1,0 +1,73 @@
+-- Inventory adapters: one file per supported inventory resource (server/inventory/*.lua), selected by Config.Inventory.
+-- Every item feature (the outfit bag, clothing as items) goes through Inventory.Get(). An adapter implements:
+--   RegisterUsableItem(itemName, onUse)       onUse(src, item) runs when the player uses the item;
+--                                             item = { name = string, slot = number|nil, metadata = table }
+--   AddItem(src, itemName, count, metadata)   gives the item, returns true on success
+Inventory = {}
+
+-- "auto" picks the first installed inventory in this order
+local INVENTORY_ORDER = { "ox_inventory", "qb-inventory", "qs-inventory", "core_inventory", "codem-inventory" }
+
+local adapters = {}
+local selectedAdapter
+
+function Inventory.RegisterAdapter(resourceName, adapter)
+    adapters[resourceName] = adapter
+end
+
+-- Exact resource name: GetResourceState also answers for resources that only `provide` the name (some inventories provide ox_inventory)
+local function isResourceInstalled(name)
+    for i = 0, GetNumResources() - 1 do
+        if GetResourceByFindIndex(i) == name then
+            return true
+        end
+    end
+    return false
+end
+
+-- The adapter of Config.Inventory, or false when no supported inventory is installed
+function Inventory.Get()
+    if selectedAdapter ~= nil then
+        return selectedAdapter
+    end
+    local name = Config.Inventory
+    if name == "auto" then
+        for i = 1, #INVENTORY_ORDER do
+            if isResourceInstalled(INVENTORY_ORDER[i]) then
+                name = INVENTORY_ORDER[i]
+                break
+            end
+        end
+    end
+    selectedAdapter = adapters[name] or false
+    if not selectedAdapter then
+        print(("^1[illenium-appearance] No supported inventory found (Config.Inventory = %s); item features are disabled.^0"):format(tostring(Config.Inventory)))
+    end
+    return selectedAdapter
+end
+
+-- qb-inventory, qs-inventory, core_inventory and codem-inventory run usable items through the framework. The item
+-- metadata is the item's `info` (qb-inventory, qs-inventory, codem-inventory) or `metadata` (core_inventory).
+function Inventory.RegisterFrameworkUsableItem(itemName, onUse)
+    local function use(src, item)
+        local isTable = type(item) == "table"
+        local metadata = isTable and (item.info or item.metadata)
+        onUse(src, {
+            name = itemName,
+            slot = isTable and item.slot or nil,
+            metadata = type(metadata) == "table" and metadata or {}
+        })
+    end
+    if Framework.QBCore() then
+        exports["qb-core"]:GetCoreObject().Functions.CreateUseableItem(itemName, use)
+    elseif Framework.QBX() then
+        exports.qbx_core:CreateUseableItem(itemName, use)
+    elseif Framework.ESX() then
+        -- ESX passes the item name first, the inventory's item data follows it
+        exports["es_extended"]:getSharedObject().RegisterUsableItem(itemName, function(src, _, item)
+            use(src, item)
+        end)
+    else
+        print(("^1[illenium-appearance] Cannot make %s usable: this framework only supports ox_inventory.^0"):format(itemName))
+    end
+end

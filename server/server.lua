@@ -6,13 +6,10 @@ local tattooLedgers = {} -- [src] = tattoos paid since the last settle (one shop
 local MAX_NAME_LENGTH = 50 -- outfitname / name columns are varchar(50)
 local MAX_HAIR_JSON_LENGTH = 255 -- player_outfits.hair is varchar(255)
 local MAX_HEAD_OVERLAYS_JSON_LENGTH = 1000 -- player_outfits.headoverlays is varchar(1000)
-local UNIFORM_FIELDS = { "type", "name", "jobName", "gender", "label" }
+local UNIFORM_FIELDS = { "type", "name", "jobName", "gender", "label", "group" }
 
--- Client values become SQL parameters: accept only scalars of the expected type (tables expand inside `?` placeholders)
-local function toInteger(value)
-    local number = tonumber(value)
-    return number and math.tointeger(number)
-end
+-- Client value checks shared with the appearance saves (server/validation.lua)
+local toInteger, toIndex, sanitizeHair = Validation.ToInteger, Validation.ToIndex, Validation.SanitizeHair
 
 local function isValidString(value, maxLength)
     if type(value) ~= "string" or value == "" then
@@ -30,39 +27,7 @@ local function isValidOutfitData(model, components, props)
         and #json.encode(components) <= MAX_OUTFIT_JSON_LENGTH and #json.encode(props) <= MAX_OUTFIT_JSON_LENGTH
 end
 
-local function isValidAppearance(appearance)
-    return type(appearance) == "table" and type(appearance.model) == "string"
-end
-
--- Drawable, texture and color indexes; the bounds keep the stored JSON small
-local function toIndex(value)
-    local number = toInteger(value)
-    return number and number >= -1 and number <= 65535 and number or nil
-end
-
 -- The sanitizers return nil when there is nothing to store and false when the data is malformed
-local function sanitizeHair(hair)
-    if hair == nil then
-        return
-    end
-    if type(hair) ~= "table" then
-        return false
-    end
-    local style, texture, color, highlight = toIndex(hair.style), toIndex(hair.texture), toIndex(hair.color), toIndex(hair.highlight)
-    if not (style and texture and color and highlight) then
-        return false
-    end
-    -- Optional addon collection reference ("" = base game) so the hair survives drawable index shifts; dropped when invalid
-    -- collectionDrawable is the style the reference was read for; the client only uses the reference while they match
-    local collection, localIndex, collectionDrawable = hair.collection, toInteger(hair.localIndex), toInteger(hair.collectionDrawable)
-    -- Printable ASCII without quotes / backslashes, so the JSON stays within the varchar(255) column
-    if type(collection) ~= "string" or #collection > 64 or collection:find("[^\32-\126]") or collection:find("[\"\\]") or not localIndex or localIndex < 0 or localIndex > 65535
-        or not collectionDrawable or collectionDrawable < 0 or collectionDrawable > 65535 then
-        collection, localIndex, collectionDrawable = nil, nil, nil
-    end
-    return { style = style, texture = texture, color = color, highlight = highlight, collection = collection, localIndex = localIndex, collectionDrawable = collectionDrawable }
-end
-
 -- Keeps only the overlays listed in Config.OutfitHeadOverlays
 local function sanitizeHeadOverlays(headOverlays)
     if headOverlays == nil then
@@ -192,38 +157,21 @@ local function chargePlayer(src, money)
     return Framework.RemoveMoney(src, "cash", money)
 end
 
-local function getTattooKey(zone, name)
-    return ("%s:%s"):format(zone, name)
-end
+local getTattooKey, getAppearanceTattooKeys, getConfigTattoo = Validation.GetTattooKey, Validation.GetOwnedTattoos, Validation.GetConfigTattoo
 
--- Set of tattoo keys in an appearance; malformed entries are ignored
-local function getAppearanceTattooKeys(appearance)
-    local keys = {}
-    local tattoos = type(appearance) == "table" and appearance.tattoos
-    if type(tattoos) ~= "table" then
-        return keys
-    end
-    for zone, zoneTattoos in pairs(tattoos) do
-        if type(zoneTattoos) == "table" then
-            for i = 1, #zoneTattoos do
-                local tattoo = zoneTattoos[i]
-                if type(tattoo) == "table" and type(tattoo.name) == "string" then
-                    keys[getTattooKey(type(tattoo.zone) == "string" and tattoo.zone or zone, tattoo.name)] = true
-                end
-            end
-        end
-    end
-    return keys
+-- Detaches the player's tattoo visit, so a cancel or another save arriving while a save yields cannot settle it twice
+local function takeTattooLedger(src)
+    local ledger = tattooLedgers[src]
+    tattooLedgers[src] = nil
+    return ledger
 end
 
 -- Ends a tattoo visit: refunds what was paid in it but is not in the kept appearance (nil = nothing kept).
 -- Amounts only ever come from the ledger, so a settle can never pay out more than was charged.
-local function settleTattoos(src, keptAppearance)
-    local ledger = tattooLedgers[src]
+local function settleLedger(src, ledger, keptAppearance)
     if not ledger then
         return
     end
-    tattooLedgers[src] = nil
 
     local kept = keptAppearance and getAppearanceTattooKeys(keptAppearance) or {}
     local refund, count = 0, 0
@@ -248,19 +196,8 @@ local function settleTattoos(src, keptAppearance)
     end
 end
 
-local function getConfigTattoo(tattoo)
-    if type(tattoo) ~= "table" then
-        return
-    end
-    local zoneTattoos = Config.Tattoos[tattoo.zone]
-    if type(zoneTattoos) ~= "table" then
-        return
-    end
-    for i = 1, #zoneTattoos do
-        if zoneTattoos[i].name == tattoo.name then
-            return zoneTattoos[i]
-        end
-    end
+local function settleTattoos(src, keptAppearance)
+    settleLedger(src, takeTattooLedger(src), keptAppearance)
 end
 
 local function getOutfitsForPlayer(citizenid)
@@ -312,6 +249,75 @@ local function GenerateUniqueCode()
         exists = Database.PlayerOutfitCodes.GetByCode(code)
     until not exists
     return code
+end
+
+-- Management outfits of a job / gang visible at `grade`; showAll lists every outfit regardless of the grade range
+local function getManagementOutfitList(mType, jobName, gender, grade, showAll)
+    local managementOutfits = {}
+    local result = Database.ManagementOutfits.GetAllByJob(mType, jobName, gender)
+    for i = 1, #result, 1 do
+        local maxRank = result[i].maxrank
+        if showAll or (grade >= result[i].minrank and (maxRank == nil or grade <= maxRank)) then
+            managementOutfits[#managementOutfits + 1] = {
+                id = result[i].id,
+                name = result[i].name,
+                model = result[i].model,
+                gender = result[i].gender,
+                components = json.decode(result[i].components),
+                props = json.decode(result[i].props)
+            }
+        end
+    end
+    return managementOutfits
+end
+
+-- Hair and makeup saved with a player outfit come from the stored appearance of that model, never from the client
+-- (a client value could launder any hair into an outfit and then be worn for free). Returns {}, {} when there is none.
+local function getStoredOutfitHairAndMakeup(citizenID, model)
+    if model ~= "mp_m_freemode_01" and model ~= "mp_f_freemode_01" then
+        return {}, {}
+    end
+    local appearance = Framework.GetAppearance(citizenID, model)
+    if type(appearance) ~= "table" or appearance.model ~= model then
+        return {}, {}
+    end
+    local hairAndMakeup, columns = getOutfitHairAndMakeup(appearance.hair, appearance.headOverlays)
+    if not hairAndMakeup then
+        return {}, {}
+    end
+    return hairAndMakeup, columns
+end
+
+-- name, or name with a " (n)" suffix when the player already has an outfit called that (names are compared case-insensitively)
+local function getUniqueOutfitName(outfits, name)
+    local taken = {}
+    for i = 1, #outfits do
+        taken[outfits[i].name:lower()] = true
+    end
+    if not taken[name:lower()] then
+        return name
+    end
+    for n = 2, 99 do
+        local suffix = (" (%d)"):format(n)
+        local base = name
+        local cut = utf8.offset(name, MAX_NAME_LENGTH - #suffix + 1)
+        if cut then
+            base = name:sub(1, cut - 1)
+        end
+        local candidate = base .. suffix
+        if not taken[candidate:lower()] then
+            return candidate
+        end
+    end
+end
+
+local function notifyOutfitShare(src, key, notifyType, ...)
+    lib.notify(src, {
+        title = _L(("outfits.share.%s.title"):format(key)),
+        description = string.format(_L(("outfits.share.%s.description"):format(key)), ...),
+        type = notifyType,
+        position = Config.NotifyOptions.position
+    })
 end
 
 -- Callback(s)
@@ -470,25 +476,55 @@ lib.callback.register("illenium-appearance:server:getManagementOutfits", functio
         return {}
     end
 
-    local grade = tonumber(job.grade.level)
     local showAll = manage == true and Framework.IsBoss(source, mType)
-    local managementOutfits = {}
-    local result = Database.ManagementOutfits.GetAllByJob(mType, job.name, gender)
+    return getManagementOutfitList(mType, job.name, gender, tonumber(job.grade.level), showAll)
+end)
 
-    for i = 1, #result, 1 do
-        local maxRank = result[i].maxrank
-        if showAll or (grade >= result[i].minrank and (maxRank == nil or grade <= maxRank)) then
-            managementOutfits[#managementOutfits + 1] = {
-                id = result[i].id,
+-- Group outfits (exports getGroupOutfits / openGroupOutfits): the work outfits of a job or gang the player belongs to, which
+-- need not be their current job / gang. Returns nil when the player is not a member. gender: Framework.GetGender() ("Male" / "Female")
+lib.callback.register("illenium-appearance:server:getGroupOutfits", function(source, groupName, groupType, gender)
+    if not isValidString(groupName, MAX_NAME_LENGTH) or (groupType ~= nil and groupType ~= "job" and groupType ~= "gang")
+        or (gender ~= "Male" and gender ~= "Female") then
+        return
+    end
+    local group, mType = Framework.GetGroupMembership(source, groupName, groupType)
+    if not group then
+        return
+    end
+    local grade = tonumber(group.grade.level)
+    local outfits = {}
+    if Config.BossManagedOutfits then
+        local result = getManagementOutfitList(mType, group.name, gender:lower(), grade, false)
+        for i = 1, #result do
+            outfits[i] = {
+                type = mType,
+                group = group.name,
                 name = result[i].name,
                 model = result[i].model,
-                gender = result[i].gender,
-                components = json.decode(result[i].components),
-                props = json.decode(result[i].props)
+                components = result[i].components,
+                props = result[i].props,
+                disableSave = true
             }
         end
+        return outfits
     end
-    return managementOutfits
+    local configOutfits = Config.Outfits[group.name] and Config.Outfits[group.name][gender] or {}
+    for i = 1, #configOutfits do
+        local outfit = configOutfits[i]
+        for _, outfitGrade in pairs(outfit.grades) do
+            if outfitGrade == grade then
+                outfits[#outfits + 1] = {
+                    name = outfit.name,
+                    outfitData = outfit.outfitData,
+                    grades = outfit.grades,
+                    gender = gender,
+                    jobName = group.name
+                }
+                break
+            end
+        end
+    end
+    return outfits
 end)
 
 lib.callback.register("illenium-appearance:server:getUniform", function(source)
@@ -499,17 +535,82 @@ lib.callback.register("illenium-appearance:server:getUniform", function(source)
     return uniformCache[citizenID]
 end)
 
--- Free saves: character creation, ped menu and outfit changes. Paid shops go through purchaseAppearance.
-RegisterServerEvent("illenium-appearance:server:saveAppearance", function(appearance)
-    local src = source
-    local citizenID = Framework.GetPlayerID(src)
-    if citizenID and isValidAppearance(appearance) then
-        -- Settle before the saving yield so a cancel arriving meanwhile cannot refund what is being saved
-        settleTattoos(src, appearance)
-        Framework.SaveAppearance(appearance, citizenID)
-    else
-        settleTattoos(src)
+-- Appearance saves (README "Appearance save rules")
+
+-- localeKey: a locale entry with title and description
+local function notifyError(src, localeKey)
+    lib.notify(src, {
+        title = _L(localeKey .. ".title"),
+        description = _L(localeKey .. ".description"),
+        type = "error",
+        position = Config.NotifyOptions.position
+    })
+end
+
+-- A look forced by another resource (server/exports.lua setRequiredAppearance) must not be stored over the character's own
+local function isAppearanceLocked(src)
+    if IsAppearanceRequired(src) then
+        notifyError(src, "requiredAppearance")
+        return true
     end
+    return false
+end
+
+-- OneSync knows the player's ped on the server; without it the location of a purchase cannot be checked
+local function canLocatePlayer(src)
+    local ped = GetPlayerPed(src)
+    return ped ~= nil and ped ~= 0
+end
+
+local function logRejectedSave(src, path, err)
+    print(("^3[illenium-appearance] Rejected %s of player %s: %s^0"):format(path, src, err))
+end
+
+-- The server stored (or kept) another look than the one the client shows: re-apply it there and tell the player once.
+-- Never sent when nothing was dropped, so the ped is not reloaded for nothing.
+local function correctClientAppearance(src, appearance)
+    notifyError(src, "saveRejected")
+    if type(appearance) == "table" and appearance.model then
+        TriggerClientEvent("illenium-appearance:client:setPlayerAppearance", src, appearance)
+    end
+end
+
+-- Free saves: character creation, the ped menu, outfit changes and esx_skin:save. Outside a creation or edit window only
+-- the clothes change (Validation.ResolveFreeSave).
+local function saveFreeAppearance(src, appearance)
+    local ledger = takeTattooLedger(src)
+    local citizenID = Framework.GetPlayerID(src)
+    if not citizenID or isAppearanceLocked(src) then
+        settleLedger(src, ledger)
+        return false
+    end
+    local editWindow = Validation.ConsumeEditWindow(src, citizenID)
+    return Validation.RunInOrder(citizenID, function()
+        local stored = Framework.GetAppearance(citizenID)
+        local result, err, diverged = Validation.ResolveFreeSave(src, citizenID, appearance, {
+            stored = stored,
+            editWindow = editWindow,
+            paidTattoos = ledger and ledger.paid,
+            outfits = Config.OutfitsIncludeHairAndMakeup and getOutfitsForPlayer(citizenID) or nil
+        })
+        if not result then
+            settleLedger(src, ledger)
+            logRejectedSave(src, "free save", err)
+            -- The client already wears the refused look: put the saved one back
+            correctClientAppearance(src, stored)
+            return false
+        end
+        settleLedger(src, ledger, result)
+        Framework.SaveAppearance(result, citizenID)
+        if diverged then
+            correctClientAppearance(src, result)
+        end
+        return true
+    end)
+end
+
+RegisterServerEvent("illenium-appearance:server:saveAppearance", function(appearance)
+    saveFreeAppearance(source, appearance)
 end)
 
 -- Customization closed without saving: refund every tattoo paid during the visit
@@ -517,54 +618,73 @@ RegisterNetEvent("illenium-appearance:server:cancelTattoos", function()
     settleTattoos(source)
 end)
 
--- Charges the shop price and saves the appearance only if the payment succeeded
+-- Charges the shop price and saves the stored appearance with only the sections this shop type sells
+-- (Validation.ResolvePurchase); nothing is charged when the purchase is rejected
 lib.callback.register("illenium-appearance:server:purchaseAppearance", function(source, appearance, shopType, storeIndex)
     local src = source
+    -- The client restores the look from before the shop on failure, so nothing paid in the visit is kept then
+    local ledger = takeTattooLedger(src)
     local citizenID = Framework.GetPlayerID(src)
-    if not citizenID or not isValidAppearance(appearance) then
-        settleTattoos(src)
+    if not citizenID or not SHOP_COST_KEYS[shopType] or isAppearanceLocked(src) then
+        settleLedger(src, ledger)
         return false
     end
 
     storeIndex = getValidStoreIndex(src, storeIndex, shopType)
-    local money = getMoneyForShop(shopType, storeIndex)
-    if not chargePlayer(src, money) then
-        -- The client restores the look from before the shop, so nothing paid in it is kept
-        settleTattoos(src)
-        lib.notify(src, {
-            title = _L("purchase.store.failure.title"),
-            description = _L("purchase.store.failure.description"),
-            type = "error",
-            position = Config.NotifyOptions.position
-        })
+    -- Without OneSync (no server-side ped) the location cannot be checked: the purchase is charged at the default price
+    if not storeIndex and Config.PurchaseRequiresStore and canLocatePlayer(src) then
+        settleLedger(src, ledger)
+        notifyError(src, "purchase.store.notAtStore")
         return false
     end
 
-    if money > 0 then
-        lib.notify(src, {
-            title = _L("purchase.store.success.title"),
-            description = string.format(_L("purchase.store.success.description"), money, shopType),
-            type = "success",
-            position = Config.NotifyOptions.position
-        })
-    end
-    -- The stored look before this purchase, read on the server so event consumers can trust it
-    local previousAppearance = Framework.GetAppearance(citizenID)
-    settleTattoos(src, appearance)
-    Framework.SaveAppearance(appearance, citizenID)
+    return Validation.RunInOrder(citizenID, function()
+        -- The stored look before this purchase, read on the server so event consumers can trust it
+        local previousAppearance = Framework.GetAppearance(citizenID)
+        local merged, err, diverged = Validation.ResolvePurchase(src, appearance, shopType, previousAppearance, ledger and ledger.paid)
+        if not merged then
+            settleLedger(src, ledger)
+            logRejectedSave(src, ("purchase (%s)"):format(shopType), err)
+            -- The client puts back the look from before the shop when the purchase fails
+            notifyError(src, "saveRejected")
+            return false
+        end
 
-    -- Local event for other server resources (e.g. clothes as items); never registered as a net event
-    TriggerEvent("illenium-appearance:server:shopPurchased", src, {
-        shopType = shopType,
-        storeIndex = storeIndex,
-        price = money,
-        previousAppearance = previousAppearance,
-        appearance = appearance
-    })
-    return true
+        local money = getMoneyForShop(shopType, storeIndex)
+        if not chargePlayer(src, money) then
+            settleLedger(src, ledger)
+            notifyError(src, "purchase.store.failure")
+            return false
+        end
+
+        if money > 0 then
+            lib.notify(src, {
+                title = _L("purchase.store.success.title"),
+                description = string.format(_L("purchase.store.success.description"), money, shopType),
+                type = "success",
+                position = Config.NotifyOptions.position
+            })
+        end
+        settleLedger(src, ledger, merged)
+        Framework.SaveAppearance(merged, citizenID)
+        if diverged then
+            correctClientAppearance(src, merged)
+        end
+
+        -- Local event for other server resources (e.g. clothes as items); never registered as a net event
+        TriggerEvent("illenium-appearance:server:shopPurchased", src, {
+            shopType = shopType,
+            storeIndex = storeIndex,
+            price = money,
+            previousAppearance = previousAppearance,
+            appearance = merged,
+            changedPieces = Validation.GetChangedPieces(previousAppearance, merged)
+        })
+        return true
+    end)
 end)
 
-RegisterNetEvent("illenium-appearance:server:saveOutfit", function(name, model, components, props, hair, headOverlays)
+RegisterNetEvent("illenium-appearance:server:saveOutfit", function(name, model, components, props)
     local src = source
     local citizenID = Framework.GetPlayerID(src)
     if not citizenID or not isValidString(name, MAX_NAME_LENGTH) or not isValidOutfitData(model, components, props) then
@@ -572,10 +692,7 @@ RegisterNetEvent("illenium-appearance:server:saveOutfit", function(name, model, 
     end
     local hairAndMakeup, hairAndMakeupColumns = {}, {}
     if Config.OutfitsIncludeHairAndMakeup then
-        hairAndMakeup, hairAndMakeupColumns = getOutfitHairAndMakeup(hair, headOverlays)
-        if not hairAndMakeup then
-            return
-        end
+        hairAndMakeup, hairAndMakeupColumns = getStoredOutfitHairAndMakeup(citizenID, model)
     end
     local outfits = getOutfitsForPlayer(citizenID)
     if hasReachedOutfitLimit(src, outfits) then
@@ -602,7 +719,7 @@ RegisterNetEvent("illenium-appearance:server:saveOutfit", function(name, model, 
     })
 end)
 
-RegisterNetEvent("illenium-appearance:server:updateOutfit", function(id, model, components, props, hair, headOverlays)
+RegisterNetEvent("illenium-appearance:server:updateOutfit", function(id, model, components, props)
     local src = source
     local citizenID = Framework.GetPlayerID(src)
     id = toInteger(id)
@@ -612,10 +729,7 @@ RegisterNetEvent("illenium-appearance:server:updateOutfit", function(id, model, 
     -- With the option off, the stored hair and makeup are left untouched
     local hairAndMakeup, hairAndMakeupColumns
     if Config.OutfitsIncludeHairAndMakeup then
-        hairAndMakeup, hairAndMakeupColumns = getOutfitHairAndMakeup(hair, headOverlays)
-        if not hairAndMakeup then
-            return
-        end
+        hairAndMakeup, hairAndMakeupColumns = getStoredOutfitHairAndMakeup(citizenID, model)
     end
     local outfits = getOutfitsForPlayer(citizenID)
     local affectedRows = Database.PlayerOutfits.Update(id, citizenID, model, json.encode(components), json.encode(props), hairAndMakeupColumns)
@@ -739,6 +853,177 @@ RegisterNetEvent("illenium-appearance:server:deleteOutfit", function(id)
     end
 end)
 
+lib.callback.register("illenium-appearance:server:renameOutfit", function(source, id, name)
+    local citizenID = Framework.GetPlayerID(source)
+    id = toInteger(id)
+    if not citizenID or not id or not isValidString(name, MAX_NAME_LENGTH) then
+        return false
+    end
+    local existing = Database.PlayerOutfits.GetByOutfit(name, citizenID)
+    if existing then
+        if existing.id ~= id then
+            return false, "exists"
+        end
+        if existing.outfitname == name then
+            return true
+        end
+    end
+    local affectedRows = Database.PlayerOutfits.Rename(id, citizenID, name)
+    if not affectedRows or affectedRows < 1 then
+        return false
+    end
+    local outfits = outfitCache[citizenID]
+    if outfits then
+        for i = 1, #outfits do
+            if outfits[i].id == id then
+                outfits[i].name = name
+                break
+            end
+        end
+    end
+    return true
+end)
+
+-- Outfit sharing: [target] = the request waiting for the target's answer (one per target)
+local shareRequests = {}
+local lastShareRequestID = 0
+
+-- Both players in the same routing bucket and within Config.OutfitSharing.distance, using server-side coords (OneSync)
+local function arePlayersNear(src, target)
+    local ped, targetPed = GetPlayerPed(src), GetPlayerPed(target)
+    if ped == 0 or targetPed == 0 or GetPlayerRoutingBucket(src) ~= GetPlayerRoutingBucket(target) then
+        return false
+    end
+    return #(GetEntityCoords(ped) - GetEntityCoords(targetPed)) <= Config.OutfitSharing.distance
+end
+
+-- Outfits only fit the ped model they were saved on. Hashes are compared as unsigned 32-bit values (signedness differs between natives)
+local function isWearingModel(src, model)
+    local ped = GetPlayerPed(src)
+    return ped ~= 0 and (GetEntityModel(ped) & 0xFFFFFFFF) == (joaat(model) & 0xFFFFFFFF)
+end
+
+RegisterNetEvent("illenium-appearance:server:shareOutfit", function(outfitID, target)
+    local src = source
+    local citizenID = Framework.GetPlayerID(src)
+    outfitID, target = toInteger(outfitID), toInteger(target)
+    if not Config.OutfitSharing.enabled or not citizenID or not outfitID or not target or target == src then
+        return
+    end
+    local targetCitizenID = Framework.GetPlayerID(target)
+    if not targetCitizenID or not arePlayersNear(src, target) then
+        notifyOutfitShare(src, "notNearby", "error")
+        return
+    end
+    local pending = shareRequests[target]
+    if pending and pending.expires > os.time() then
+        notifyOutfitShare(src, "busy", "error")
+        return
+    end
+    local outfit = Database.PlayerOutfits.GetByIDAndCitizenID(outfitID, citizenID)
+    if not outfit then
+        return
+    end
+    if not isWearingModel(target, outfit.model) then
+        notifyOutfitShare(src, "modelMismatch", "error")
+        return
+    end
+    -- The database call yields: another request may have arrived meanwhile
+    pending = shareRequests[target]
+    if pending and pending.expires > os.time() then
+        notifyOutfitShare(src, "busy", "error")
+        return
+    end
+
+    local timeout = Config.OutfitSharing.timeout
+    lastShareRequestID = lastShareRequestID + 1
+    local request = {
+        id = lastShareRequestID,
+        from = src,
+        fromCitizenID = citizenID,
+        targetCitizenID = targetCitizenID,
+        outfitID = outfitID,
+        expires = os.time() + timeout
+    }
+    shareRequests[target] = request
+    TriggerClientEvent("illenium-appearance:client:outfitShareRequest", target, {
+        id = request.id,
+        sender = ("%s (%d)"):format(GetPlayerName(src), src),
+        outfitName = outfit.outfitname,
+        timeout = timeout
+    })
+    notifyOutfitShare(src, "sent", "inform", outfit.outfitname)
+
+    SetTimeout(timeout * 1000, function()
+        if shareRequests[target] == request then
+            shareRequests[target] = nil
+            notifyOutfitShare(src, "expired", "error")
+        end
+    end)
+end)
+
+RegisterNetEvent("illenium-appearance:server:respondOutfitShare", function(requestID, accepted)
+    local src = source
+    local request = shareRequests[src]
+    if not request or request.id ~= requestID then
+        return
+    end
+    shareRequests[src] = nil
+    local sender = request.from
+    if request.expires < os.time() or Framework.GetPlayerID(src) ~= request.targetCitizenID then
+        return
+    end
+    if accepted ~= true then
+        notifyOutfitShare(sender, "declined", "error")
+        return
+    end
+    -- The sender must still be the same character, nearby and own the outfit
+    local outfit = Framework.GetPlayerID(sender) == request.fromCitizenID and Database.PlayerOutfits.GetByIDAndCitizenID(request.outfitID, request.fromCitizenID)
+    if not outfit or not arePlayersNear(src, sender) then
+        notifyOutfitShare(src, "unavailable", "error")
+        return
+    end
+    if not isWearingModel(src, outfit.model) then
+        notifyOutfitShare(src, "modelMismatch", "error")
+        return
+    end
+    local outfits = getOutfitsForPlayer(request.targetCitizenID)
+    if hasReachedOutfitLimit(src, outfits) then
+        notifyOutfitShare(sender, "failed", "error")
+        return
+    end
+    local name = getUniqueOutfitName(outfits, outfit.outfitname)
+    -- Shared outfits keep the hair and makeup they were saved with (taken from the sender's stored appearance on save)
+    local id = name and Database.PlayerOutfits.Add(request.targetCitizenID, name, outfit.model, outfit.components, outfit.props, outfit.hair, outfit.headoverlays)
+    if not id then
+        notifyOutfitShare(src, "unavailable", "error")
+        notifyOutfitShare(sender, "failed", "error")
+        return
+    end
+    outfits[#outfits + 1] = {
+        id = id,
+        name = name,
+        model = outfit.model,
+        components = json.decode(outfit.components),
+        props = json.decode(outfit.props),
+        hair = Config.OutfitsIncludeHairAndMakeup and decodeColumn(outfit.hair) or nil,
+        headOverlays = Config.OutfitsIncludeHairAndMakeup and decodeColumn(outfit.headoverlays) or nil
+    }
+    notifyOutfitShare(src, "received", "success", name)
+    notifyOutfitShare(sender, "accepted", "success", outfit.outfitname)
+end)
+
+AddEventHandler("playerDropped", function()
+    local src = source
+    shareRequests[src] = nil
+    for target, request in pairs(shareRequests) do
+        if request.from == src then
+            shareRequests[target] = nil
+            TriggerClientEvent("illenium-appearance:client:outfitShareCancelled", target, request.id)
+        end
+    end
+end)
+
 -- Also called by framework layers whose logout clears the character before the client can ask (ox_core)
 function ResetOutfitCache(citizenID)
     if citizenID then
@@ -840,7 +1125,17 @@ if Config.EnablePedMenu then
                 return
             end
         end
+        -- The ped menu saves for free: only a menu opened here may change more than the target's clothes
+        Validation.GrantEditWindow(target, Config.PedMenuEditWindow)
         TriggerClientEvent("illenium-appearance:client:openClothingShopMenu", target, true)
+    end)
+end
+
+-- esx_skin's save event (esx_clotheshop, esx_barbershop and other esx_skin users) when esx_skin itself is not running.
+-- Any client can send it, so it follows the free save rules: clothes only outside character creation or the ped menu.
+if Framework.ESX() and not isResourceRunning("esx_skin") then
+    RegisterNetEvent("esx_skin:save", function(skin)
+        saveFreeAppearance(source, skin)
     end)
 end
 

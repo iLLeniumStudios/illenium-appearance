@@ -60,6 +60,10 @@ function Database.PlayerOutfits.Update(outfitID, citizenid, model, components, p
     })
 end
 
+function Database.PlayerOutfits.Rename(id, citizenid, name)
+    return MySQL.update.await("UPDATE player_outfits SET outfitname = ? WHERE id = ? AND citizenid = ?", {name, id, citizenid})
+end
+
 function Database.PlayerOutfits.DeleteByID(id, citizenid)
     return MySQL.update.await("DELETE FROM player_outfits WHERE id = ? AND citizenid = ?", {id, citizenid})
 end
