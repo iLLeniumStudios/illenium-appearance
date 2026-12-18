@@ -20,5 +20,16 @@ Inventory.RegisterAdapter("ox_inventory", {
     end,
     AddItem = function(src, itemName, count, metadata)
         return (exports.ox_inventory:AddItem(src, itemName, count, metadata)) == true
+    end,
+    GetItems = function(src, itemName)
+        local list = {}
+        for _, slot in pairs(exports.ox_inventory:GetSlotsWithItem(src, itemName) or {}) do
+            list[#list + 1] = { ref = slot.slot, count = slot.count, metadata = type(slot.metadata) == "table" and slot.metadata or {} }
+        end
+        return list
+    end,
+    -- Without metadata ox_inventory matches every stack of the item, so `ref` picks the slot
+    RemoveItem = function(src, itemName, count, ref)
+        return (exports.ox_inventory:RemoveItem(src, itemName, count, nil, ref)) == true
     end
 })

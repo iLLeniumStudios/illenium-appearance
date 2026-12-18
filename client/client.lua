@@ -104,6 +104,8 @@ local function getNewCharacterConfig()
     config.components   = Config.NewCharacterSections.Components
     config.props        = Config.NewCharacterSections.Props
     config.tattoos      = not Config.RCoreTattoosCompatibility and Config.NewCharacterSections.Tattoos
+    config.starterOutfits = Config.StarterOutfits.enabled and config.components
+    config.clothingItemsMode = "free" -- Config.ClothingItems: creation never needs owned pieces
 
     return config
 end
@@ -152,6 +154,8 @@ function OpenShop(config, isPedMenu, shopType, storeIndex)
     local store = not isPedMenu and type(storeIndex) == "number" and Config.Stores[storeIndex]
     storeIndex = store and store.type == shopType and storeIndex or nil
     config.storeIndex = storeIndex
+    -- Config.ClothingItems: the clothing shop sells pieces; the ped menu is free
+    config.clothingItemsMode = isPedMenu and "free" or "shop"
 
     lib.callback("illenium-appearance:server:hasMoney", false, function(hasMoney, money)
         if not hasMoney and not isPedMenu then
@@ -757,6 +761,14 @@ function OpenMenu(isPedMenu, menuType, menuData, storeIndex)
             description = _L("outfits.share.description"),
             menu = shareOutfitMenuID
         }, "share")
+    end
+    if Config.ClothingItems.enabled then
+        -- client/clothingitems.lua: the editor with the pieces the character owns
+        outfitMenuItems[#outfitMenuItems + 1] = WithOutfitIcon({
+            title = _L("clothingItems.menu.wardrobe"),
+            description = _L("clothingItems.menu.wardrobeDescription"),
+            event = "illenium-appearance:client:openWardrobe"
+        }, "change")
     end
     outfitMenuItems[#outfitMenuItems + 1] = WithOutfitIcon({
         title = _L("outfits.generate.title"),

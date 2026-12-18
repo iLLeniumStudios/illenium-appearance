@@ -567,9 +567,12 @@ local function logRejectedSave(src, path, err)
 end
 
 -- The server stored (or kept) another look than the one the client shows: re-apply it there and tell the player once.
--- Never sent when nothing was dropped, so the ped is not reloaded for nothing.
-local function correctClientAppearance(src, appearance)
-    notifyError(src, "saveRejected")
+-- Never sent when nothing was dropped, so the ped is not reloaded for nothing. quiet: the player was already told why
+-- (clothing items listed as missing).
+local function correctClientAppearance(src, appearance, quiet)
+    if not quiet then
+        notifyError(src, "saveRejected")
+    end
     if type(appearance) == "table" and appearance.model then
         TriggerClientEvent("illenium-appearance:client:setPlayerAppearance", src, appearance)
     end
@@ -587,7 +590,7 @@ local function saveFreeAppearance(src, appearance)
     local editWindow = Validation.ConsumeEditWindow(src, citizenID)
     return Validation.RunInOrder(citizenID, function()
         local stored = Framework.GetAppearance(citizenID)
-        local result, err, diverged = Validation.ResolveFreeSave(src, citizenID, appearance, {
+        local result, err, diverged, clothingPlan = Validation.ResolveFreeSave(src, citizenID, appearance, {
             stored = stored,
             editWindow = editWindow,
             paidTattoos = ledger and ledger.paid,
@@ -600,10 +603,17 @@ local function saveFreeAppearance(src, appearance)
             correctClientAppearance(src, stored)
             return false
         end
+        -- Config.ClothingItems: worn items leave the inventory, replaced owned pieces go back to it
+        if clothingPlan and ClothingItems.Commit(src, clothingPlan, result) then
+            diverged = true
+        end
         settleLedger(src, ledger, result)
         Framework.SaveAppearance(result, citizenID)
+        if clothingPlan then
+            ClothingItems.Finish(src, clothingPlan)
+        end
         if diverged then
-            correctClientAppearance(src, result)
+            correctClientAppearance(src, result, clothingPlan and #clothingPlan.missing > 0)
         end
         return true
     end)
@@ -641,7 +651,7 @@ lib.callback.register("illenium-appearance:server:purchaseAppearance", function(
     return Validation.RunInOrder(citizenID, function()
         -- The stored look before this purchase, read on the server so event consumers can trust it
         local previousAppearance = Framework.GetAppearance(citizenID)
-        local merged, err, diverged = Validation.ResolvePurchase(src, appearance, shopType, previousAppearance, ledger and ledger.paid)
+        local merged, err, diverged, clothingPlan = Validation.ResolvePurchase(src, appearance, shopType, previousAppearance, ledger and ledger.paid)
         if not merged then
             settleLedger(src, ledger)
             logRejectedSave(src, ("purchase (%s)"):format(shopType), err)
@@ -650,7 +660,8 @@ lib.callback.register("illenium-appearance:server:purchaseAppearance", function(
             return false
         end
 
-        local money = getMoneyForShop(shopType, storeIndex)
+        -- Config.ClothingItems: every new piece is charged on top of the store price
+        local money = getMoneyForShop(shopType, storeIndex) + (clothingPlan and clothingPlan.price or 0)
         if not chargePlayer(src, money) then
             settleLedger(src, ledger)
             notifyError(src, "purchase.store.failure")
@@ -665,10 +676,16 @@ lib.callback.register("illenium-appearance:server:purchaseAppearance", function(
                 position = Config.NotifyOptions.position
             })
         end
+        if clothingPlan and ClothingItems.Commit(src, clothingPlan, merged) then
+            diverged = true
+        end
         settleLedger(src, ledger, merged)
         Framework.SaveAppearance(merged, citizenID)
+        if clothingPlan then
+            ClothingItems.Finish(src, clothingPlan)
+        end
         if diverged then
-            correctClientAppearance(src, merged)
+            correctClientAppearance(src, merged, clothingPlan and #clothingPlan.missing > 0)
         end
 
         -- Local event for other server resources (e.g. clothes as items); never registered as a net event
@@ -678,29 +695,36 @@ lib.callback.register("illenium-appearance:server:purchaseAppearance", function(
             price = money,
             previousAppearance = previousAppearance,
             appearance = merged,
-            changedPieces = Validation.GetChangedPieces(previousAppearance, merged)
+            changedPieces = Validation.GetChangedPieces(previousAppearance, merged),
+            -- Config.ClothingItems: item metadata of the pieces bought, taken from the inventory and given back
+            clothingItems = clothingPlan and ClothingItems.Summary(clothingPlan) or nil
         })
         return true
     end)
 end)
 
-RegisterNetEvent("illenium-appearance:server:saveOutfit", function(name, model, components, props)
-    local src = source
+-- Saves a new player outfit; returns true, or nil and the reason: "invalid", "exists" (name taken, case-insensitive), "limit" or "failed"
+local function addPlayerOutfit(src, name, model, components, props)
     local citizenID = Framework.GetPlayerID(src)
     if not citizenID or not isValidString(name, MAX_NAME_LENGTH) or not isValidOutfitData(model, components, props) then
-        return
+        return nil, "invalid"
     end
     local hairAndMakeup, hairAndMakeupColumns = {}, {}
     if Config.OutfitsIncludeHairAndMakeup then
         hairAndMakeup, hairAndMakeupColumns = getStoredOutfitHairAndMakeup(citizenID, model)
     end
     local outfits = getOutfitsForPlayer(citizenID)
+    for i = 1, #outfits do
+        if outfits[i].name:lower() == name:lower() then
+            return nil, "exists"
+        end
+    end
     if hasReachedOutfitLimit(src, outfits) then
-        return
+        return nil, "limit"
     end
     local id = Database.PlayerOutfits.Add(citizenID, name, model, json.encode(components), json.encode(props), hairAndMakeupColumns.hair, hairAndMakeupColumns.headOverlays)
     if not id then
-        return
+        return nil, "failed"
     end
     outfits[#outfits + 1] = {
         id = id,
@@ -717,14 +741,15 @@ RegisterNetEvent("illenium-appearance:server:saveOutfit", function(name, model, 
         type = "success",
         position = Config.NotifyOptions.position
     })
-end)
+    return true
+end
 
-RegisterNetEvent("illenium-appearance:server:updateOutfit", function(id, model, components, props)
-    local src = source
+-- Overwrites the clothes of one of the player's outfits; returns true, or nil and the reason: "invalid" or "failed"
+local function updatePlayerOutfit(src, id, model, components, props)
     local citizenID = Framework.GetPlayerID(src)
     id = toInteger(id)
     if not citizenID or not id or not isValidOutfitData(model, components, props) then
-        return
+        return nil, "invalid"
     end
     -- With the option off, the stored hair and makeup are left untouched
     local hairAndMakeup, hairAndMakeupColumns
@@ -733,7 +758,7 @@ RegisterNetEvent("illenium-appearance:server:updateOutfit", function(id, model, 
     end
     local outfits = getOutfitsForPlayer(citizenID)
     local affectedRows = Database.PlayerOutfits.Update(id, citizenID, model, json.encode(components), json.encode(props), hairAndMakeupColumns)
-    if not affectedRows or affectedRows < 1 then return end
+    if not affectedRows or affectedRows < 1 then return nil, "failed" end
     local outfitName = ""
     for i = 1, #outfits, 1 do
         local outfit = outfits[i]
@@ -755,6 +780,32 @@ RegisterNetEvent("illenium-appearance:server:updateOutfit", function(id, model, 
         type = "success",
         position = Config.NotifyOptions.position
     })
+    return true
+end
+
+RegisterNetEvent("illenium-appearance:server:saveOutfit", function(name, model, components, props)
+    addPlayerOutfit(source, name, model, components, props)
+end)
+
+RegisterNetEvent("illenium-appearance:server:updateOutfit", function(id, model, components, props)
+    updatePlayerOutfit(source, id, model, components, props)
+end)
+
+-- Outfit panel of the editor (Config.OutfitsInEditor, client/editor.lua). target: { name = string } saves a new outfit,
+-- { id = number } overwrites one. The clothes are the ones the client reads from its ped; the same checks as the outfit
+-- menu apply. Answers success, the error ("invalid", "exists", "limit", "failed") and the player's outfits.
+lib.callback.register("illenium-appearance:server:saveEditorOutfit", function(source, target, model, components, props)
+    local citizenID = Framework.GetPlayerID(source)
+    if not Config.OutfitsInEditor or not citizenID or type(target) ~= "table" then
+        return false, "invalid", {}
+    end
+    local saved, err
+    if target.id ~= nil then
+        saved, err = updatePlayerOutfit(source, target.id, model, components, props)
+    else
+        saved, err = addPlayerOutfit(source, target.name, model, components, props)
+    end
+    return saved == true, err, getOutfitsForPlayer(citizenID)
 end)
 
 RegisterNetEvent("illenium-appearance:server:saveManagementOutfit", function(outfitData)

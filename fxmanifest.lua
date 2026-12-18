@@ -12,10 +12,13 @@ client_scripts {
   "game/constants.lua",
   "game/util.lua",
   "game/customization.lua",
+  "game/camera.lua",
+  "game/thumbnails.lua",
   "game/nui.lua",
   "game/ui.lua",
   "client/outfits.lua",
   "client/common.lua",
+  "client/editor.lua",
   "client/zones.lua",
   "client/framework/framework.lua",
   "client/framework/qb/compatibility.lua",
@@ -42,6 +45,7 @@ client_scripts {
   "client/props.lua",
   "client/client.lua",
   "client/outfitbag.lua",
+  "client/clothingitems.lua",
   "client/exports.lua",
 }
 
@@ -54,7 +58,9 @@ server_scripts {
   "server/database/playeroutfits.lua",
   "server/database/players.lua",
   "server/database/playerskins.lua",
+  "server/database/starteroutfits.lua",
   "server/database/users.lua",
+  "server/database/wornclothing.lua",
   "server/framework/qb/main.lua",
   "server/framework/qb/migrate.lua",
   "server/framework/qbx/main.lua",
@@ -69,7 +75,9 @@ server_scripts {
   "server/inventory/inventory.lua",
   "server/inventory/ox.lua",
   "server/inventory/framework.lua",
+  "server/clothingitems.lua",
   "server/outfitbag.lua",
+  "server/starteroutfits.lua",
   "server/discord.lua",
   "server/permissions.lua",
   "server/exports.lua"
@@ -127,6 +135,10 @@ files {
   "web/dist/**/*.woff2",
   "web/dist/**/*.ttf",
   "web/dist/**/*.otf",
+  -- Clothing thumbnails (Config.Thumbnails); new images need a resource restart before the UI can load them
+  "thumbnails/**/*.webp",
+  "thumbnails/**/*.png",
+  "thumbnails/**/*.jpg",
 }
 
 dependencies {

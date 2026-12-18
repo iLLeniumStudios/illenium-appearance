@@ -11,6 +11,15 @@ local SERVER_FEATURES = {
     clothingGroups = function() return Config.ClothingGroups ~= nil and #Config.ClothingGroups > 0 end,
     autoArms = function() return Config.AutoArms end,
     pedsInClothingShops = function() return Config.EnablePedsInClothingShops end,
+    clothingItems = function() return Config.ClothingItems ~= nil and Config.ClothingItems.enabled end,
+    cameraLight = function() return Config.CameraLight end,
+    cameraPoses = function() return Config.CameraPoses end,
+    cameraTurnPed = function() return Config.EnableOrbitCamera and Config.CameraTurnPed end,
+    thumbnails = function() return Config.Thumbnails ~= nil and Config.Thumbnails.enabled end,
+    outfitsInEditor = function() return Config.OutfitsInEditor end,
+    starterOutfits = function() return Config.StarterOutfits ~= nil and Config.StarterOutfits.enabled end,
+    randomOutfit = function() return Config.RandomOutfit ~= nil and Config.RandomOutfit.enabled end,
+    faceImportExport = function() return Config.FaceImportExport end,
 }
 
 local variant

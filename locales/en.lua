@@ -149,7 +149,115 @@ Locales["en"] = {
             apply = "Apply",
             delete = "Remove",
             deleteAll = "Remove all Tattoos",
-            opacity = "Opacity"
+            opacity = "Opacity",
+            preview = "Preview"
+        },
+        editor = {
+            title = "Customize",
+            subtitle = "Your character",
+            search = "Search...",
+            selectedOnly = "Show selected only",
+            none = "None",
+            noResults = "No matching options",
+            textures = "Color & Texture",
+            camera = "Camera",
+            cameraBody = "Body",
+            cameraHead = "Face",
+            cameraBottom = "Legs",
+            rotateLeft = "Rotate left",
+            rotateRight = "Rotate right",
+            turnAround = "Turn around",
+            clothes = "Clothes",
+            clothesHead = "Hat",
+            clothesBody = "Top",
+            clothesBottom = "Pants",
+            confirm = "Confirm",
+            saving = "Saving…",
+            back = "Back",
+            categories = "Categories",
+            dismiss = "Dismiss",
+            loadFailed = "Cannot load appearance",
+            updateFailed = "Unable to update appearance",
+            tattooDeclined = "Tattoo could not be purchased",
+            exit = "Exit"
+        },
+        camera = {
+            light = "Light",
+            pose = "Pose",
+            poses = {
+                none = "Stand",
+                idle = "Idle",
+                armsOut = "Arms out",
+                handsUp = "Hands up"
+            },
+            resetView = "Reset view",
+            hint = "Drag: orbit & tilt · Shift + drag: height · Scroll: zoom",
+            hintTurnPed = "Right-drag: turn"
+        },
+        thumbnails = {
+            browse = "Browse",
+            close = "Close",
+            none = "None"
+        },
+        outfits = {
+            title = "Outfits",
+            empty = "No outfits for this ped yet",
+            apply = "Wear",
+            update = "Overwrite with the current look",
+            save = "Save current look",
+            namePlaceholder = "Outfit name",
+            count = "%d / %d saved",
+            sources = {
+                player = "Saved",
+                job = "Job",
+                gang = "Gang",
+                starter = "Starter"
+            },
+            saved = "Outfit saved",
+            updated = "Outfit updated",
+            errors = {
+                limit = "You can't save more outfits",
+                exists = "An outfit with this name already exists",
+                invalid = "Enter a name (up to 50 characters)",
+                failed = "The outfit could not be saved",
+                apply = "This outfit can't be worn here"
+            }
+        },
+        starterOutfits = {
+            title = "Starter outfits",
+            description = "Pick an outfit to start with"
+        },
+        randomOutfit = "Random outfit",
+        clothingItems = {
+            worn = "Wearing",
+            owned = "Owned",
+            free = "Free",
+            buy = "Buy $%d",
+            missing = "Not owned",
+            ownedOnly = "Owned only",
+            takeOff = "Take off",
+            cart = "New pieces",
+            cartEmpty = "No new pieces",
+            fromInventory = "From inventory",
+            storeFee = "Store fee",
+            total = "Total",
+            missingWarning = "%d piece(s) you don't own will be put back when you save"
+        },
+        faceCode = {
+            title = "Face code",
+            export = "Export face",
+            import = "Import face",
+            copy = "Copy",
+            copied = "Copied",
+            apply = "Apply",
+            placeholder = "Paste a face code",
+            imported = "Face imported",
+            errors = {
+                json = "This is not a face code",
+                version = "This face code comes from another version",
+                shape = "This face code is incomplete",
+                range = "This face code has values this server does not allow"
+            }
         }
     },
     outfitManagement = {
@@ -164,6 +272,66 @@ Locales["en"] = {
     saveRejected = {
         title = "Not saved",
         description = "These changes can't be saved here"
+    },
+    clothingItems = {
+        slots = {
+            component_0 = "Head",
+            component_1 = "Mask",
+            component_2 = "Hair",
+            component_3 = "Arms",
+            component_4 = "Pants",
+            component_5 = "Bag",
+            component_6 = "Shoes",
+            component_7 = "Accessory",
+            component_8 = "Undershirt",
+            component_9 = "Body Armor",
+            component_10 = "Decal",
+            component_11 = "Top",
+            prop_0 = "Hat",
+            prop_1 = "Glasses",
+            prop_2 = "Ear Piece",
+            prop_6 = "Watch",
+            prop_7 = "Bracelet"
+        },
+        fitsMale = "Fits male characters",
+        fitsFemale = "Fits female characters",
+        fitsModel = "Fits %s",
+        worn = {
+            title = "Clothing",
+            description = "You put on %s"
+        },
+        takenOff = {
+            title = "Clothing",
+            description = "%s went back into your inventory"
+        },
+        cannotTakeOff = {
+            title = "Clothing",
+            description = "%s cannot be taken off"
+        },
+        wrongModel = {
+            title = "Doesn't fit",
+            description = "This piece is made for another body"
+        },
+        alreadyWorn = {
+            title = "Clothing",
+            description = "You are already wearing this"
+        },
+        missing = {
+            title = "Missing clothes",
+            description = "You don't own: %s"
+        },
+        inventoryFull = {
+            title = "Inventory full",
+            description = "%d piece(s) of clothing will be handed back when you have room"
+        },
+        menu = {
+            help = "Take off clothes or open your wardrobe",
+            title = "Clothing",
+            wardrobe = "Wardrobe",
+            wardrobeDescription = "Change into clothes you own",
+            takeOff = "Take off %s",
+            nothingWorn = "You are not wearing clothing items"
+        }
     },
     requiredAppearance = {
         title = "Appearance locked",
@@ -447,6 +615,33 @@ Locales["en"] = {
         },
         bossmanagedoutfits = {
             title = "Opens Boss Managed Outfits Menu"
+        },
+        starteroutfits = {
+            title = "Manage the starter outfits offered to new characters"
+        }
+    },
+    starterOutfits = {
+        title = "Starter Outfits",
+        add = {
+            title = "Add current look",
+            description = "Offer the clothes you wear now to new characters of this ped",
+            name = "Outfit name"
+        },
+        delete = {
+            title = "Delete starter outfit",
+            description = "Remove \"%s\" from the starter outfits?"
+        },
+        added = {
+            title = "Starter outfit added",
+            description = "\"%s\" is offered to new characters"
+        },
+        deleted = {
+            title = "Starter outfit removed",
+            description = "\"%s\" is no longer offered"
+        },
+        failed = {
+            title = "Not saved",
+            description = "The starter outfit could not be saved"
         }
     },
     textUI = {

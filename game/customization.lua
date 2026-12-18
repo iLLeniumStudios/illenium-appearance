@@ -188,6 +188,8 @@ end
 
 local COMPONENT_SLOTS = { [1] = "masks", [3] = "upperBody", [4] = "lowerBody", [5] = "bags", [6] = "shoes", [7] = "scarfAndChains", [8] = "shirts", [9] = "bodyArmor", [10] = "decals", [11] = "jackets" }
 local PROP_SLOTS = { [0] = "hats", [1] = "glasses", [2] = "ear", [6] = "watches", [7] = "bracelets" }
+-- Clothing slot id -> its key in the menu config's componentConfig / propConfig (client/editor.lua)
+client.componentSlots, client.propSlots = COMPONENT_SLOTS, PROP_SLOTS
 
 -- Entries of a Config.Blacklist-shaped table for one slot (slot = nil for hair); every level is optional since per-store lists are usually partial
 local function getSlotEntries(lists, gender, group, slot)
@@ -577,7 +579,9 @@ local function getAppearanceSettings()
         hair = getHairSettings(cache.ped),
         eyeColor = eyeColor,
         tattoos = tattoos,
-        clothingGroups = getClothingGroupSettings(cache.ped, components, props)
+        clothingGroups = getClothingGroupSettings(cache.ped, components, props),
+        thumbnails = client.getThumbnailSettings(cache.ped),
+        clothingItems = client.isUIFeatureActive("clothingItems") and client.getClothingItemsSettings(cache.ped) or nil
     }
 end
 client.getAppearanceSettings = getAppearanceSettings
@@ -594,6 +598,22 @@ local pendingCamera
 local cameraSession = 0
 -- Free mouse orbit on top of the current preset; every preset change resets it
 local orbit
+-- Cameras of a closed session that still render the ease back to the gameplay camera
+local retiringCameras
+
+-- Config.CameraEaseDuration in ms, 0 = cut
+local function getEaseDuration()
+    return math.max(math.floor(tonumber(Config.CameraEaseDuration) or 0), 0)
+end
+
+local function flushRetiringCameras()
+    local handles = retiringCameras
+    retiringCameras = nil
+    if not handles then return end
+    for i = 1, #handles do
+        if DoesCamExist(handles[i]) then DestroyCam(handles[i], false) end
+    end
+end
 
 local function interpolateCamera(camCoords, camPoint)
     local tmpCamera = CreateCameraWithParams("DEFAULT_SCRIPTED_CAMERA", camCoords.x, camCoords.y, camCoords.z, 0.0, 0.0, 0.0, 49.0, false, 0)
@@ -619,14 +639,31 @@ local function interpolateCamera(camCoords, camPoint)
     end)
 end
 
-local function destroyCameras()
+-- easeDuration (ms): ease back to the gameplay camera, keeping the session's cameras alive until it ends
+local function destroyCameras(easeDuration)
     cameraSession = cameraSession + 1
     orbit = nil
-    RenderScriptCams(false, false, 0, true, true)
-    if cameraHandle and DoesCamExist(cameraHandle) then DestroyCam(cameraHandle, false) end
-    if pendingCamera and DoesCamExist(pendingCamera) then DestroyCam(pendingCamera, false) end
+    flushRetiringCameras()
+
+    local handles = {}
+    if cameraHandle and DoesCamExist(cameraHandle) then handles[#handles + 1] = cameraHandle end
+    if pendingCamera and DoesCamExist(pendingCamera) then handles[#handles + 1] = pendingCamera end
     cameraHandle = nil
     pendingCamera = nil
+
+    if easeDuration and easeDuration > 0 and #handles > 0 then
+        RenderScriptCams(false, true, easeDuration, true, true)
+        retiringCameras = handles
+        CreateThread(function()
+            Wait(easeDuration)
+            -- A new session or a resource stop flushes the batch first; its handles may belong to new cameras by now
+            if retiringCameras == handles then flushRetiringCameras() end
+        end)
+        return
+    end
+
+    RenderScriptCams(false, false, 0, true, true)
+    for i = 1, #handles do DestroyCam(handles[i], false) end
 end
 local function setCamera(key)
     if not isCameraInterpolating then
@@ -681,6 +718,8 @@ local ORBIT_MIN_DISTANCE, ORBIT_MAX_DISTANCE = 0.5, 3.5
 -- Look-at height limits relative to the ped origin (roughly feet to top of the head)
 local ORBIT_MIN_HEIGHT, ORBIT_MAX_HEIGHT = -0.9, 0.75
 local ORBIT_EPSILON = 0.001
+-- Camera elevation limits around the look-at point (radians): from slightly below up to a view from above
+local ORBIT_MIN_ELEVATION, ORBIT_MAX_ELEVATION = math.rad(-35.0), math.rad(65.0)
 
 -- Captures the active camera position as polar coordinates around the current preset's look-at point
 local function createOrbit()
@@ -691,11 +730,12 @@ local function createOrbit()
     local horizontal = math.sqrt(dx * dx + dy * dy)
     local distance = math.sqrt(horizontal * horizontal + dz * dz)
     local angle = math.atan(dy, dx)
+    local elevation = math.atan(dz, horizontal)
 
     return {
         pivot = pivot,
-        horizontal = horizontal / distance,
-        vertical = dz / distance,
+        elevation = elevation,
+        targetElevation = elevation,
         angle = angle,
         targetAngle = angle,
         height = 0.0,
@@ -708,26 +748,32 @@ local function createOrbit()
 end
 
 local function applyOrbit(state)
-    local horizontal = state.distance * state.horizontal
+    local horizontal = state.distance * math.cos(state.elevation)
     local pivotZ = state.pivot.z + state.height
 
     SetCamCoord(
         cameraHandle,
         state.pivot.x + math.cos(state.angle) * horizontal,
         state.pivot.y + math.sin(state.angle) * horizontal,
-        pivotZ + state.distance * state.vertical
+        pivotZ + state.distance * math.sin(state.elevation)
     )
     PointCamAtCoord(cameraHandle, state.pivot.x, state.pivot.y, pivotZ)
 end
 
--- yaw: degrees around the ped, height: metres to raise the view, zoom: wheel steps (positive = further away)
-function client.orbitCamera(yaw, height, zoom)
+-- yaw: degrees around the ped, height: metres to raise the view, zoom: wheel steps (positive = further away),
+-- pitch: degrees of tilt (positive = view from higher up)
+function client.orbitCamera(yaw, height, zoom, pitch)
+    pitch = pitch or 0.0
+    if yaw == 0 and height == 0 and zoom == 0 and pitch == 0 then return end
     if isCameraInterpolating or not cameraHandle or not currentCamera then return end
 
     orbit = orbit or createOrbit()
     local state = orbit
 
     state.targetAngle = state.targetAngle + math.rad(yaw)
+    -- Never clamp a preset's own elevation away; only further tilting is limited
+    state.targetElevation = math.min(math.max(state.targetElevation + math.rad(pitch),
+        math.min(ORBIT_MIN_ELEVATION, state.elevation)), math.max(ORBIT_MAX_ELEVATION, state.elevation))
     state.targetHeight = math.min(math.max(state.targetHeight + height, state.minHeight), state.maxHeight)
     state.targetDistance = math.min(math.max(state.targetDistance * 1.1 ^ zoom, ORBIT_MIN_DISTANCE), ORBIT_MAX_DISTANCE)
 
@@ -739,16 +785,20 @@ function client.orbitCamera(yaw, height, zoom)
         while orbit == state do
             local alpha = math.min(GetFrameTime() * 12.0, 1.0)
             local angleDelta = state.targetAngle - state.angle
+            local elevationDelta = state.targetElevation - state.elevation
             local heightDelta = state.targetHeight - state.height
             local distanceDelta = state.targetDistance - state.distance
 
-            if math.abs(angleDelta) < ORBIT_EPSILON and math.abs(heightDelta) < ORBIT_EPSILON and math.abs(distanceDelta) < ORBIT_EPSILON then
-                state.angle, state.height, state.distance = state.targetAngle, state.targetHeight, state.targetDistance
+            if math.abs(angleDelta) < ORBIT_EPSILON and math.abs(elevationDelta) < ORBIT_EPSILON
+                and math.abs(heightDelta) < ORBIT_EPSILON and math.abs(distanceDelta) < ORBIT_EPSILON then
+                state.angle, state.elevation = state.targetAngle, state.targetElevation
+                state.height, state.distance = state.targetHeight, state.targetDistance
                 applyOrbit(state)
                 break
             end
 
             state.angle = state.angle + angleDelta * alpha
+            state.elevation = state.elevation + elevationDelta * alpha
             state.height = state.height + heightDelta * alpha
             state.distance = state.distance + distanceDelta * alpha
             applyOrbit(state)
@@ -763,6 +813,30 @@ local function pedTurn(ped, angle)
     SetEntityHeading(ped, GetEntityHeading(ped) - angle)
 end
 client.pedTurn = pedTurn
+
+-- Degrees of a mouse-drag ped turn still to apply; eased per frame like the orbit
+local pedTurnRemaining = 0.0
+local pedTurning = false
+
+-- degrees: positive = counter-clockwise (NUI feature cameraTurnPed)
+function client.turnPed(degrees)
+    if not cameraHandle then return end
+    pedTurnRemaining = pedTurnRemaining + degrees
+    if pedTurning then return end
+    pedTurning = true
+
+    local session = cameraSession
+    CreateThread(function()
+        while session == cameraSession and math.abs(pedTurnRemaining) > 0.05 do
+            local step = pedTurnRemaining * math.min(GetFrameTime() * 12.0, 1.0)
+            pedTurnRemaining = pedTurnRemaining - step
+            SetEntityHeading(cache.ped, GetEntityHeading(cache.ped) + step)
+            Wait(0)
+        end
+        pedTurnRemaining = 0.0
+        pedTurning = false
+    end)
+end
 
 local function wearClothes(data, typeClothes)
     local dataClothes = constants.DATA_CLOTHES[typeClothes]
@@ -877,11 +951,14 @@ function client.startPlayerCustomization(cb, conf)
     reverseCamera = false
     isCameraInterpolating = false
     cameraSession = cameraSession + 1
+    -- The previous session may still be easing out
+    flushRetiringCameras()
 
     setCamera("default")
     SetNuiFocus(true, true)
     SetNuiFocusKeepInput(false)
-    RenderScriptCams(true, false, 0, true, true)
+    local easeDuration = getEaseDuration()
+    RenderScriptCams(true, easeDuration > 0, easeDuration, true, true)
     SetEntityInvincible(cache.ped, Config.InvincibleDuringCustomization)
     TaskStandStill(cache.ped, -1)
 
@@ -891,6 +968,7 @@ function client.startPlayerCustomization(cb, conf)
         type = "appearance_display",
         payload = {
             asynchronous = Config.AsynchronousLoading,
+            camera = client.startCameraExtras(),
             features = client.getUIFeatures()
         }
     }))
@@ -900,7 +978,8 @@ function client.startPlayerCustomization(cb, conf)
 end
 
 function client.exitPlayerCustomization(appearance)
-    destroyCameras()
+    client.stopCameraExtras()
+    destroyCameras(getEaseDuration())
     SetNuiFocus(false, false)
 
     if Config.HideRadar then DisplayRadar(true) end
@@ -947,7 +1026,9 @@ AddEventHandler("onResourceStop", function(resource)
     if resource == GetCurrentResourceName() then
         SetNuiFocus(false, false)
         SetNuiFocusKeepInput(false)
-        -- Stopped mid-menu: undo the session's camera, radar and ped state
+        -- Stopped mid-menu: undo the session's camera, light, pose, radar and ped state
+        client.stopCameraExtras()
+        flushRetiringCameras()
         if callback then
             destroyCameras()
             if Config.HideRadar then DisplayRadar(true) end

@@ -815,8 +815,9 @@ end
 
 ---Free saves (saveAppearance, esx_skin:save). context = { stored = active stored appearance, editWindow = boolean,
 ---paidTattoos = tattoo ledger keys or nil, outfits = the character's saved outfits or nil }.
----Blocking (may read the database and Discord roles).
----@return table|nil appearance to store, string|nil err, boolean|nil diverged true when the stored look differs from the submitted one
+---Blocking (may read the database, the inventory and Discord roles). With Config.ClothingItems, changed clothing outside
+---creation and the ped menu must be owned or free (ClothingItems.Resolve); the plan is carried out by ClothingItems.Commit.
+---@return table|nil appearance to store, string|nil err, boolean|nil diverged true when the stored look differs from the submitted one, table|nil clothingPlan
 function Validation.ResolveFreeSave(src, citizenID, appearance, context)
     local submitted, err = sanitizeShape(appearance)
     if not submitted then
@@ -832,11 +833,14 @@ function Validation.ResolveFreeSave(src, citizenID, appearance, context)
     if not result then
         return nil, err
     end
+    local clothingPlan
+    result, clothingPlan = ClothingItems.Resolve(src, citizenID, stored, result,
+        isNewCharacter(stored) and "creation" or (context.editWindow and "edit" or "wardrobe"))
     result, err = checkSize(result)
     if not result then
         return nil, err
     end
-    return result, nil, diverges(appearance, result, ALL_SECTIONS)
+    return result, nil, diverges(appearance, result, ALL_SECTIONS), clothingPlan
 end
 
 local function sameFreemodeModel(submitted, stored)
@@ -910,8 +914,9 @@ function SHOP_MERGES.tattoo(_, submitted, stored, paidTattoos)
 end
 
 ---Paid shop saves (purchaseAppearance): the shop type's sections merged into the stored appearance. A character without a
----stored appearance is resolved like character creation. Blocking (may read Discord roles).
----@return table|nil appearance to store, string|nil err, boolean|nil diverged true when the shop's sections differ from the submitted ones
+---stored appearance is resolved like character creation. Blocking (may read Discord roles, the database and the inventory).
+---With Config.ClothingItems, clothing shops price every changed piece (clothingPlan.price, ClothingItems.Resolve).
+---@return table|nil appearance to store, string|nil err, boolean|nil diverged true when the shop's sections differ from the submitted ones, table|nil clothingPlan
 function Validation.ResolvePurchase(src, appearance, shopType, stored, paidTattoos)
     local merge = SHOP_MERGES[shopType]
     if not merge then
@@ -932,11 +937,16 @@ function Validation.ResolvePurchase(src, appearance, shopType, stored, paidTatto
     if not result then
         return nil, err
     end
+    local clothingPlan
+    if shopType == "clothing" or isNewCharacter(stored) then
+        result, clothingPlan = ClothingItems.Resolve(src, Framework.GetPlayerID(src), stored, result,
+            isNewCharacter(stored) and "creation" or "shop")
+    end
     result, err = checkSize(result)
     if not result then
         return nil, err
     end
-    return result, nil, diverges(appearance, result, sections)
+    return result, nil, diverges(appearance, result, sections), clothingPlan
 end
 
 Validation.ToInteger = toInteger

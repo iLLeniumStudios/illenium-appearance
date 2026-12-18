@@ -18,6 +18,12 @@ local function getRequiredSchema()
     if not Framework.ESX() then
         schema[#schema + 1] = { table = "playerskins", file = "playerskins.sql", columns = { "id", "citizenid", "model", "skin", "active" } }
     end
+    if Config.StarterOutfits.enabled then
+        schema[#schema + 1] = { table = "starter_outfits", file = "starter_outfits.sql", columns = { "id", "name", "gender", "model", "props", "components" } }
+    end
+    if Config.ClothingItems.enabled then
+        schema[#schema + 1] = { table = "player_worn_clothing", file = "player_worn_clothing.sql", columns = { "citizenid", "model", "pieces", "pending" } }
+    end
     if Config.BossManagedOutfits then
         schema[#schema + 1] = {
             table = "management_outfits", file = "management_outfits.sql", columns = { "id", "job_name", "type", "minrank", "name", "gender", "model", "props", "components" },
@@ -28,6 +34,16 @@ local function getRequiredSchema()
         }
     end
     return schema
+end
+
+-- Creates a missing table from the CREATE TABLE statement in its sql/ file; existing tables are never touched here
+local function createTable(requirement)
+    local file = LoadResourceFile(GetCurrentResourceName(), "sql/" .. requirement.file)
+    local statement = file and file:match("(CREATE TABLE IF NOT EXISTS `" .. requirement.table .. "`.-;)")
+    if not statement then
+        return false
+    end
+    return (pcall(MySQL.query.await, statement))
 end
 
 MySQL.ready(function()
@@ -50,7 +66,11 @@ MySQL.ready(function()
         local requirement = schema[i]
         local columns = existingColumns[requirement.table]
         if not columns then
-            print(("^1[illenium-appearance] Table `%s` does not exist. Import sql/%s into your database.^0"):format(requirement.table, requirement.file))
+            if createTable(requirement) then
+                print(("^2[illenium-appearance] Created table `%s` from sql/%s.^0"):format(requirement.table, requirement.file))
+            else
+                print(("^1[illenium-appearance] Table `%s` does not exist and could not be created. Import sql/%s into your database.^0"):format(requirement.table, requirement.file))
+            end
         else
             local missingColumns = {}
             for j = 1, #requirement.columns do

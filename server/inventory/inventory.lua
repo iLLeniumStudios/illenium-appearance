@@ -3,6 +3,9 @@
 --   RegisterUsableItem(itemName, onUse)       onUse(src, item) runs when the player uses the item;
 --                                             item = { name = string, slot = number|nil, metadata = table }
 --   AddItem(src, itemName, count, metadata)   gives the item, returns true on success
+--   GetItems(src, itemName)                   the player's stacks of the item: { { ref, count, metadata }, ... };
+--                                             ref (slot, or core_inventory's stack id) addresses the stack in RemoveItem
+--   RemoveItem(src, itemName, count, ref)     takes `count` from that stack, returns true on success
 Inventory = {}
 
 -- "auto" picks the first installed inventory in this order

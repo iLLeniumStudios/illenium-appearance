@@ -53,7 +53,11 @@ end)
 
 RegisterNUICallback("appearance_orbit_camera", function(data, cb)
     cb(1)
-    client.orbitCamera(tonumber(data.yaw) or 0.0, tonumber(data.height) or 0.0, tonumber(data.zoom) or 0.0)
+    local pedYaw = tonumber(data.pedYaw)
+    if pedYaw and pedYaw ~= 0 and client.isUIFeatureActive("cameraTurnPed") then
+        client.turnPed(pedYaw)
+    end
+    client.orbitCamera(tonumber(data.yaw) or 0.0, tonumber(data.height) or 0.0, tonumber(data.zoom) or 0.0, tonumber(data.pitch) or 0.0)
 end)
 
 RegisterNUICallback("appearance_change_model", function(model, cb)
@@ -67,6 +71,8 @@ RegisterNUICallback("appearance_change_model", function(model, cb)
         appearanceSettings = client.getAppearanceSettings(),
         appearanceData = client.getPedAppearance(playerPed)
     })
+    -- The new ped stands still; keep the selected pose
+    client.reapplyCameraPose()
 end)
 
 RegisterNUICallback("appearance_change_component", function(component, cb)

@@ -19,6 +19,20 @@ Config.AsynchronousLoading = false -- Change this to false if you want the NUI d
 Config.UI = "default" -- UI variant for the whole server (a folder in web/dist); the replicated convar `setr illenium-appearance:ui <variant>` overrides it
 Config.EnableOrbitCamera = true -- Drag / scroll the empty screen area to orbit and zoom the camera (when the UI variant supports it)
 Config.EnableRandomize = true -- "Randomize appearance" button for new characters and the ped menu (when the UI variant supports it)
+Config.RandomOutfit = { enabled = false, components = { 4, 6, 8, 11 }, props = { 0, 1 }, propChance = 0.35 } -- "Random outfit" button: random legs, shoes, undershirt and top, and each prop with `propChance`; only sections open in the menu (when the UI variant supports it)
+Config.FaceImportExport = false -- Face code export / import (copy a face as text, paste it back) wherever the face is editable: creation, surgeon, ped menu (when the UI variant supports it)
+Config.CameraLight = false -- Soft key light on the ped while the menu is open (helps in dark shops and at night); the UI may offer a toggle
+Config.CameraPoses = false -- Pose selector in the menu: idle, arms out, hands up (when the UI variant supports it)
+Config.CameraTurnPed = false -- Dragging with the right mouse button turns the ped instead of orbiting the camera (needs EnableOrbitCamera and UI support)
+Config.CameraEaseDuration = 0 -- ms; eases from the gameplay camera into the menu camera and back (e.g. 600), 0 = cut
+Config.Thumbnails = { -- Clothing images in the menu (when the UI variant supports it); see the README "Clothing thumbnails"
+    enabled = false,
+    source = "url", -- "url": the url template below; "uz_AutoShot": images captured by the uz_AutoShot resource
+    -- {resource} = this resource, {gender} = male/female, {type} = component/prop, {id} = slot id, {drawable}, {texture},
+    -- {textureSuffix} = "" for texture 0 else "_<texture>". Default: images inside this resource's thumbnails/ folder
+    url = "https://cfx-nui-{resource}/thumbnails/{gender}/{type}/{id}/{drawable}_{texture}.webp",
+    perTexture = false, -- Images exist for every texture; false = every texture shows the texture 0 image
+}
 
 Config.UseTarget = false
 
@@ -32,6 +46,8 @@ Config.NotifyOptions = {
 
 Config.OutfitCodeLength = 10
 Config.MaxOutfits = 100 -- Maximum number of saved outfits per character
+Config.OutfitsInEditor = false -- Saved and job / gang outfits listed inside the clothing editor: wear one, save or overwrite one with the current look (when the UI variant supports it)
+Config.StarterOutfits = { enabled = false, command = "starteroutfits", adminGroup = "group.admin" } -- Outfits offered during character creation; members of `adminGroup` (ace principal) curate them in-game with /`command` from their current look. Needs sql/starter_outfits.sql
 Config.OutfitsIncludeHairAndMakeup = false -- Saved player outfits also store hair and the head overlays below (freemode peds only); outfits saved without them keep the current hair / makeup
 Config.OutfitHeadOverlays = { "beard", "eyebrows", "chestHair", "makeUp", "blush", "lipstick" } -- Head overlays saved with outfits when OutfitsIncludeHairAndMakeup is on (skin traits like ageing or blemishes are left out)
 Config.OutfitSharing = { enabled = true, distance = 8.0, timeout = 60 } -- Share a saved outfit with a player within `distance` metres, who has `timeout` seconds to accept
@@ -39,6 +55,22 @@ Config.OutfitMenuIconColors = { shop = "#4dabf7", change = "#69db7c", update = "
 
 Config.Inventory = "auto" -- Inventory used for items: "auto" (first one running), "ox_inventory", "qb-inventory", "qs-inventory", "core_inventory" or "codem-inventory"
 Config.OutfitBag = { enabled = false, item = "outfit_bag", outfitItem = false } -- Using `item` opens the outfit menu; `outfitItem` (e.g. "packed_outfit", false = off) holds one saved outfit in its metadata and puts it on when used. Item definitions: README "Outfit bag"
+-- Clothing as inventory items (README "Clothing items"; needs sql/player_worn_clothing.sql): shops sell each piece as an item, using an item wears it, outfits and saves outside creation / the ped menu only keep owned or free pieces
+Config.ClothingItems = {
+    enabled = false,
+    item = "clothing", -- The one item every piece uses; its metadata (written by the server) says which piece it is
+    ownExistingClothes = true, -- A character seen for the first time with this on owns what it wears (enabling it takes nothing away)
+    grantOnCreation = false, -- Pieces picked in character creation are owned items; false: they are worn but lost once replaced (free pieces excepted)
+    command = "clothing", -- Command opening the menu to take off worn pieces and open the wardrobe; false = none
+    prices = { -- Clothing shops: price of each new piece per component / prop id, charged on top of the store price (Config.ClothingCost / store cost); missing ids cost 0
+        components = { [1] = 20, [4] = 40, [5] = 30, [6] = 40, [7] = 25, [8] = 25, [9] = 50, [10] = 15, [11] = 60 },
+        props = { [0] = 30, [1] = 30, [2] = 20, [6] = 45, [7] = 35 }
+    },
+    freePieces = { -- Per model, pieces that never need an item: [id] = true (whole slot) or drawables (any texture); the last one is what taking a piece off puts on. Props: -1 (none) is always free. Models not listed have no clothing items
+        mp_m_freemode_01 = { components = { [1] = { 0 }, [3] = true, [4] = { 0, 61 }, [5] = { 0 }, [6] = { 0, 34 }, [7] = { 0 }, [8] = { 0, 15 }, [9] = { 0 }, [10] = { 0 }, [11] = { 0, 15 } }, props = {} },
+        mp_f_freemode_01 = { components = { [1] = { 0 }, [3] = true, [4] = { 0, 15 }, [5] = { 0 }, [6] = { 0, 35 }, [7] = { 0 }, [8] = { 0, 14 }, [9] = { 0 }, [10] = { 0 }, [11] = { 0, 15 } }, props = {} }
+    }
+}
 
 Config.UseRadialMenu = false
 Config.UseOxRadial = false -- Set to true to use ox_lib radial menu, both this and UseRadialMenu must be true 
