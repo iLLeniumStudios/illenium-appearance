@@ -1,0 +1,19 @@
+name: Lint
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  luacheck:
+    name: luacheck (FiveM)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: iLLeniumStudios/fivem-lua-lint-action@v2.1.1
+        with:
+          args: -t --no-color
+          extra_libs: mysql+polyzone+ox_lib
+          fail_on_warnings: "true"

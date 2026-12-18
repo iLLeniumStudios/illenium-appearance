@@ -3,35 +3,51 @@ on:
   push:
     tags:
     - 'v*'
+permissions:
+  contents: write
 jobs:
   release:
     name: Create a new Release
     runs-on: ubuntu-latest
+    env:
+      NAME: ${{ github.event.repository.name }}
     steps:
-    - uses: actions/checkout@v2
+    - uses: actions/checkout@v7
       with:
         fetch-depth: 0
-    - name: Set output
+    - name: Read the version from the tag
       id: vars
-      run: echo ::set-output name=tag::${GITHUB_REF#refs/*/}
+      run: |
+        TAG="${GITHUB_REF#refs/*/}"
+        echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+        echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+    - name: Release notes from CHANGELOG.md
+      env:
+        VERSION: ${{ steps.vars.outputs.version }}
+      run: |
+        # The section between "## [<version>]" and the next "## [" heading
+        awk -v v="## [${VERSION}]" 'index($0, v) == 1 { found = 1; next } found && /^## \[/ { exit } found { print }' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+        if [ ! -s "$RUNNER_TEMP/notes.md" ]; then
+          echo "CHANGELOG.md has no section for ${VERSION}" >&2
+          exit 1
+        fi
     - name: Copy files
       env:
-        TAG: ${{ steps.vars.outputs.tag }}
+        VERSION: ${{ steps.vars.outputs.version }}
       run: |
-        mkdir -p ${{ github.event.repository.name }}
+        mkdir -p "$NAME"
         shopt -s extglob
-        rm -rf .git* LICENSE README.md .tekton tests .busted
-        # The fxmanifest `version` line becomes the tag (ox_lib's versionCheck reads its x.y.z); fail when it is missing
-        sed -i -E "s/^version[[:space:]].*$/version \"${TAG}\"/" fxmanifest.lua
-        grep -qx "version \"${TAG}\"" fxmanifest.lua
-        mv !(${{ github.event.repository.name }}) ${{ github.event.repository.name }}/
-    - uses: thedoctor0/zip-release@master
+        rm -rf .git* tests .busted
+        # The fxmanifest `version` line becomes the release version (ox_lib's versionCheck reads its x.y.z); fail when it is missing
+        sed -i -E "s/^version[[:space:]].*$/version \"${VERSION}\"/" fxmanifest.lua
+        grep -qx "version \"${VERSION}\"" fxmanifest.lua
+        mv !("$NAME") "$NAME"/
+    - name: Zip
+      run: zip -qr "$NAME.zip" "$NAME"
+    - uses: softprops/action-gh-release@v2
       with:
-        type: 'zip'
-        filename: '${{ github.event.repository.name }}.zip'
-    - uses: marvinpinto/action-automatic-releases@v1.2.1
-      with:
-        repo_token: ${{ secrets.GITHUB_TOKEN }}
+        name: ${{ steps.vars.outputs.tag }}
+        body_path: ${{ runner.temp }}/notes.md
         files: ${{ github.event.repository.name }}.zip
-        title: ${{ steps.vars.outputs.tag }}
         prerelease: false
+        make_latest: true
