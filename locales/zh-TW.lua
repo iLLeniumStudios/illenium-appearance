@@ -16,6 +16,7 @@ Locales["zh-TW"] = {
             title = "角色",
             model = "模型"
         },
+        randomize = "隨機外觀",
         headBlend = {
             title = "遺傳",
             shape = {
@@ -148,7 +149,115 @@ Locales["zh-TW"] = {
             apply = "應用",
             delete = "移除",
             deleteAll = "移除所有紋身",
-            opacity = "透明度"
+            opacity = "透明度",
+            preview = "預覽"
+        },
+        editor = {
+            title = "顏色與材質",
+            subtitle = "搜尋...",
+            search = "向右旋轉",
+            selectedOnly = "儲存中…",
+            none = "無法購買刺青",
+            noResults = "無法更新外觀",
+            textures = "你的角色",
+            camera = "鏡頭",
+            cameraBody = "身體",
+            cameraHead = "臉部",
+            cameraBottom = "腿部",
+            rotateLeft = "沒有符合的選項",
+            rotateRight = "無",
+            turnAround = "自訂",
+            clothes = "服裝",
+            clothesHead = "帽子",
+            clothesBody = "上衣",
+            clothesBottom = "褲子",
+            confirm = "確認",
+            saving = "向左旋轉",
+            back = "返回",
+            categories = "分類",
+            dismiss = "關閉",
+            loadFailed = "無法載入外觀",
+            updateFailed = "轉身",
+            tattooDeclined = "僅顯示已選取",
+            exit = "離開"
+        },
+        camera = {
+            light = "燈光",
+            pose = "姿勢",
+            poses = {
+                none = "站立",
+                idle = "待機",
+                armsOut = "張開雙臂",
+                handsUp = "舉起雙手"
+            },
+            resetView = "重設視角",
+            hint = "拖曳：旋轉與傾斜 · Shift + 拖曳：高度 · 滾輪：縮放",
+            hintTurnPed = "右鍵拖曳：轉身"
+        },
+        thumbnails = {
+            browse = "瀏覽",
+            close = "關閉",
+            none = "無"
+        },
+        outfits = {
+            title = "服裝",
+            empty = "此角色還沒有服裝",
+            apply = "穿上",
+            update = "以目前造型覆寫",
+            save = "儲存目前造型",
+            namePlaceholder = "服裝名稱",
+            count = "已儲存 %d / %d",
+            sources = {
+                player = "已儲存",
+                job = "工作",
+                gang = "幫派",
+                starter = "初始"
+            },
+            saved = "服裝已儲存",
+            updated = "服裝已更新",
+            errors = {
+                limit = "無法儲存更多服裝",
+                exists = "同名的服裝已存在",
+                invalid = "請輸入名稱（最多50個字元）",
+                failed = "無法儲存服裝",
+                apply = "此服裝無法在這裡穿著"
+            }
+        },
+        starterOutfits = {
+            title = "初始服裝",
+            description = "選擇一套初始服裝"
+        },
+        randomOutfit = "隨機服裝",
+        clothingItems = {
+            worn = "穿著中",
+            owned = "已擁有",
+            free = "免費",
+            buy = "購買 $%d",
+            missing = "未擁有",
+            ownedOnly = "僅顯示已擁有",
+            takeOff = "脫下",
+            cart = "新衣物",
+            cartEmpty = "沒有新衣物",
+            fromInventory = "來自背包",
+            storeFee = "商店費用",
+            total = "總計",
+            missingWarning = "儲存時將放回 %d 件你未擁有的衣物"
+        },
+        faceCode = {
+            title = "臉部代碼",
+            export = "匯出臉部",
+            import = "匯入臉部",
+            copy = "複製",
+            copied = "已複製",
+            apply = "套用",
+            placeholder = "貼上臉部代碼",
+            imported = "臉部已匯入",
+            errors = {
+                json = "這不是臉部代碼",
+                version = "此臉部代碼來自其他版本",
+                shape = "此臉部代碼不完整",
+                range = "此臉部代碼包含本伺服器不允許的數值"
+            }
         }
     },
     outfitManagement = {
@@ -159,6 +268,83 @@ Locales["zh-TW"] = {
     cancelled = {
         title = "取消客製化",
         description = "未儲存客製化"
+    },
+    saveRejected = {
+        title = "未儲存",
+        description = "這些變更無法在此儲存"
+    },
+    saveFailed = {
+        title = "未儲存",
+        description = "無法儲存你的外觀，未收取任何費用"
+    },
+    clothingItems = {
+        slots = {
+            component_0 = "頭部",
+            component_1 = "面具",
+            component_2 = "頭髮",
+            component_3 = "手臂",
+            component_4 = "褲子",
+            component_5 = "包包",
+            component_6 = "鞋子",
+            component_7 = "配件",
+            component_8 = "內搭",
+            component_9 = "防彈背心",
+            component_10 = "貼花",
+            component_11 = "上衣",
+            prop_0 = "帽子",
+            prop_1 = "眼鏡",
+            prop_2 = "耳飾",
+            prop_6 = "手錶",
+            prop_7 = "手環"
+        },
+        fitsMale = "適合男性角色",
+        fitsFemale = "適合女性角色",
+        fitsModel = "適合 %s",
+        worn = {
+            title = "服裝",
+            description = "你穿上了 %s"
+        },
+        takenOff = {
+            title = "服裝",
+            description = "%s 已放回你的背包"
+        },
+        cannotTakeOff = {
+            title = "服裝",
+            description = "%s 無法脫下"
+        },
+        wrongModel = {
+            title = "不合身",
+            description = "這件衣物適用於其他體型"
+        },
+        alreadyWorn = {
+            title = "服裝",
+            description = "你已經穿著這件了"
+        },
+        missing = {
+            title = "缺少衣物",
+            description = "你未擁有：%s"
+        },
+        blocked = {
+            title = "非賣品",
+            description = "你無法購買：%s"
+        },
+        inventoryFull = {
+            title = "背包已滿",
+            description = "有空位時將退還 %d 件衣物"
+        },
+        menu = {
+            help = "脫下衣物或打開衣櫃",
+            title = "服裝",
+            wardrobe = "衣櫃",
+            wardrobeDescription = "換上你擁有的衣物",
+            wardrobeBlocked = "你現在無法換裝",
+            takeOff = "脫下 %s",
+            nothingWorn = "你沒有穿著衣物物品"
+        }
+    },
+    requiredAppearance = {
+        title = "外觀已鎖定",
+        description = "你現在無法變更外觀"
     },
     outfits = {
         import = {
@@ -210,11 +396,25 @@ Locales["zh-TW"] = {
                 female = "女性"
             },
             rank = {
-                label = "最低等級"
+                label = "最低等級",
+                maxLabel = "最高階級",
+                maxDescription = "選填，留空則適用於最低階級以上的所有階級",
+                invalid = {
+                    title = "儲存失敗",
+                    description = "最高階級不能低於最低階級"
+                }
             },
             failure = {
                 title = "儲存失敗",
                 description = "同名的服裝已存在"
+            },
+            limit = {
+                title = "儲存失敗",
+                description = "你最多只能儲存 %s 套服裝"
+            },
+            invalid = {
+                title = "儲存失敗",
+                description = "無法以此名稱儲存服裝"
             },
             success = {
                 title = "成功",
@@ -253,11 +453,130 @@ Locales["zh-TW"] = {
             success = {
                 title = "成功",
                 description = "已刪除服裝"
+            },
+            confirm = {
+                title = "刪除服裝",
+                description = "刪除「%s」？此操作無法復原。",
+                confirm = "刪除",
+                cancel = "取消"
+            },
+            management = {
+                success = {
+                    title = "成功",
+                    description = "管理服裝已刪除"
+                }
+            }
+        },
+        rename = {
+            title = "重新命名服裝",
+            description = "為一套已儲存的服裝重新命名",
+            dialogTitle = "重新命名「%s」",
+            success = {
+                title = "服裝已重新命名",
+                description = "服裝現在名為「%s」"
+            },
+            failure = {
+                title = "重新命名失敗",
+                description = "無法重新命名服裝"
+            },
+            exists = {
+                title = "重新命名失敗",
+                description = "同名的服裝已存在"
+            }
+        },
+        share = {
+            title = "分享服裝",
+            description = "將已儲存服裝的副本送給附近的玩家",
+            dialogTitle = "分享「%s」",
+            playerLabel = "附近的玩家",
+            noPlayers = {
+                title = "分享服裝",
+                description = "附近沒有人"
+            },
+            request = {
+                title = "服裝贈送",
+                description = "%s 想送你一套服裝「%s」的副本。",
+                accept = "接受",
+                decline = "拒絕"
+            },
+            sent = {
+                title = "服裝贈送",
+                description = "等待玩家接受「%s」"
+            },
+            notNearby = {
+                title = "分享失敗",
+                description = "該玩家距離太遠"
+            },
+            busy = {
+                title = "分享失敗",
+                description = "該玩家正在考慮另一套服裝"
+            },
+            modelMismatch = {
+                title = "分享失敗",
+                description = "該服裝儲存於不同的角色模型"
+            },
+            expired = {
+                title = "分享已逾時",
+                description = "玩家未及時回應"
+            },
+            declined = {
+                title = "分享遭拒絕",
+                description = "玩家拒絕了服裝"
+            },
+            unavailable = {
+                title = "分享失敗",
+                description = "該服裝已無法使用"
+            },
+            failed = {
+                title = "分享失敗",
+                description = "玩家無法接收服裝"
+            },
+            received = {
+                title = "收到服裝",
+                description = "已儲存為你的服裝「%s」"
+            },
+            accepted = {
+                title = "服裝已分享",
+                description = "玩家已接受「%s」"
+            },
+            cooldown = {
+                title = "分享失敗",
+                description = "請等待 %d 秒後再向該玩家提供另一套服裝"
+            }
+        },
+        pack = {
+            title = "打包服裝",
+            description = "將已儲存服裝的副本打包成物品",
+            itemDescription = "服裝：%s",
+            success = {
+                title = "服裝已打包",
+                description = "已打包「%s」"
+            },
+            failure = {
+                title = "打包失敗",
+                description = "你無法攜帶該服裝"
+            },
+            noBag = {
+                title = "打包失敗",
+                description = "你需要服裝袋才能打包服裝"
+            },
+            wear = {
+                failure = {
+                    title = "無法穿上服裝",
+                    description = "該服裝不適合目前的角色模型"
+                }
+            }
+        },
+        group = {
+            failure = {
+                title = "工作服裝",
+                description = "你不是 %s 的成員"
             }
         },
         manage = {
             title = "👔 | 管理%s服裝"
-        }
+        },
+        none = "沒有已儲存的服裝"
     },
     jobOutfits = {
         title = "工作服裝",
@@ -317,6 +636,33 @@ Locales["zh-TW"] = {
         },
         bossmanagedoutfits = {
             title = "打開老闆管理的服裝菜單"
+        },
+        starteroutfits = {
+            title = "管理提供給新角色的初始服裝"
+        }
+    },
+    starterOutfits = {
+        title = "初始服裝",
+        add = {
+            title = "新增目前造型",
+            description = "將你目前的穿著提供給使用此模型的新角色",
+            name = "服裝名稱"
+        },
+        delete = {
+            title = "刪除初始服裝",
+            description = "從初始服裝中移除「%s」？"
+        },
+        added = {
+            title = "已新增初始服裝",
+            description = "「%s」已提供給新角色"
+        },
+        deleted = {
+            title = "已移除初始服裝",
+            description = "「%s」已不再提供"
+        },
+        failed = {
+            title = "未儲存",
+            description = "無法儲存初始服裝"
         }
     },
     textUI = {
@@ -343,6 +689,10 @@ Locales["zh-TW"] = {
         }
     },
     purchase = {
+        notFreemode = {
+            title = "無法使用",
+            description = "此商店僅開放給自由模式角色"
+        },
         tattoo = {
             success = {
                 title = "成功",
@@ -351,6 +701,10 @@ Locales["zh-TW"] = {
             failure = {
                 title = "紋身應用失敗",
                 description = "您沒有足夠的錢！"
+            },
+            refund = {
+                title = "退款",
+                description = "已退還 $%s（%s 個未保留的刺青）"
             }
         },
         store = {
@@ -361,6 +715,10 @@ Locales["zh-TW"] = {
             failure = {
                 title = "利用漏洞！",
                 description = "作弊夸技巧，貧賤露真貌，錢少心更擾，空贏世人笑。"
+            },
+            notAtStore = {
+                title = "購買失敗",
+                description = "你必須在商店才能購買"
             }
         }
     }

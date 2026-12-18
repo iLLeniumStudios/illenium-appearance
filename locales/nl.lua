@@ -16,6 +16,7 @@ Locales["nl"] = {
             title = "Persoon",
             model = "Model"
         },
+        randomize = "Willekeurig uiterlijk",
         headBlend = {
             title = "Erfenis",
             shape = {
@@ -56,7 +57,7 @@ Locales["nl"] = {
             cheeks = {
                 title = "Wangen",
                 boneHeight = "Bot hoogte",
-                boneWidth = "Bone width",
+                boneWidth = "Botbreedte",
                 width = "Breedte"
             },
             eyesAndMouth = {
@@ -119,7 +120,7 @@ Locales["nl"] = {
             bags = "Tassen en parachute",
             shoes = "Schoenen",
             scarfAndChains = "Sjaal en kettingen",
-            shirt = "Shirt",
+            shirt = "Overhemd",
             bodyArmor = "Vesten",
             decals = "Stickers",
             jackets = "Jassen",
@@ -148,7 +149,115 @@ Locales["nl"] = {
             apply = "Toepassen",
             delete = "Verwijder",
             deleteAll = "Verwijder alle Tattoos",
-            opacity = "Helderheid"
+            opacity = "Helderheid",
+            preview = "Voorbeeld"
+        },
+        editor = {
+            title = "Kleur & textuur",
+            subtitle = "Zoeken...",
+            search = "Draai rechts",
+            selectedOnly = "Opslaan…",
+            none = "Tatoeage kon niet worden gekocht",
+            noResults = "Uiterlijk kan niet worden bijgewerkt",
+            textures = "Jouw personage",
+            camera = "Camera",
+            cameraBody = "Lichaam",
+            cameraHead = "Gezicht",
+            cameraBottom = "Benen",
+            rotateLeft = "Geen overeenkomende opties",
+            rotateRight = "Geen",
+            turnAround = "Aanpassen",
+            clothes = "Kleding",
+            clothesHead = "Hoed",
+            clothesBody = "Bovenkant",
+            clothesBottom = "Broek",
+            confirm = "Bevestigen",
+            saving = "Draai links",
+            back = "Terug",
+            categories = "Categorieën",
+            dismiss = "Sluiten",
+            loadFailed = "Uiterlijk kan niet worden geladen",
+            updateFailed = "Omdraaien",
+            tattooDeclined = "Alleen geselecteerde tonen",
+            exit = "Afsluiten"
+        },
+        camera = {
+            light = "Licht",
+            pose = "Pose",
+            poses = {
+                none = "Staan",
+                idle = "Rustend",
+                armsOut = "Armen gespreid",
+                handsUp = "Handen omhoog"
+            },
+            resetView = "Beeld resetten",
+            hint = "Slepen: draaien & kantelen · Shift + slepen: hoogte · Scrollen: zoomen",
+            hintTurnPed = "Rechts slepen: draaien"
+        },
+        thumbnails = {
+            browse = "Bladeren",
+            close = "Sluiten",
+            none = "Geen"
+        },
+        outfits = {
+            title = "Outfits",
+            empty = "Nog geen outfits voor deze ped",
+            apply = "Dragen",
+            update = "Overschrijven met huidige look",
+            save = "Huidige look opslaan",
+            namePlaceholder = "Naam outfit",
+            count = "%d / %d opgeslagen",
+            sources = {
+                player = "Opgeslagen",
+                job = "Baan",
+                gang = "Gang",
+                starter = "Start"
+            },
+            saved = "Outfit opgeslagen",
+            updated = "Outfit bijgewerkt",
+            errors = {
+                limit = "Je kunt geen outfits meer opslaan",
+                exists = "Er bestaat al een outfit met deze naam",
+                invalid = "Voer een naam in (max. 50 tekens)",
+                failed = "De outfit kon niet worden opgeslagen",
+                apply = "Deze outfit kan hier niet gedragen worden"
+            }
+        },
+        starterOutfits = {
+            title = "Startoutfits",
+            description = "Kies een outfit om mee te beginnen"
+        },
+        randomOutfit = "Willekeurige outfit",
+        clothingItems = {
+            worn = "Draag je",
+            owned = "In bezit",
+            free = "Gratis",
+            buy = "Koop $%d",
+            missing = "Niet in bezit",
+            ownedOnly = "Alleen in bezit",
+            takeOff = "Uittrekken",
+            cart = "Nieuwe items",
+            cartEmpty = "Geen nieuwe items",
+            fromInventory = "Uit inventaris",
+            storeFee = "Winkelkosten",
+            total = "Totaal",
+            missingWarning = "%d item(s) die je niet bezit worden teruggezet bij het opslaan"
+        },
+        faceCode = {
+            title = "Gezichtscode",
+            export = "Gezicht exporteren",
+            import = "Gezicht importeren",
+            copy = "Kopiëren",
+            copied = "Gekopieerd",
+            apply = "Toepassen",
+            placeholder = "Plak een gezichtscode",
+            imported = "Gezicht geïmporteerd",
+            errors = {
+                json = "Dit is geen gezichtscode",
+                version = "Deze gezichtscode komt van een andere versie",
+                shape = "Deze gezichtscode is onvolledig",
+                range = "Deze gezichtscode bevat waarden die deze server niet toestaat"
+            }
         }
     },
     outfitManagement = {
@@ -159,6 +268,83 @@ Locales["nl"] = {
     cancelled = {
         title = "Customisatie Geannuleerd",
         description = "Customisatie niet opgeslagen"
+    },
+    saveRejected = {
+        title = "Niet opgeslagen",
+        description = "Deze wijzigingen kunnen hier niet worden opgeslagen"
+    },
+    saveFailed = {
+        title = "Niet opgeslagen",
+        description = "Je uiterlijk kon niet worden opgeslagen, er is niets afgerekend"
+    },
+    clothingItems = {
+        slots = {
+            component_0 = "Hoofd",
+            component_1 = "Masker",
+            component_2 = "Haar",
+            component_3 = "Armen",
+            component_4 = "Broek",
+            component_5 = "Tas",
+            component_6 = "Schoenen",
+            component_7 = "Accessoire",
+            component_8 = "Onderhemd",
+            component_9 = "Kogelwerend vest",
+            component_10 = "Decal",
+            component_11 = "Bovenkant",
+            prop_0 = "Hoed",
+            prop_1 = "Bril",
+            prop_2 = "Oorstuk",
+            prop_6 = "Horloge",
+            prop_7 = "Armband"
+        },
+        fitsMale = "Past bij mannelijke personages",
+        fitsFemale = "Past bij vrouwelijke personages",
+        fitsModel = "Past bij %s",
+        worn = {
+            title = "Kleding",
+            description = "Je trekt %s aan"
+        },
+        takenOff = {
+            title = "Kleding",
+            description = "%s is terug in je inventaris"
+        },
+        cannotTakeOff = {
+            title = "Kleding",
+            description = "%s kan niet worden uitgetrokken"
+        },
+        wrongModel = {
+            title = "Past niet",
+            description = "Dit kledingstuk is voor een ander lichaam gemaakt"
+        },
+        alreadyWorn = {
+            title = "Kleding",
+            description = "Je draagt dit al"
+        },
+        missing = {
+            title = "Ontbrekende kleding",
+            description = "Je bezit niet: %s"
+        },
+        blocked = {
+            title = "Niet te koop",
+            description = "Je kunt niet kopen: %s"
+        },
+        inventoryFull = {
+            title = "Inventaris vol",
+            description = "%d kledingstuk(ken) worden teruggegeven zodra je ruimte hebt"
+        },
+        menu = {
+            help = "Kleding uittrekken of je garderobe openen",
+            title = "Kleding",
+            wardrobe = "Garderobe",
+            wardrobeDescription = "Trek kleding aan die je bezit",
+            wardrobeBlocked = "Je kunt nu niet omkleden",
+            takeOff = "%s uittrekken",
+            nothingWorn = "Je draagt geen kledingitems"
+        }
+    },
+    requiredAppearance = {
+        title = "Uiterlijk vergrendeld",
+        description = "Je kunt je uiterlijk nu niet veranderen"
     },
     outfits = {
         import = {
@@ -210,11 +396,25 @@ Locales["nl"] = {
                 female = "Vrouw"
             },
             rank = {
-                label = "Minimumrang"
+                label = "Minimumrang",
+                maxLabel = "Maximale rang",
+                maxDescription = "Optioneel, laat leeg voor elke rang vanaf het minimum",
+                invalid = {
+                    title = "Opslaan mislukt",
+                    description = "De maximale rang kan niet lager zijn dan de minimale rang"
+                }
             },
             failure = {
                 title = "Opslaan mislukt",
                 description = "Outfit met deze naam bestaat al"
+            },
+            limit = {
+                title = "Opslaan mislukt",
+                description = "Je kunt niet meer dan %s opgeslagen outfits hebben"
+            },
+            invalid = {
+                title = "Opslaan mislukt",
+                description = "De outfit kon niet onder deze naam worden opgeslagen"
             },
             success = {
                 title = "Succes",
@@ -253,11 +453,130 @@ Locales["nl"] = {
             success = {
                 title = "Succes",
                 description = "Outfit verwijderd"
+            },
+            confirm = {
+                title = "Outfit verwijderen",
+                description = '"%s" verwijderen? Dit kan niet ongedaan worden gemaakt.',
+                confirm = "Verwijderen",
+                cancel = "Annuleren"
+            },
+            management = {
+                success = {
+                    title = "Succes",
+                    description = "Beheeroutfit verwijderd"
+                }
+            }
+        },
+        rename = {
+            title = "Outfit hernoemen",
+            description = "Geef een van je opgeslagen outfits een nieuwe naam",
+            dialogTitle = '"%s" hernoemen',
+            success = {
+                title = "Outfit hernoemd",
+                description = 'De outfit heet nu "%s"'
+            },
+            failure = {
+                title = "Hernoemen mislukt",
+                description = "De outfit kon niet worden hernoemd"
+            },
+            exists = {
+                title = "Hernoemen mislukt",
+                description = "Er bestaat al een outfit met deze naam"
+            }
+        },
+        share = {
+            title = "Outfit delen",
+            description = "Geef een kopie van een opgeslagen outfit aan een speler in de buurt",
+            dialogTitle = '"%s" delen',
+            playerLabel = "Speler in de buurt",
+            noPlayers = {
+                title = "Outfit delen",
+                description = "Er is niemand dichtbij genoeg"
+            },
+            request = {
+                title = "Outfit aangeboden",
+                description = '%s wil je een kopie geven van de outfit "%s".',
+                accept = "Accepteren",
+                decline = "Weigeren"
+            },
+            sent = {
+                title = "Outfit aangeboden",
+                description = 'Wachten tot de speler "%s" accepteert'
+            },
+            notNearby = {
+                title = "Delen mislukt",
+                description = "Die speler is niet dichtbij genoeg"
+            },
+            busy = {
+                title = "Delen mislukt",
+                description = "Die speler beslist al over een andere outfit"
+            },
+            modelMismatch = {
+                title = "Delen mislukt",
+                description = "De outfit is op een ander personagemodel opgeslagen"
+            },
+            expired = {
+                title = "Delen verlopen",
+                description = "De speler heeft niet op tijd gereageerd"
+            },
+            declined = {
+                title = "Delen geweigerd",
+                description = "De speler heeft de outfit geweigerd"
+            },
+            unavailable = {
+                title = "Delen mislukt",
+                description = "De outfit is niet meer beschikbaar"
+            },
+            failed = {
+                title = "Delen mislukt",
+                description = "De speler kon de outfit niet ontvangen"
+            },
+            received = {
+                title = "Outfit ontvangen",
+                description = 'Opgeslagen als "%s" in je outfits'
+            },
+            accepted = {
+                title = "Outfit gedeeld",
+                description = 'De speler heeft "%s" geaccepteerd'
+            },
+            cooldown = {
+                title = "Delen mislukt",
+                description = "Wacht %d seconden voordat je die speler een andere outfit aanbiedt"
+            }
+        },
+        pack = {
+            title = "Outfit inpakken",
+            description = "Een kopie van een opgeslagen outfit in een item verpakken",
+            itemDescription = "Outfit: %s",
+            success = {
+                title = "Outfit ingepakt",
+                description = '"%s" ingepakt'
+            },
+            failure = {
+                title = "Inpakken mislukt",
+                description = "Je hebt geen ruimte om de outfit mee te nemen"
+            },
+            noBag = {
+                title = "Inpakken mislukt",
+                description = "Je hebt een outfittas nodig om outfits in te pakken"
+            },
+            wear = {
+                failure = {
+                    title = "Kan outfit niet dragen",
+                    description = "De outfit past niet bij het huidige personagemodel"
+                }
+            }
+        },
+        group = {
+            failure = {
+                title = "Werkoutfits",
+                description = "Je bent geen lid van %s"
             }
         },
         manage = {
             title = "👔 | Beheer %s outfits"
-        }
+        },
+        none = "Geen opgeslagen outfits"
     },
     jobOutfits = {
         title = "Werkoutfits",
@@ -317,6 +636,33 @@ Locales["nl"] = {
         },
         bossmanagedoutfits = {
             title = "Opent het menu met door de baas beheerde outfits"
+        },
+        starteroutfits = {
+            title = "Beheer de startoutfits voor nieuwe personages"
+        }
+    },
+    starterOutfits = {
+        title = "Startoutfits",
+        add = {
+            title = "Huidige look toevoegen",
+            description = "Bied de kleding die je nu draagt aan nieuwe personages van deze ped aan",
+            name = "Naam outfit"
+        },
+        delete = {
+            title = "Startoutfit verwijderen",
+            description = '"%s" verwijderen uit de startoutfits?'
+        },
+        added = {
+            title = "Startoutfit toegevoegd",
+            description = '"%s" wordt aangeboden aan nieuwe personages'
+        },
+        deleted = {
+            title = "Startoutfit verwijderd",
+            description = '"%s" wordt niet meer aangeboden'
+        },
+        failed = {
+            title = "Niet opgeslagen",
+            description = "De startoutfit kon niet worden opgeslagen"
         }
     },
     textUI = {
@@ -343,6 +689,10 @@ Locales["nl"] = {
         }
     },
     purchase = {
+        notFreemode = {
+            title = "Niet beschikbaar",
+            description = "Deze winkel is alleen beschikbaar voor freemode-personages"
+        },
         tattoo = {
             success = {
                 title = "Succes",
@@ -351,6 +701,10 @@ Locales["nl"] = {
             failure = {
                 title = "Tatoeage toepassen mislukt",
                 description = "Je hebt niet genoeg geld!"
+            },
+            refund = {
+                title = "Terugbetaling",
+                description = "$%s terugbetaald voor %s tatoeage(s) die je niet hebt gehouden"
             }
         },
         store = {
@@ -361,6 +715,10 @@ Locales["nl"] = {
             failure = {
                 title = "Exploit!",
                 description = "Je had niet genoeg geld! Probeerde het systeem te misbruiken!"
+            },
+            notAtStore = {
+                title = "Aankoop mislukt",
+                description = "Je moet bij de winkel zijn om dit te kopen"
             }
         }
     }

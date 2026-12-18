@@ -16,25 +16,26 @@ Locales["ro-RO"] = {
             title = "Ped",
             model = "Model"
         },
+        randomize = "Aspect aleatoriu",
         headBlend = {
             title = "Aparente",
             shape = {
                 title = "Fata",
                 firstOption = "Tata",
                 secondOption = "Mama",
-                mix = "Mix"
+                mix = "Amestec"
             },
             skin = {
                 title = "Pielea",
                 firstOption = "Tata",
                 secondOption = "Mama",
-                mix = "Mix"
+                mix = "Amestec"
             },
             race = {
                 title = "Rasă",
                 shape = "Fata",
                 skin = "Pielea",
-                mix = "Mix"
+                mix = "Amestec"
             }
         },
         faceFeatures = {
@@ -87,7 +88,7 @@ Locales["ro-RO"] = {
                 title = "Par",
                 style = "Stil",
                 color = "Culoare",
-                highlight = "Highlight",
+                highlight = "Șuvițe",
                 texture = "Textura",
                 fade = "Fade (tuns pierdut sau ras)"
             },
@@ -148,7 +149,115 @@ Locales["ro-RO"] = {
             apply = "Aplica",
             delete = "Sterge",
             deleteAll = "Sterge toate tatuajele",
-            opacity = "Opacitate"
+            opacity = "Opacitate",
+            preview = "Previzualizare"
+        },
+        editor = {
+            title = "Culoare și textură",
+            subtitle = "Caută...",
+            search = "Rotește la dreapta",
+            selectedOnly = "Se salvează…",
+            none = "Tatuajul nu a putut fi cumpărat",
+            noResults = "Aspectul nu poate fi actualizat",
+            textures = "Personajul tău",
+            camera = "Cameră",
+            cameraBody = "Corp",
+            cameraHead = "Față",
+            cameraBottom = "Picioare",
+            rotateLeft = "Nicio opțiune potrivită",
+            rotateRight = "Niciunul",
+            turnAround = "Personalizează",
+            clothes = "Haine",
+            clothesHead = "Pălărie",
+            clothesBody = "Partea de sus",
+            clothesBottom = "Pantaloni",
+            confirm = "Confirmă",
+            saving = "Rotește la stânga",
+            back = "Înapoi",
+            categories = "Categorii",
+            dismiss = "Închide",
+            loadFailed = "Aspectul nu poate fi încărcat",
+            updateFailed = "Întoarce-te",
+            tattooDeclined = "Arată doar cele selectate",
+            exit = "Ieșire"
+        },
+        camera = {
+            light = "Lumină",
+            pose = "Poză",
+            poses = {
+                none = "În picioare",
+                idle = "Repaus",
+                armsOut = "Brațe deschise",
+                handsUp = "Mâinile sus"
+            },
+            resetView = "Resetează vizualizarea",
+            hint = "Trage: rotire și înclinare · Shift + trage: înălțime · Scroll: zoom",
+            hintTurnPed = "Trage cu click dreapta: întoarce"
+        },
+        thumbnails = {
+            browse = "Răsfoiește",
+            close = "Închide",
+            none = "Niciunul"
+        },
+        outfits = {
+            title = "Outfit-uri",
+            empty = "Încă nu există outfit-uri pentru acest ped",
+            apply = "Poartă",
+            update = "Suprascrie cu look-ul curent",
+            save = "Salvează look-ul curent",
+            namePlaceholder = "Numele outfit-ului",
+            count = "%d / %d salvate",
+            sources = {
+                player = "Salvate",
+                job = "Job",
+                gang = "Gang",
+                starter = "Inițial"
+            },
+            saved = "Outfit salvat",
+            updated = "Outfit actualizat",
+            errors = {
+                limit = "Nu mai poți salva outfit-uri",
+                exists = "Există deja un outfit cu acest nume",
+                invalid = "Introdu un nume (maxim 50 de caractere)",
+                failed = "Outfit-ul nu a putut fi salvat",
+                apply = "Acest outfit nu poate fi purtat aici"
+            }
+        },
+        starterOutfits = {
+            title = "Outfit-uri inițiale",
+            description = "Alege un outfit cu care să începi"
+        },
+        randomOutfit = "Outfit aleatoriu",
+        clothingItems = {
+            worn = "Purtat",
+            owned = "Deținut",
+            free = "Gratuit",
+            buy = "Cumpără $%d",
+            missing = "Nedeținut",
+            ownedOnly = "Doar cele deținute",
+            takeOff = "Dezbracă",
+            cart = "Piese noi",
+            cartEmpty = "Nicio piesă nouă",
+            fromInventory = "Din inventar",
+            storeFee = "Taxa magazinului",
+            total = "Total",
+            missingWarning = "%d piesă(e) pe care nu le deții vor fi puse înapoi la salvare"
+        },
+        faceCode = {
+            title = "Cod de față",
+            export = "Exportă fața",
+            import = "Importă fața",
+            copy = "Copiază",
+            copied = "Copiat",
+            apply = "Aplică",
+            placeholder = "Lipește un cod de față",
+            imported = "Față importată",
+            errors = {
+                json = "Acesta nu este un cod de față",
+                version = "Acest cod de față provine din altă versiune",
+                shape = "Acest cod de față este incomplet",
+                range = "Acest cod de față are valori pe care serverul nu le permite"
+            }
         }
     },
     outfitManagement = {
@@ -159,6 +268,83 @@ Locales["ro-RO"] = {
     cancelled = {
         title = "Personalizare anulată",
         description = "Personalizarea nu a fost salvată"
+    },
+    saveRejected = {
+        title = "Nesalvat",
+        description = "Aceste modificări nu pot fi salvate aici"
+    },
+    saveFailed = {
+        title = "Nesalvat",
+        description = "Aspectul tău nu a putut fi salvat, nu ți s-a perceput nimic"
+    },
+    clothingItems = {
+        slots = {
+            component_0 = "Cap",
+            component_1 = "Mască",
+            component_2 = "Păr",
+            component_3 = "Brațe",
+            component_4 = "Pantaloni",
+            component_5 = "Geantă",
+            component_6 = "Pantofi",
+            component_7 = "Accesoriu",
+            component_8 = "Maiou",
+            component_9 = "Vestă antiglonț",
+            component_10 = "Decal",
+            component_11 = "Partea de sus",
+            prop_0 = "Pălărie",
+            prop_1 = "Ochelari",
+            prop_2 = "Cercel",
+            prop_6 = "Ceas",
+            prop_7 = "Brățară"
+        },
+        fitsMale = "Potrivit pentru personaje masculine",
+        fitsFemale = "Potrivit pentru personaje feminine",
+        fitsModel = "Potrivit pentru %s",
+        worn = {
+            title = "Haine",
+            description = "Ai îmbrăcat %s"
+        },
+        takenOff = {
+            title = "Haine",
+            description = "%s a fost pus înapoi în inventar"
+        },
+        cannotTakeOff = {
+            title = "Haine",
+            description = "%s nu poate fi dezbrăcat"
+        },
+        wrongModel = {
+            title = "Nu se potrivește",
+            description = "Această piesă este făcută pentru alt corp"
+        },
+        alreadyWorn = {
+            title = "Haine",
+            description = "Porți deja asta"
+        },
+        missing = {
+            title = "Haine lipsă",
+            description = "Nu deții: %s"
+        },
+        blocked = {
+            title = "Nu este de vânzare",
+            description = "Nu poți cumpăra: %s"
+        },
+        inventoryFull = {
+            title = "Inventar plin",
+            description = "%d piesă(e) de îmbrăcăminte îți vor fi returnate când ai loc"
+        },
+        menu = {
+            help = "Dezbracă haine sau deschide garderoba",
+            title = "Haine",
+            wardrobe = "Garderobă",
+            wardrobeDescription = "Îmbracă haine pe care le deții",
+            wardrobeBlocked = "Nu te poți schimba acum",
+            takeOff = "Dezbracă %s",
+            nothingWorn = "Nu porți articole de îmbrăcăminte"
+        }
+    },
+    requiredAppearance = {
+        title = "Aspect blocat",
+        description = "Nu îți poți schimba aspectul acum"
     },
     outfits = {
         import = {
@@ -210,11 +396,25 @@ Locales["ro-RO"] = {
                 female = "Femeie"
             },
             rank = {
-                label = "Rang minim"
+                label = "Rang minim",
+                maxLabel = "Rang maxim",
+                maxDescription = "Opțional, lasă gol pentru toate rangurile de la minim în sus",
+                invalid = {
+                    title = "Salvarea a eșuat",
+                    description = "Rangul maxim nu poate fi mai mic decât rangul minim"
+                }
             },
             failure = {
                 title = "Salvarea a eșuat",
                 description = "Outfit-ul cu acest nume deja există"
+            },
+            limit = {
+                title = "Salvarea a eșuat",
+                description = "Nu poți avea mai mult de %s outfit-uri salvate"
+            },
+            invalid = {
+                title = "Salvarea a eșuat",
+                description = "Outfit-ul nu a putut fi salvat cu acest nume"
             },
             success = {
                 title = "Succes",
@@ -253,11 +453,130 @@ Locales["ro-RO"] = {
             success = {
                 title = "Succes",
                 description = "Outfit-ul a fost șters"
+            },
+            confirm = {
+                title = "Șterge outfit",
+                description = "Ștergi „%s”? Acțiunea nu poate fi anulată.",
+                confirm = "Șterge",
+                cancel = "Anulează"
+            },
+            management = {
+                success = {
+                    title = "Succes",
+                    description = "Outfit-ul de management a fost șters"
+                }
+            }
+        },
+        rename = {
+            title = "Redenumește outfit",
+            description = "Dă un nume nou unuia dintre outfit-urile salvate",
+            dialogTitle = "Redenumește „%s”",
+            success = {
+                title = "Outfit redenumit",
+                description = "Outfit-ul se numește acum „%s”"
+            },
+            failure = {
+                title = "Redenumire eșuată",
+                description = "Outfit-ul nu a putut fi redenumit"
+            },
+            exists = {
+                title = "Redenumire eșuată",
+                description = "Există deja un outfit cu acest nume"
+            }
+        },
+        share = {
+            title = "Partajează outfit",
+            description = "Oferă o copie a unui outfit salvat unui jucător din apropiere",
+            dialogTitle = "Partajează „%s”",
+            playerLabel = "Jucător din apropiere",
+            noPlayers = {
+                title = "Partajează outfit",
+                description = "Nu e nimeni suficient de aproape"
+            },
+            request = {
+                title = "Outfit oferit",
+                description = "%s vrea să-ți dea o copie a outfit-ului „%s”.",
+                accept = "Acceptă",
+                decline = "Refuză"
+            },
+            sent = {
+                title = "Outfit oferit",
+                description = "Se așteaptă ca jucătorul să accepte „%s”"
+            },
+            notNearby = {
+                title = "Partajare eșuată",
+                description = "Jucătorul nu este suficient de aproape"
+            },
+            busy = {
+                title = "Partajare eșuată",
+                description = "Jucătorul se decide deja asupra altui outfit"
+            },
+            modelMismatch = {
+                title = "Partajare eșuată",
+                description = "Outfit-ul a fost salvat pe alt model de personaj"
+            },
+            expired = {
+                title = "Partajare expirată",
+                description = "Jucătorul nu a răspuns la timp"
+            },
+            declined = {
+                title = "Partajare refuzată",
+                description = "Jucătorul a refuzat outfit-ul"
+            },
+            unavailable = {
+                title = "Partajare eșuată",
+                description = "Outfit-ul nu mai este disponibil"
+            },
+            failed = {
+                title = "Partajare eșuată",
+                description = "Jucătorul nu a putut primi outfit-ul"
+            },
+            received = {
+                title = "Outfit primit",
+                description = "Salvat ca „%s” în outfit-urile tale"
+            },
+            accepted = {
+                title = "Outfit partajat",
+                description = "Jucătorul a acceptat „%s”"
+            },
+            cooldown = {
+                title = "Partajare eșuată",
+                description = "Așteaptă %d secunde înainte să-i oferi acestui jucător alt outfit"
+            }
+        },
+        pack = {
+            title = "Împachetează outfit",
+            description = "Împachetează o copie a unui outfit salvat într-un obiect",
+            itemDescription = "Outfit: %s",
+            success = {
+                title = "Outfit împachetat",
+                description = "„%s” a fost împachetat"
+            },
+            failure = {
+                title = "Împachetare eșuată",
+                description = "Nu poți căra outfit-ul"
+            },
+            noBag = {
+                title = "Împachetare eșuată",
+                description = "Ai nevoie de o geantă de haine pentru a împacheta outfit-uri"
+            },
+            wear = {
+                failure = {
+                    title = "Nu poți purta outfit-ul",
+                    description = "Outfit-ul nu se potrivește modelului actual al personajului"
+                }
+            }
+        },
+        group = {
+            failure = {
+                title = "Outfit-uri de serviciu",
+                description = "Nu ești membru al %s"
             }
         },
         manage = {
             title = "👔 | Gestionați outfit-urile %s"
-        }
+        },
+        none = "Niciun outfit salvat"
     },
     jobOutfits = {
         title = "Outfit-uri de serviciu",
@@ -317,6 +636,33 @@ Locales["ro-RO"] = {
         },
         bossmanagedoutfits = {
             title = "Deschide meniul pentru outfit-urile administrate de șef"
+        },
+        starteroutfits = {
+            title = "Gestionează outfit-urile inițiale oferite personajelor noi"
+        }
+    },
+    starterOutfits = {
+        title = "Outfit-uri inițiale",
+        add = {
+            title = "Adaugă look-ul curent",
+            description = "Oferă hainele pe care le porți acum personajelor noi ale acestui ped",
+            name = "Numele outfit-ului"
+        },
+        delete = {
+            title = "Șterge outfit-ul inițial",
+            description = "Elimini „%s” din outfit-urile inițiale?"
+        },
+        added = {
+            title = "Outfit inițial adăugat",
+            description = "„%s” este oferit personajelor noi"
+        },
+        deleted = {
+            title = "Outfit inițial eliminat",
+            description = "„%s” nu mai este oferit"
+        },
+        failed = {
+            title = "Nesalvat",
+            description = "Outfit-ul inițial nu a putut fi salvat"
         }
     },
     textUI = {
@@ -343,6 +689,10 @@ Locales["ro-RO"] = {
         }
     },
     purchase = {
+        notFreemode = {
+            title = "Indisponibil",
+            description = "Acest magazin este disponibil doar pentru personaje freemode"
+        },
         tattoo = {
             success = {
                 title = "Succes",
@@ -351,6 +701,10 @@ Locales["ro-RO"] = {
             failure = {
                 title = "Aplicarea tatuajului a eșuat",
                 description = "Nu ai destui bani!"
+            },
+            refund = {
+                title = "Rambursare",
+                description = "Ți-au fost returnați $%s pentru %s tatuaj(e) pe care nu le-ai păstrat"
             }
         },
         store = {
@@ -361,6 +715,10 @@ Locales["ro-RO"] = {
             failure = {
                 title = "Exploit!",
                 description = "Nu ai destui bani! Ai încercat să exploatezi sistemul!"
+            },
+            notAtStore = {
+                title = "Cumpărare eșuată",
+                description = "Trebuie să fii la magazin ca să cumperi asta"
             }
         }
     }

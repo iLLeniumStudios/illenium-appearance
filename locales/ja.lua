@@ -16,6 +16,7 @@ Locales["ja"] = {
             title = "体",
             model = "モデル"
         },
+        randomize = "外見をランダム化",
         headBlend = {
             title = "遺伝",
             shape = {
@@ -148,7 +149,115 @@ Locales["ja"] = {
             apply = "適用",
             delete = "削除",
             deleteAll = "すべてのタトゥーを削除",
-            opacity = "不透明度"
+            opacity = "不透明度",
+            preview = "プレビュー"
+        },
+        editor = {
+            title = "カラー＆テクスチャ",
+            subtitle = "検索...",
+            search = "右に回転",
+            selectedOnly = "保存中…",
+            none = "タトゥーを購入できませんでした",
+            noResults = "外見を更新できません",
+            textures = "あなたのキャラクター",
+            camera = "カメラ",
+            cameraBody = "体",
+            cameraHead = "顔",
+            cameraBottom = "脚",
+            rotateLeft = "一致する項目がありません",
+            rotateRight = "なし",
+            turnAround = "カスタマイズ",
+            clothes = "服",
+            clothesHead = "帽子",
+            clothesBody = "トップス",
+            clothesBottom = "パンツ",
+            confirm = "確定",
+            saving = "左に回転",
+            back = "戻る",
+            categories = "カテゴリー",
+            dismiss = "閉じる",
+            loadFailed = "外見を読み込めません",
+            updateFailed = "後ろを向く",
+            tattooDeclined = "選択中のみ表示",
+            exit = "終了"
+        },
+        camera = {
+            light = "ライト",
+            pose = "ポーズ",
+            poses = {
+                none = "直立",
+                idle = "待機",
+                armsOut = "腕を広げる",
+                handsUp = "手を上げる"
+            },
+            resetView = "視点をリセット",
+            hint = "ドラッグ：回転と傾き · Shift + ドラッグ：高さ · スクロール：ズーム",
+            hintTurnPed = "右ドラッグ：向きを変える"
+        },
+        thumbnails = {
+            browse = "一覧",
+            close = "閉じる",
+            none = "なし"
+        },
+        outfits = {
+            title = "衣装",
+            empty = "このキャラクターの衣装はまだありません",
+            apply = "着る",
+            update = "現在の見た目で上書き",
+            save = "現在の見た目を保存",
+            namePlaceholder = "衣装の名前",
+            count = "%d / %d 保存済み",
+            sources = {
+                player = "保存済み",
+                job = "仕事",
+                gang = "ギャング",
+                starter = "初期"
+            },
+            saved = "衣装を保存しました",
+            updated = "衣装を更新しました",
+            errors = {
+                limit = "これ以上衣装を保存できません",
+                exists = "同じ名前の衣装がすでに存在します",
+                invalid = "名前を入力してください（50文字まで）",
+                failed = "衣装を保存できませんでした",
+                apply = "この衣装はここでは着用できません"
+            }
+        },
+        starterOutfits = {
+            title = "初期衣装",
+            description = "最初に着る衣装を選んでください"
+        },
+        randomOutfit = "ランダムな衣装",
+        clothingItems = {
+            worn = "着用中",
+            owned = "所持",
+            free = "無料",
+            buy = "購入 $%d",
+            missing = "未所持",
+            ownedOnly = "所持品のみ",
+            takeOff = "脱ぐ",
+            cart = "新しいアイテム",
+            cartEmpty = "新しいアイテムはありません",
+            fromInventory = "インベントリから",
+            storeFee = "ショップ手数料",
+            total = "合計",
+            missingWarning = "未所持のアイテム%d点は保存時に元に戻されます"
+        },
+        faceCode = {
+            title = "フェイスコード",
+            export = "顔をエクスポート",
+            import = "顔をインポート",
+            copy = "コピー",
+            copied = "コピーしました",
+            apply = "適用",
+            placeholder = "フェイスコードを貼り付け",
+            imported = "顔をインポートしました",
+            errors = {
+                json = "これはフェイスコードではありません",
+                version = "このフェイスコードは別のバージョンのものです",
+                shape = "このフェイスコードは不完全です",
+                range = "このフェイスコードにはこのサーバーで許可されていない値が含まれています"
+            }
         }
     },
     outfitManagement = {
@@ -159,6 +268,83 @@ Locales["ja"] = {
     cancelled = {
         title = "カスタマイズをキャンセル",
         description = "カスタマイズは保存されませんでした"
+    },
+    saveRejected = {
+        title = "保存されていません",
+        description = "ここではこの変更を保存できません"
+    },
+    saveFailed = {
+        title = "保存されていません",
+        description = "外見を保存できませんでした。料金は請求されていません"
+    },
+    clothingItems = {
+        slots = {
+            component_0 = "頭",
+            component_1 = "マスク",
+            component_2 = "髪",
+            component_3 = "腕",
+            component_4 = "パンツ",
+            component_5 = "バッグ",
+            component_6 = "靴",
+            component_7 = "アクセサリー",
+            component_8 = "インナー",
+            component_9 = "ボディアーマー",
+            component_10 = "デカール",
+            component_11 = "トップス",
+            prop_0 = "帽子",
+            prop_1 = "メガネ",
+            prop_2 = "イヤーピース",
+            prop_6 = "腕時計",
+            prop_7 = "ブレスレット"
+        },
+        fitsMale = "男性キャラクター用",
+        fitsFemale = "女性キャラクター用",
+        fitsModel = "%s 用",
+        worn = {
+            title = "服",
+            description = "%s を着ました"
+        },
+        takenOff = {
+            title = "服",
+            description = "%s をインベントリに戻しました"
+        },
+        cannotTakeOff = {
+            title = "服",
+            description = "%s は脱ぐことができません"
+        },
+        wrongModel = {
+            title = "サイズが合いません",
+            description = "このアイテムは別の体型用です"
+        },
+        alreadyWorn = {
+            title = "服",
+            description = "すでにこれを着ています"
+        },
+        missing = {
+            title = "服が足りません",
+            description = "所持していません：%s"
+        },
+        blocked = {
+            title = "販売対象外",
+            description = "購入できません：%s"
+        },
+        inventoryFull = {
+            title = "インベントリがいっぱいです",
+            description = "衣類%d点は空きができ次第返却されます"
+        },
+        menu = {
+            help = "服を脱ぐかワードローブを開く",
+            title = "服",
+            wardrobe = "ワードローブ",
+            wardrobeDescription = "所持している服に着替える",
+            wardrobeBlocked = "今は着替えられません",
+            takeOff = "%s を脱ぐ",
+            nothingWorn = "衣類アイテムを着ていません"
+        }
+    },
+    requiredAppearance = {
+        title = "外見がロックされています",
+        description = "今は外見を変更できません"
     },
     outfits = {
         import = {
@@ -210,11 +396,25 @@ Locales["ja"] = {
                 female = "女性"
             },
             rank = {
-                label = "最低ランク"
+                label = "最低ランク",
+                maxLabel = "最高ランク",
+                maxDescription = "任意。空欄の場合は最低ランク以上のすべてのランクが対象になります",
+                invalid = {
+                    title = "保存失敗",
+                    description = "最高ランクを最低ランクより低くすることはできません"
+                }
             },
             failure = {
                 title = "保存失敗",
                 description = "同じ名前の衣装がすでに存在します"
+            },
+            limit = {
+                title = "保存失敗",
+                description = "保存できる衣装は最大 %s 着です"
+            },
+            invalid = {
+                title = "保存失敗",
+                description = "この名前では衣装を保存できませんでした"
             },
             success = {
                 title = "成功",
@@ -253,11 +453,130 @@ Locales["ja"] = {
             success = {
                 title = "成功",
                 description = "衣装を削除しました"
+            },
+            confirm = {
+                title = "衣装を削除",
+                description = "「%s」を削除しますか？この操作は元に戻せません。",
+                confirm = "削除",
+                cancel = "キャンセル"
+            },
+            management = {
+                success = {
+                    title = "成功",
+                    description = "管理衣装を削除しました"
+                }
+            }
+        },
+        rename = {
+            title = "衣装の名前を変更",
+            description = "保存済みの衣装に新しい名前を付ける",
+            dialogTitle = "「%s」の名前を変更",
+            success = {
+                title = "衣装の名前を変更しました",
+                description = "衣装の名前が「%s」になりました"
+            },
+            failure = {
+                title = "名前の変更に失敗",
+                description = "衣装の名前を変更できませんでした"
+            },
+            exists = {
+                title = "名前の変更に失敗",
+                description = "同じ名前の衣装がすでに存在します"
+            }
+        },
+        share = {
+            title = "衣装を共有",
+            description = "保存済みの衣装のコピーを近くのプレイヤーに渡す",
+            dialogTitle = "「%s」を共有",
+            playerLabel = "近くのプレイヤー",
+            noPlayers = {
+                title = "衣装を共有",
+                description = "近くに誰もいません"
+            },
+            request = {
+                title = "衣装の提案",
+                description = "%s が衣装「%s」のコピーを渡そうとしています。",
+                accept = "受け取る",
+                decline = "断る"
+            },
+            sent = {
+                title = "衣装の提案",
+                description = "プレイヤーが「%s」を受け取るのを待っています"
+            },
+            notNearby = {
+                title = "共有失敗",
+                description = "そのプレイヤーは近くにいません"
+            },
+            busy = {
+                title = "共有失敗",
+                description = "そのプレイヤーは別の衣装を検討中です"
+            },
+            modelMismatch = {
+                title = "共有失敗",
+                description = "この衣装は別のキャラクターモデルで保存されています"
+            },
+            expired = {
+                title = "共有の期限切れ",
+                description = "プレイヤーが時間内に応答しませんでした"
+            },
+            declined = {
+                title = "共有が拒否されました",
+                description = "プレイヤーが衣装を断りました"
+            },
+            unavailable = {
+                title = "共有失敗",
+                description = "この衣装はもう利用できません"
+            },
+            failed = {
+                title = "共有失敗",
+                description = "プレイヤーが衣装を受け取れませんでした"
+            },
+            received = {
+                title = "衣装を受け取りました",
+                description = "「%s」として衣装に保存しました"
+            },
+            accepted = {
+                title = "衣装を共有しました",
+                description = "プレイヤーが「%s」を受け取りました"
+            },
+            cooldown = {
+                title = "共有失敗",
+                description = "そのプレイヤーに別の衣装を渡すには %d 秒待ってください"
+            }
+        },
+        pack = {
+            title = "衣装を梱包",
+            description = "保存済みの衣装のコピーをアイテムにまとめる",
+            itemDescription = "衣装：%s",
+            success = {
+                title = "衣装を梱包しました",
+                description = "「%s」を梱包しました"
+            },
+            failure = {
+                title = "梱包失敗",
+                description = "衣装を持ちきれません"
+            },
+            noBag = {
+                title = "梱包失敗",
+                description = "衣装を梱包するには衣装バッグが必要です"
+            },
+            wear = {
+                failure = {
+                    title = "衣装を着られません",
+                    description = "この衣装は現在のキャラクターモデルに合いません"
+                }
+            }
+        },
+        group = {
+            failure = {
+                title = "仕事用衣装",
+                description = "あなたは %s のメンバーではありません"
             }
         },
         manage = {
             title = "👔 | %s の衣装を管理"
-        }
+        },
+        none = "保存された衣装はありません"
     },
     jobOutfits = {
         title = "仕事用衣装",
@@ -317,6 +636,33 @@ Locales["ja"] = {
         },
         bossmanagedoutfits = {
             title = "ボス管理衣装メニューを開く"
+        },
+        starteroutfits = {
+            title = "新規キャラクターに提供する初期衣装を管理"
+        }
+    },
+    starterOutfits = {
+        title = "初期衣装",
+        add = {
+            title = "現在の見た目を追加",
+            description = "今着ている服をこのキャラクターの新規キャラクターに提供する",
+            name = "衣装の名前"
+        },
+        delete = {
+            title = "初期衣装を削除",
+            description = "「%s」を初期衣装から削除しますか？"
+        },
+        added = {
+            title = "初期衣装を追加しました",
+            description = "「%s」が新規キャラクターに提供されます"
+        },
+        deleted = {
+            title = "初期衣装を削除しました",
+            description = "「%s」は提供されなくなりました"
+        },
+        failed = {
+            title = "保存されていません",
+            description = "初期衣装を保存できませんでした"
         }
     },
     textUI = {
@@ -343,6 +689,10 @@ Locales["ja"] = {
         }
     },
     purchase = {
+        notFreemode = {
+            title = "利用不可",
+            description = "このショップはフリーモードキャラクター専用です"
+        },
         tattoo = {
             success = {
                 title = "成功",
@@ -351,6 +701,10 @@ Locales["ja"] = {
             failure = {
                 title = "タトゥーの適用失敗",
                 description = "所持金が足りません！"
+            },
+            refund = {
+                title = "返金",
+                description = "$%sを返金しました（残さなかったタトゥー%s個分）"
             }
         },
         store = {
@@ -361,6 +715,10 @@ Locales["ja"] = {
             failure = {
                 title = "不正行為！",
                 description = "所持金が足りませんでした！不正を試みました！"
+            },
+            notAtStore = {
+                title = "購入失敗",
+                description = "購入するにはショップにいる必要があります"
             }
         }
     }
