@@ -3,14 +3,85 @@
 
 <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/src/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>UI</title>
-  <script type="module" crossorigin src="./assets/index-0e6V6itx.js"></script>
+    <title>illenium-appearance</title>
+    <style>
+        html,
+        body {
+            margin: 0;
+            background: transparent;
+        }
+    </style>
 </head>
 
 <body>
-    <div id="root"></div>
+    <!--
+        UI loader (web/dist/index.html in the resource). Asks Lua which UI variant the server uses (appearance_get_ui,
+        Config.UI / convar illenium-appearance:ui) and replaces itself with web/dist/<variant>/index.html. The variant
+        runs in this same NUI frame, so SendNuiMessage keeps reaching it. Falls back to "default" when Lua does not answer.
+    -->
+    <script>
+        (function () {
+            var DEFAULT_VARIANT = 'default';
+            var MAX_ATTEMPTS = 6;
+            var REQUEST_TIMEOUT_MS = 3000;
+            var NUI_HOST_PREFIX = 'cfx-nui-';
+
+            function resourceName() {
+                if (typeof window.GetParentResourceName === 'function') return window.GetParentResourceName();
+                var host = window.location.hostname;
+                return host.indexOf(NUI_HOST_PREFIX) === 0 ? host.slice(NUI_HOST_PREFIX.length) : null;
+            }
+
+            function open(variant) {
+                window.location.replace('./' + variant + '/index.html');
+            }
+
+            function fail(attempt, reason) {
+                if (attempt + 1 < MAX_ATTEMPTS) {
+                    // Lua registers the callback while the client scripts start, which can be after this page loads
+                    setTimeout(function () { request(attempt + 1); }, 250 * Math.pow(2, attempt));
+                    return;
+                }
+                console.warn('[illenium-appearance] appearance_get_ui failed (' + reason + '); opening the "' + DEFAULT_VARIANT + '" UI');
+                open(DEFAULT_VARIANT);
+            }
+
+            function request(attempt) {
+                var name = resourceName();
+                if (!name) {
+                    console.warn('[illenium-appearance] Not running in a NUI frame; opening the "' + DEFAULT_VARIANT + '" UI');
+                    open(DEFAULT_VARIANT);
+                    return;
+                }
+
+                var controller = new AbortController();
+                var timer = setTimeout(function () { controller.abort(); }, REQUEST_TIMEOUT_MS);
+
+                fetch('https://' + name + '/appearance_get_ui', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json; charset=UTF-8' },
+                    body: '{}',
+                    signal: controller.signal,
+                })
+                    .then(function (response) { return response.json(); })
+                    .then(function (data) {
+                        clearTimeout(timer);
+                        // Lua validated the variant against web/dist; the pattern only keeps the URL a plain folder name
+                        if (data && typeof data.variant === 'string' && /^[\w-]+$/.test(data.variant)) {
+                            open(data.variant);
+                        } else {
+                            fail(attempt, 'unexpected response ' + JSON.stringify(data));
+                        }
+                    })
+                    .catch(function (error) {
+                        clearTimeout(timer);
+                        fail(attempt, String(error));
+                    });
+            }
+
+            request(0);
+        })();
+    </script>
 </body>
 
 </html>
