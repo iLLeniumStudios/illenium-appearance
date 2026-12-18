@@ -1,0 +1,21 @@
+murderface UI variant for illenium-appearance
+
+This variant is a port of the Svelte 5 user interface of murderface-appearance by fruitmob
+(https://github.com/fruitmob/murderface-appearance, commit 606294f, web/src), distributed under the MIT License
+reproduced in LICENSE in this folder (the license file of that repository).
+
+Taken from the original: the glass side panel layout and styles, the section / category / zone navigation with cycling
+arrows, the drawable card grid with tab counts and search, the detail bar, the slider cards of the character creator,
+the barber's overlay groups, the tattoo list with search, collection headers and preview stepping, the outfit list and
+the camera pill.
+
+Changed for illenium-appearance:
+- Speaks the shared NUI contract (illenium-appearance-source/docs/nui-contract.md) instead of the murderface_* and
+  illenium-appearance:*Outfit* callbacks; outfits use the contract's outfitsInEditor / starterOutfits callbacks (share
+  codes, rename and delete were dropped), the shop fee comes from the clothingItems feature (the shop-info callback and
+  cash display were dropped), drag and wheel post appearance_orbit_camera.
+- All text comes from appearance_get_locales; colours, font and radii from get_theme_configuration.
+- Blacklists / whitelists, texture corrections, linked components, tattoo lists and randomize follow the default variant.
+- Clothing thumbnails come only from the contract's thumbnails feature (off unless the server configures it); the
+  fivemanage image bucket, the uz_AutoShot URL logic, docs.fivem.net ped images, Google Fonts and the bundled
+  development background image were removed.

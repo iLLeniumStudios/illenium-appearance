@@ -1,0 +1,17 @@
+illenium-appearance UI variant "chase"
+
+Ported from chase5m/illenium-appearance (https://github.com/chase5m/illenium-appearance), the web UI by
+chase5m / chasedevelopments, released under the MIT license. Its LICENSE (the upstream illenium-appearance MIT notice,
+Copyright (c) 2021 snakewiz) is kept in this folder as LICENSE.
+
+Kept from the original: the layout, the card galleries with search and "selected only" filter, keyboard shortcuts,
+the session cost box, style.css, the update queue (src/updates.ts) and the Phosphor icon set.
+Changed for this repository: speaks the shared NUI contract (contract/, docs/nui-contract.md) with locales, theme
+colours and the negotiated features; the private camera and outfit callbacks and the hotlinked ShortByte / Stuyk
+catalog images were removed (thumbnails come from the server's own image templates, feature `thumbnails`).
+
+Third-party assets (in the built UI the licence texts are in licenses/ next to this file):
+- Phosphor Icons (src/icons), MIT, Copyright (c) 2023 Phosphor Icons: static/licenses/Phosphor-MIT.txt
+- Barlow Condensed font (@fontsource/barlow-condensed), SIL Open Font License 1.1: static/licenses/Barlow-OFL.txt
+LICENSE is kept as published upstream: the web/static/... and web/dist/... paths in its notices refer to the upstream
+repository; the files above are their counterparts here. The ShortByte / Stuyk catalogues it names are not used.
