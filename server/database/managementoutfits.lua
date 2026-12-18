@@ -17,6 +17,19 @@ function Database.ManagementOutfits.GetAllByJob(type, jobName, gender)
 end
 
 function Database.ManagementOutfits.Add(outfitData)
+    if outfitData.MaxRank ~= nil then
+        return MySQL.insert.await("INSERT INTO management_outfits (job_name, type, minrank, maxrank, name, gender, model, props, components) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", {
+            outfitData.JobName,
+            outfitData.Type,
+            outfitData.MinRank,
+            outfitData.MaxRank,
+            outfitData.Name,
+            outfitData.Gender,
+            outfitData.Model,
+            json.encode(outfitData.Props),
+            json.encode(outfitData.Components)
+        })
+    end
     return MySQL.insert.await("INSERT INTO management_outfits (job_name, type, minrank, name, gender, model, props, components) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", {
         outfitData.JobName,
         outfitData.Type,

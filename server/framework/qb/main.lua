@@ -26,6 +26,14 @@ function Framework.RemoveMoney(src, type, money)
     return Player.Functions.RemoveMoney(type, money, "illenium-appearance") == true
 end
 
+function Framework.AddMoney(src, type, money)
+    local Player = QBCore.Functions.GetPlayer(src)
+    if not Player then
+        return false
+    end
+    return Player.Functions.AddMoney(type, money, "illenium-appearance") == true
+end
+
 function Framework.GetJob(src)
     local Player = QBCore.Functions.GetPlayer(src)
     if Player then

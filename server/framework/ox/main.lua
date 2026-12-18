@@ -52,6 +52,10 @@ function Framework.RemoveMoney(playerId, type, amount)
     return (exports.ox_inventory:RemoveItem(playerId, moneyItems[type] or type, amount))
 end
 
+function Framework.AddMoney(playerId, type, amount)
+    return (exports.ox_inventory:AddItem(playerId, moneyItems[type] or type, amount))
+end
+
 function Framework.GetJob(playerId)
     return (getGroupByType(playerId, "job"))
 end

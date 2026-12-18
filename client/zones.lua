@@ -38,17 +38,12 @@ local function onStoreEnter(data)
     if jobName == (store.job or store.gang) then
         currentZone = {
             name = store.type,
-            index = index
+            index = index,
+            isStore = true
         }
         local prefix = Config.UseRadialMenu and "" or "[E] "
-        if currentZone.name == "clothing" then
-            lib.showTextUI(prefix .. string.format(_L("textUI.clothing"), Config.ClothingCost), Config.TextUIOptions)
-        elseif currentZone.name == "barber" then
-            lib.showTextUI(prefix .. string.format(_L("textUI.barber"), Config.BarberCost), Config.TextUIOptions)
-        elseif currentZone.name == "tattoo" then
-            lib.showTextUI(prefix .. string.format(_L("textUI.tattoo"), Config.TattooCost), Config.TextUIOptions)
-        elseif currentZone.name == "surgeon" then
-            lib.showTextUI(prefix .. string.format(_L("textUI.surgeon"), Config.SurgeonCost), Config.TextUIOptions)
+        if currentZone.name == "clothing" or currentZone.name == "barber" or currentZone.name == "tattoo" or currentZone.name == "surgeon" then
+            lib.showTextUI(prefix .. string.format(_L("textUI." .. currentZone.name), GetShopCost(currentZone.name, index)), Config.TextUIOptions)
         end
         Radial.AddOption(currentZone)
     end
@@ -166,14 +161,12 @@ local function ZonesLoop()
                 elseif currentZone.name == "playerOutfitRoom" then
                     local outfitRoom = Config.PlayerOutfitRooms[currentZone.index]
                     OpenOutfitRoom(outfitRoom)
-                elseif currentZone.name == "clothing" then
-                    TriggerEvent("illenium-appearance:client:openClothingShopMenu")
-                elseif currentZone.name == "barber" then
-                    OpenBarberShop()
-                elseif currentZone.name == "tattoo" then
-                    OpenTattooShop()
-                elseif currentZone.name == "surgeon" then
-                    OpenSurgeonShop()
+                elseif currentZone.isStore then
+                    -- Own thread: the clothing menu awaits server callbacks, which must not stop this loop
+                    local storeIndex = currentZone.index
+                    CreateThread(function()
+                        OpenStore(storeIndex)
+                    end)
                 end
             end
         end
@@ -204,4 +197,11 @@ end)
 RegisterNetEvent("illenium-appearance:client:OpenPlayerOutfitRoom", function()
     local outfitRoom = Config.PlayerOutfitRooms[currentZone.index]
     OpenOutfitRoom(outfitRoom)
+end)
+
+-- Radial menu option of a store zone (local event: radial resources trigger it client-side)
+AddEventHandler("illenium-appearance:client:OpenCurrentStore", function()
+    if currentZone and currentZone.isStore then
+        OpenStore(currentZone.index)
+    end
 end)

@@ -92,18 +92,11 @@ end
 local function SetupStoreTargets()
     for k, v in pairs(Config.Stores) do
         local targetConfig = Config.TargetConfig[v.type]
-        local action
-
-        if v.type == "barber" then
-            action = OpenBarberShop
-        elseif v.type == "clothing" then
-            action = function()
-                TriggerEvent("illenium-appearance:client:openClothingShopMenu")
-            end
-        elseif v.type == "tattoo" then
-            action = OpenTattooShop
-        elseif v.type == "surgeon" then
-            action = OpenSurgeonShop
+        -- Open by store index so the store's price applies; own thread because the clothing menu awaits a server callback
+        local action = function()
+            CreateThread(function()
+                OpenStore(k)
+            end)
         end
 
         if not (Config.RCoreTattoosCompatibility and v.type == "tattoo") then

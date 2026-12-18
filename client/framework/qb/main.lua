@@ -39,7 +39,8 @@ end
 
 function Framework.GetPlayerGender()
     local charinfo = getPlayerData().charinfo
-    if charinfo and charinfo.gender == 1 then
+    -- Older character data stores the gender as a string
+    if charinfo and tonumber(charinfo.gender) == 1 then
         return "Female"
     end
     return "Male"

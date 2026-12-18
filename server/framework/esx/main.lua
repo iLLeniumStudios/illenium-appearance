@@ -32,6 +32,16 @@ function Framework.RemoveMoney(src, type, money)
     return Player.removeAccountMoney(account.name, money, "illenium-appearance") ~= false
 end
 
+function Framework.AddMoney(src, type, money)
+    -- addAccountMoney errors (instead of returning false) on an unknown account, so resolve it first
+    local Player, account = getAccount(src, type)
+    if not account then
+        return false
+    end
+    -- es_extended < 1.16 returns nothing on success
+    return Player.addAccountMoney(account.name, money, "illenium-appearance") ~= false
+end
+
 -- Copy (never mutate the xPlayer's job): the shape shared by every framework layer, grade = { level }
 local function normalizeGrade(job)
     return {

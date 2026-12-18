@@ -24,6 +24,10 @@ function Framework.RemoveMoney(src, moneyType, money)
     return exports.qbx_core:RemoveMoney(src, moneyType, money, "illenium-appearance")
 end
 
+function Framework.AddMoney(src, moneyType, money)
+    return exports.qbx_core:AddMoney(src, moneyType, money, "illenium-appearance")
+end
+
 function Framework.GetJob(src)
     local PlayerData = getPlayerData(src)
     return PlayerData and PlayerData.job

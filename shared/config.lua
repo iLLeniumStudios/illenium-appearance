@@ -6,6 +6,7 @@ Config.ClothingCost = 100
 Config.BarberCost = 100
 Config.TattooCost = 100
 Config.SurgeonCost = 100
+-- A store can override its type's price with `cost = <amount>` in Config.Stores below
 
 Config.ChargePerTattoo = true -- Charge players per tattoo. Config.TattooCost will become the cost of 1 tattoo. The cost can be overridden by adding `cost` key in shared/tattoos.lua for specific tattoos
 
@@ -26,6 +27,8 @@ Config.NotifyOptions = {
 
 Config.OutfitCodeLength = 10
 Config.MaxOutfits = 100 -- Maximum number of saved outfits per character
+Config.OutfitsIncludeHairAndMakeup = false -- Saved player outfits also store hair and the head overlays below (freemode peds only); outfits saved without them keep the current hair / makeup
+Config.OutfitHeadOverlays = { "beard", "eyebrows", "chestHair", "makeUp", "blush", "lipstick" } -- Head overlays saved with outfits when OutfitsIncludeHairAndMakeup is on (skin traits like ageing or blemishes are left out)
 
 Config.UseRadialMenu = false
 Config.UseOxRadial = false -- Set to true to use ox_lib radial menu, both this and UseRadialMenu must be true 
@@ -35,7 +38,9 @@ Config.EnablePedsForClothingRooms = true
 Config.EnablePedsForPlayerOutfitRooms = true
 
 Config.EnablePedMenu = true
-Config.PedMenuGroup = "group.admin"
+Config.PedMenuGroup = "group.admin" -- On ESX the ped menu is also available as /skin unless esx_skin is running
+
+Config.EnablePedsInClothingShops = false -- Lets players pick a ped model in clothing shops (the ped list still follows the peds config / permissions)
 
 Config.EnableJobOutfitsCommand = false -- Enables /joboutfits and /gangoutfits commands
 
@@ -95,8 +100,27 @@ Config.DisableProps = {
     Bracelets = false
 }
 
+Config.AutoArms = true -- Picking a jacket / top in the menu also switches the arms (Upper Body) to the ones GTA uses for it, preventing the "torso bug". Uses the game's own data for base game / DLC tops; addon tops need Config.AutoArmsOverrides
+
+Config.AutoArmsOverrides = { -- [jacket drawable] = arms drawable, or { drawable = arms drawable, texture = arms texture }; takes priority over the game's data
+    male = {
+        -- [400] = 4,
+    },
+    female = {
+        -- [420] = { drawable = 3, texture = 0 },
+    }
+}
+
+-- Extra menu sections that step only through a set of drawables of one component or prop (freemode peds only, blacklists / whitelists still apply)
+-- component = 1, 3-11 or prop = 0, 1, 2, 6, 7. drawables apply to both genders; male / female replace them for that gender
+-- Entries are drawable ids or { first, last } ranges. With collection = "name" they are indices inside that clothing collection, which stay valid when addon packs shift drawable ids (needs a FiveM client with ped collection natives)
+Config.ClothingGroups = {
+    -- { label = "Police Jackets", component = 11, male = { 55, { 200, 210 } }, female = { 48 } },
+    -- { label = "Caps", prop = 0, drawables = { { 2, 10 } } },
+}
+
 ---@type string[]
-Config.Aces = {} -- list of ace permissions used for blacklisting
+Config.Aces = {} -- extra ace permissions to check; aces used in Config.Peds, Config.Blacklist, Config.Whitelist and store lists are collected automatically
 
 Config.Blips = {
     ["clothing"] = {
@@ -182,8 +206,11 @@ Config.Stores = {
         rotation = 45,
         usePoly = false, -- false => uses the size + rotation to create the zone | true => uses points to create the zone
         showBlip = true, -- overrides the blip visibilty configured above for the group
+        --cost = 250, -- overrides the price of this store's type (Config.ClothingCost etc.; with ChargePerTattoo the default price per tattoo)
         --targetModel = "s_m_m_doctor_01", -- overrides the target ped configured for the group
         --targetScenario = "" -- overrides the target scenario configure for the group
+        --blacklist = { male = { components = { jackets = { { drawables = { 5 } } } } } }, -- extra Config.Blacklist entries for this store only (same shape, every level optional)
+        --whitelist = { male = { components = { jackets = { { drawables = { 0, 1 } } } } } }, -- Config.Whitelist entries for this store only; applies on top of the global lists
         points = {
             vector3(1686.9018554688, 4829.8330078125, 42.07),
             vector3(1698.8566894531, 4831.4604492188, 42.07),

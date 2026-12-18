@@ -16,21 +16,45 @@ function Database.PlayerOutfits.GetByOutfit(name, citizenid) -- for validate dup
     return MySQL.single.await("SELECT * FROM player_outfits WHERE outfitname = ? AND citizenid = ?", {name, citizenid})
 end
 
-function Database.PlayerOutfits.Add(citizenID, outfitName, model, components, props)
-   return MySQL.insert.await("INSERT INTO player_outfits (citizenid, outfitname, model, components, props) VALUES (?, ?, ?, ?, ?)", {
+-- hair / headOverlays are JSON strings or nil; the columns are only written when an outfit carries hair and makeup
+function Database.PlayerOutfits.Add(citizenID, outfitName, model, components, props, hair, headOverlays)
+    if hair == nil and headOverlays == nil then
+        return MySQL.insert.await("INSERT INTO player_outfits (citizenid, outfitname, model, components, props) VALUES (?, ?, ?, ?, ?)", {
+            citizenID,
+            outfitName,
+            model,
+            components,
+            props
+        })
+    end
+    return MySQL.insert.await("INSERT INTO player_outfits (citizenid, outfitname, model, components, props, hair, headoverlays) VALUES (?, ?, ?, ?, ?, ?, ?)", {
         citizenID,
         outfitName,
         model,
         components,
-        props
+        props,
+        hair,
+        headOverlays
     })
 end
 
-function Database.PlayerOutfits.Update(outfitID, citizenid, model, components, props)
-    return MySQL.update.await("UPDATE player_outfits SET model = ?, components = ?, props = ? WHERE id = ? AND citizenid = ?", {
+-- hairAndMakeup: nil keeps the stored hair and makeup, otherwise { hair = json|nil, headOverlays = json|nil } replaces them
+function Database.PlayerOutfits.Update(outfitID, citizenid, model, components, props, hairAndMakeup)
+    if not hairAndMakeup then
+        return MySQL.update.await("UPDATE player_outfits SET model = ?, components = ?, props = ? WHERE id = ? AND citizenid = ?", {
+            model,
+            components,
+            props,
+            outfitID,
+            citizenid
+        })
+    end
+    return MySQL.update.await("UPDATE player_outfits SET model = ?, components = ?, props = ?, hair = ?, headoverlays = ? WHERE id = ? AND citizenid = ?", {
         model,
         components,
         props,
+        hairAndMakeup.hair,
+        hairAndMakeup.headOverlays,
         outfitID,
         citizenid
     })

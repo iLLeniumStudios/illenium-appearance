@@ -11,7 +11,8 @@ local function LoadPlayerUniform(reset)
             return
         end
         if Config.BossManagedOutfits then
-            local result = lib.callback.await("illenium-appearance:server:getManagementOutfits", false, uniformData.type, Framework.GetGender()) or {}
+            -- manage = true: a boss may wear an outfit outside their own rank range (the server checks IsBoss)
+            local result = lib.callback.await("illenium-appearance:server:getManagementOutfits", false, uniformData.type, Framework.GetGender(), true) or {}
             local uniform = nil
             for i = 1, #result, 1 do
                 if result[i].name == uniformData.name then
@@ -124,7 +125,12 @@ function InitializeCharacter(gender, onSubmit, onCancel)
     end, config)
 end
 
-function OpenShop(config, isPedMenu, shopType)
+-- storeIndex: index into Config.Stores when opened at a store (zones, targets, radial); nil uses the default prices
+function OpenShop(config, isPedMenu, shopType, storeIndex)
+    local store = not isPedMenu and type(storeIndex) == "number" and Config.Stores[storeIndex]
+    storeIndex = store and store.type == shopType and storeIndex or nil
+    config.storeIndex = storeIndex
+
     lib.callback("illenium-appearance:server:hasMoney", false, function(hasMoney, money)
         if not hasMoney and not isPedMenu then
             lib.notify({
@@ -143,7 +149,14 @@ function OpenShop(config, isPedMenu, shopType)
             if appearance then
                 if isPedMenu then
                     TriggerServerEvent("illenium-appearance:server:saveAppearance", appearance)
-                elseif not lib.callback.await("illenium-appearance:server:purchaseAppearance", false, appearance, shopType) then
+                elseif lib.callback.await("illenium-appearance:server:purchaseAppearance", false, appearance, shopType, storeIndex) then
+                    TriggerEvent("illenium-appearance:client:shopPurchased", {
+                        shopType = shopType,
+                        storeIndex = storeIndex,
+                        previousAppearance = appearanceBeforeShop,
+                        appearance = appearance
+                    })
+                else
                     BackupPlayerStats()
                     client.setPlayerAppearance(appearanceBeforeShop)
                     RestorePlayerStats()
@@ -158,10 +171,10 @@ function OpenShop(config, isPedMenu, shopType)
             end
             Framework.CachePed()
         end, config)
-    end, shopType)
+    end, shopType, storeIndex)
 end
 
-local function OpenClothingShop(isPedMenu)
+local function OpenClothingShop(isPedMenu, storeIndex)
     local config = GetDefaultConfig()
     config.components = true
     config.props = true
@@ -172,8 +185,10 @@ local function OpenClothingShop(isPedMenu)
         config.faceFeatures = true
         config.headOverlays = true
         config.tattoos = not Config.RCoreTattoosCompatibility and true
+    elseif Config.EnablePedsInClothingShops then
+        config.ped = true
     end
-    OpenShop(config, isPedMenu, "clothing")
+    OpenShop(config, isPedMenu, "clothing", storeIndex)
 end
 
 RegisterNetEvent("illenium-appearance:client:openClothingShop", OpenClothingShop)
@@ -246,6 +261,16 @@ RegisterNetEvent("illenium-appearance:client:generateOutfitCode", function(id)
     end, id)
 end)
 
+-- Hair and head overlays saved with player outfits (Config.OutfitsIncludeHairAndMakeup); only freemode peds have them.
+-- The server keeps only the overlays listed in Config.OutfitHeadOverlays.
+local function getOutfitHairAndMakeup()
+    if not Config.OutfitsIncludeHairAndMakeup or not client.isPedFreemodeModel(cache.ped) then
+        return
+    end
+    local appearance = client.getPedAppearance(cache.ped)
+    return appearance.hair, appearance.headOverlays
+end
+
 RegisterNetEvent("illenium-appearance:client:saveOutfit", function()
     local response = lib.inputDialog(_L("outfits.save.title"), {
         {
@@ -286,8 +311,9 @@ RegisterNetEvent("illenium-appearance:client:saveOutfit", function()
             local pedModel = client.getPedModel(cache.ped)
             local pedComponents = client.getPedComponents(cache.ped)
             local pedProps = client.getPedProps(cache.ped)
+            local pedHair, pedHeadOverlays = getOutfitHairAndMakeup()
 
-            TriggerServerEvent("illenium-appearance:server:saveOutfit", outfitName, pedModel, pedComponents, pedProps)
+            TriggerServerEvent("illenium-appearance:server:saveOutfit", outfitName, pedModel, pedComponents, pedProps, pedHair, pedHeadOverlays)
         end)
     end
 end)
@@ -318,10 +344,21 @@ RegisterNetEvent('illenium-appearance:client:updateOutfit', function(outfitID)
         local pedModel = client.getPedModel(cache.ped)
         local pedComponents = client.getPedComponents(cache.ped)
         local pedProps = client.getPedProps(cache.ped)
+        local pedHair, pedHeadOverlays = getOutfitHairAndMakeup()
 
-        TriggerServerEvent("illenium-appearance:server:updateOutfit", outfitID, pedModel, pedComponents, pedProps)
+        TriggerServerEvent("illenium-appearance:server:updateOutfit", outfitID, pedModel, pedComponents, pedProps, pedHair, pedHeadOverlays)
     end)
 end)
+
+-- An empty ox_lib context menu shows nothing at all, so say why
+local function AddNoOutfitsOption(menu)
+    if #menu.options == 0 then
+        menu.options[1] = {
+            title = _L("outfits.none"),
+            disabled = true
+        }
+    end
+end
 
 local function RegisterChangeOutfitMenu(id, parent, outfits, mType)
     local changeOutfitMenu = {
@@ -341,6 +378,8 @@ local function RegisterChangeOutfitMenu(id, parent, outfits, mType)
                 model = outfits[i].model,
                 components = outfits[i].components,
                 props = outfits[i].props,
+                hair = outfits[i].hair,
+                headOverlays = outfits[i].headOverlays,
                 disableSave = mType and true or false
             }
         }
@@ -350,6 +389,7 @@ local function RegisterChangeOutfitMenu(id, parent, outfits, mType)
         return a.title < b.title
     end)
 
+    AddNoOutfitsOption(changeOutfitMenu)
     lib.registerContext(changeOutfitMenu)
 end
 
@@ -373,6 +413,7 @@ local function RegisterUpdateOutfitMenu(id, parent, outfits)
         return a.title < b.title
     end)
 
+    AddNoOutfitsOption(updateOutfitMenu)
     lib.registerContext(updateOutfitMenu)
 end
 
@@ -392,6 +433,7 @@ local function RegisterGenerateOutfitCodeMenu(id, parent, outfits)
         }
     end
 
+    AddNoOutfitsOption(generateOutfitCodeMenu)
     lib.registerContext(generateOutfitCodeMenu)
 end
 
@@ -416,11 +458,13 @@ local function RegisterDeleteOutfitMenu(id, parent, outfits, deleteEvent)
         }
     end
 
+    AddNoOutfitsOption(deleteOutfitMenu)
     lib.registerContext(deleteOutfitMenu)
 end
 
 RegisterNetEvent("illenium-appearance:client:OutfitManagementMenu", function(args)
-    local outfits = lib.callback.await("illenium-appearance:server:getManagementOutfits", false, args.type, Framework.GetGender()) or {}
+    -- Bosses manage every outfit of their group, including ones outside their own grade range
+    local outfits = lib.callback.await("illenium-appearance:server:getManagementOutfits", false, args.type, Framework.GetGender(), true) or {}
     local managementMenuID = "illenium_appearance_outfit_management_menu"
     local changeManagementOutfitMenuID = "illenium_appearance_change_management_outfit_menu"
     local deleteManagementOutfitMenuID = "illenium_appearance_delete_management_outfit_menu"
@@ -499,6 +543,13 @@ RegisterNetEvent("illenium-appearance:client:SaveManagementOutfit", function(mTy
                 type = "select",
                 options = rankValues,
                 default = "0"
+            },
+            {
+                label = _L("outfits.save.rank.maxLabel"),
+                description = _L("outfits.save.rank.maxDescription"),
+                type = "select",
+                options = rankValues,
+                clearable = true
             }
         })
 
@@ -510,6 +561,17 @@ RegisterNetEvent("illenium-appearance:client:SaveManagementOutfit", function(mTy
     outfitData.Name = dialogResponse[1]
     outfitData.Gender = dialogResponse[2]
     outfitData.MinRank = tonumber(dialogResponse[3])
+    outfitData.MaxRank = tonumber(dialogResponse[4])
+
+    if outfitData.MaxRank and outfitData.MinRank and outfitData.MaxRank < outfitData.MinRank then
+        lib.notify({
+            title = _L("outfits.save.rank.invalid.title"),
+            description = _L("outfits.save.rank.invalid.description"),
+            type = "error",
+            position = Config.NotifyOptions.position
+        })
+        return
+    end
 
     TriggerServerEvent("illenium-appearance:server:saveManagementOutfit", outfitData)
 
@@ -538,7 +600,8 @@ local function RegisterWorkOutfitsListMenu(id, parent, menuData)
     lib.registerContext(menu)
 end
 
-function OpenMenu(isPedMenu, menuType, menuData)
+-- storeIndex: the clothing store (Config.Stores index) the "default" menu was opened at, if any
+function OpenMenu(isPedMenu, menuType, menuData, storeIndex)
     local mainMenuID = "illenium_appearance_main_menu"
     local mainMenu = {
         id = mainMenuID
@@ -588,7 +651,7 @@ function OpenMenu(isPedMenu, menuType, menuData)
         }
     }
     if menuType == "default" then
-        local header = string.format(_L("clothing.title"), Config.ClothingCost)
+        local header = string.format(_L("clothing.title"), GetShopCost("clothing", storeIndex))
         if isPedMenu then
             header = _L("clothing.titleNoPrice")
         end
@@ -596,8 +659,9 @@ function OpenMenu(isPedMenu, menuType, menuData)
         menuItems[#menuItems + 1] = {
             title = header,
             description = _L("clothing.options.description"),
-            event = "illenium-appearance:client:openClothingShop",
-            args = isPedMenu
+            onSelect = function()
+                OpenClothingShop(isPedMenu, storeIndex)
+            end
         }
         for i = 0, #outfitMenuItems, 1 do
             menuItems[#menuItems + 1] = outfitMenuItems[i]
@@ -671,7 +735,19 @@ RegisterNetEvent("illenium-appearance:client:changeOutfit", function(data)
     if appearanceDB then
         client.setPedComponents(cache.ped, data.components)
         client.setPedProps(cache.ped, data.props)
-        client.setPedHair(cache.ped, appearanceDB.hair, appearanceDB.tattoos)
+        -- Outfits saved without hair / makeup (or with the option off) keep the current ones
+        local includeHairAndMakeup = Config.OutfitsIncludeHairAndMakeup
+        client.setPedHair(cache.ped, includeHairAndMakeup and data.hair or appearanceDB.hair, appearanceDB.tattoos)
+        if includeHairAndMakeup and data.headOverlays and client.isPedFreemodeModel(cache.ped) then
+            -- Overlays that are not stored with the outfit keep their current values
+            local headOverlays = pedModel == data.model and appearanceDB.headOverlays or client.getPedAppearance(cache.ped).headOverlays
+            for name, overlay in pairs(data.headOverlays) do
+                if headOverlays[name] then
+                    headOverlays[name] = overlay
+                end
+            end
+            client.setPedHeadOverlays(cache.ped, headOverlays)
+        end
 
         if data.disableSave then
             TriggerServerEvent("illenium-appearance:server:syncUniform", {

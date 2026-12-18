@@ -68,6 +68,7 @@ server_scripts {
 shared_scripts {
   "shared/config.lua",
   "shared/blacklist.lua",
+  "shared/whitelist.lua",
   "shared/peds.lua",
   "shared/tattoos.lua",
   "shared/theme.lua",

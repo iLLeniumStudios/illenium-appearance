@@ -16,6 +16,7 @@ Locales["en"] = {
             title = "Ped",
             model = "Model"
         },
+        randomize = "Randomize appearance",
         headBlend = {
             title = "Inheritance",
             shape = {
@@ -210,7 +211,13 @@ Locales["en"] = {
                 female = "Female"
             },
             rank = {
-                label = "Minimum Rank"
+                label = "Minimum Rank",
+                maxLabel = "Maximum Rank",
+                maxDescription = "Optional, leave empty for every rank from the minimum up",
+                invalid = {
+                    title = "Save Failed",
+                    description = "The maximum rank cannot be lower than the minimum rank"
+                }
             },
             failure = {
                 title = "Save Failed",
@@ -261,7 +268,8 @@ Locales["en"] = {
         },
         manage = {
             title = "👔 | Manage %s Outfits"
-        }
+        },
+        none = "No saved outfits"
     },
     jobOutfits = {
         title = "Work Outfits",
@@ -355,6 +363,10 @@ Locales["en"] = {
             failure = {
                 title = "Tattoo apply failed",
                 description = "You don't have enough money!"
+            },
+            refund = {
+                title = "Refund",
+                description = "Refunded $%s for %s tattoo(s) you didn't keep"
             }
         },
         store = {

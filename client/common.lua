@@ -56,23 +56,55 @@ function OpenOutfitRoom(outfitRoom)
     end
 end
 
-function OpenBarberShop()
+local SHOP_COST_KEYS = {
+    clothing = "ClothingCost",
+    barber = "BarberCost",
+    tattoo = "TattooCost",
+    surgeon = "SurgeonCost"
+}
+
+-- Displayed price of a shop type (the per-tattoo price with Config.ChargePerTattoo); Config.Stores[i].cost overrides it.
+-- The server computes the charged price the same way.
+function GetShopCost(shopType, storeIndex)
+    local store = storeIndex and Config.Stores[storeIndex]
+    if store and type(store.cost) == "number" and store.cost >= 0 then
+        return store.cost
+    end
+    return Config[SHOP_COST_KEYS[shopType]] or 0
+end
+
+-- Store openers take the Config.Stores index of the store they were opened at (nil: default prices)
+function OpenBarberShop(storeIndex)
     local config = GetDefaultConfig()
     config.headOverlays = true
-    OpenShop(config, false, "barber")
+    OpenShop(config, false, "barber", storeIndex)
 end
 
-function OpenTattooShop()
+function OpenTattooShop(storeIndex)
     local config = GetDefaultConfig()
     config.tattoos = true
-    OpenShop(config, false, "tattoo")
+    OpenShop(config, false, "tattoo", storeIndex)
 end
 
-function OpenSurgeonShop()
+function OpenSurgeonShop(storeIndex)
     local config = GetDefaultConfig()
     config.headBlend = true
     config.faceFeatures = true
-    OpenShop(config, false, "surgeon")
+    OpenShop(config, false, "surgeon", storeIndex)
+end
+
+-- Opens Config.Stores[storeIndex] (zones, targets and the radial menu)
+function OpenStore(storeIndex)
+    local storeType = Config.Stores[storeIndex].type
+    if storeType == "clothing" then
+        OpenMenu(false, "default", nil, storeIndex)
+    elseif storeType == "barber" then
+        OpenBarberShop(storeIndex)
+    elseif storeType == "tattoo" then
+        OpenTattooShop(storeIndex)
+    elseif storeType == "surgeon" then
+        OpenSurgeonShop(storeIndex)
+    end
 end
 
 AddEventHandler("onResourceStop", function(resource)

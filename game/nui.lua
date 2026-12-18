@@ -1,11 +1,26 @@
 local client = client
 
+-- Returns a new table with `override` deep-merged over `base`; neither input is mutated
+local function mergeLocale(base, override)
+    local merged = {}
+    for key, value in pairs(base) do
+        merged[key] = value
+    end
+    for key, value in pairs(override) do
+        if type(value) == "table" and type(merged[key]) == "table" then
+            merged[key] = mergeLocale(merged[key], value)
+        else
+            merged[key] = value
+        end
+    end
+    return merged
+end
+
 RegisterNUICallback("appearance_get_locales", function(_, cb)
     local lang = GetConvar("illenium-appearance:locale", "en")
-    if not Locales[lang] then
-        lang = "en"
-    end
-    cb(Locales[lang].UI)
+    local selected = Locales[lang] and Locales[lang].UI
+    -- Keys missing from a partial translation fall back to English
+    cb((lang ~= "en" and selected) and mergeLocale(Locales.en.UI, selected) or Locales.en.UI)
 end)
 
 RegisterNUICallback("appearance_get_settings", function(_, cb)
@@ -36,6 +51,11 @@ RegisterNUICallback("appearance_rotate_camera", function(direction, cb)
     client.rotateCamera(direction)
 end)
 
+RegisterNUICallback("appearance_orbit_camera", function(data, cb)
+    cb(1)
+    client.orbitCamera(tonumber(data.yaw) or 0.0, tonumber(data.height) or 0.0, tonumber(data.zoom) or 0.0)
+end)
+
 RegisterNUICallback("appearance_change_model", function(model, cb)
     local playerPed = client.setPlayerModel(model)
 
@@ -50,11 +70,21 @@ RegisterNUICallback("appearance_change_model", function(model, cb)
 end)
 
 RegisterNUICallback("appearance_change_component", function(component, cb)
+    -- The NUI drawable is authoritative; collection data echoed back with it may belong to the previous drawable
+    component.collection, component.localIndex, component.collectionDrawable = nil, nil, nil
+    local previousDrawable = GetPedDrawableVariation(cache.ped, component.component_id)
     client.setPedComponent(cache.ped, component)
-    cb(client.getComponentSettings(cache.ped, component.component_id))
+
+    local linkedComponent = component.component_id == 11 and GetPedDrawableVariation(cache.ped, 11) ~= previousDrawable and client.applyAutoArms(cache.ped)
+    local settings = client.getComponentSettings(cache.ped, component.component_id)
+    if linkedComponent then
+        settings.linkedComponents = { linkedComponent }
+    end
+    cb(settings)
 end)
 
 RegisterNUICallback("appearance_change_prop", function(prop, cb)
+    prop.collection, prop.localIndex, prop.collectionDrawable = nil, nil, nil
     client.setPedProp(cache.ped, prop)
     cb(client.getPropSettings(cache.ped, prop.prop_id))
 end)
@@ -75,6 +105,7 @@ RegisterNUICallback("appearance_change_head_overlay", function(headOverlays, cb)
 end)
 
 RegisterNUICallback("appearance_change_hair", function(hair, cb)
+    hair.collection, hair.localIndex, hair.collectionDrawable = nil, nil, nil
     client.setPedHair(cache.ped, hair)
     cb(client.getHairSettings(cache.ped))
 end)
@@ -85,7 +116,10 @@ RegisterNUICallback("appearance_change_eye_color", function(eyeColor, cb)
 end)
 
 RegisterNUICallback("appearance_apply_tattoo", function(data, cb)
-    local paid = not data.tattoo or not Config.ChargePerTattoo or lib.callback.await("illenium-appearance:server:payForTattoo", false, data.tattoo)
+    -- The server charges each tattoo once per visit (removing and re-adding it is free) and refunds unkept ones when the visit ends
+    local config = client.getConfig()
+    local paid = not data.tattoo or not Config.ChargePerTattoo
+        or lib.callback.await("illenium-appearance:server:payForTattoo", false, data.tattoo, config and config.storeIndex)
     if paid then
         client.addPedTattoo(cache.ped, data.updatedTattoos or data)
     end
@@ -114,6 +148,7 @@ end)
 
 RegisterNUICallback("appearance_save", function(appearance, cb)
     cb(1)
+    client.refreshCollectionData(cache.ped, appearance)
     client.wearClothes(appearance, "head")
     client.wearClothes(appearance, "body")
     client.wearClothes(appearance, "bottom")
@@ -123,6 +158,10 @@ end)
 RegisterNUICallback("appearance_exit", function(_, cb)
     cb(1)
     client.exitPlayerCustomization()
+    -- Closed without saving: the tattoos are reverted, so refund every tattoo paid during this visit
+    if Config.ChargePerTattoo then
+        TriggerServerEvent("illenium-appearance:server:cancelTattoos")
+    end
 end)
 
 RegisterNUICallback("rotate_left", function(_, cb)

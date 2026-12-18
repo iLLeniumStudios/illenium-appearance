@@ -11,6 +11,126 @@ local function isPedFreemodeModel(ped)
     return model == `mp_m_freemode_01` or model == `mp_f_freemode_01`
 end
 
+-- The CFX ped collection natives (client-only, every game build) only exist on recent FiveM clients
+local hasCollectionNatives
+local function collectionNativesAvailable(ped)
+    if hasCollectionNatives == nil then
+        hasCollectionNatives = GetPedCollectionNameFromDrawable ~= nil and GetPedCollectionLocalIndexFromDrawable ~= nil
+            and GetPedDrawableGlobalIndexFromCollection ~= nil and GetPedCollectionNameFromProp ~= nil
+            and GetPedCollectionLocalIndexFromProp ~= nil and GetPedPropGlobalIndexFromCollection ~= nil
+            and pcall(GetPedCollectionNameFromDrawable, ped, 11, 0)
+    end
+    return hasCollectionNatives
+end
+
+-- Collection name ("" = base game) and index inside it for a global drawable/prop index; stays valid when addon packs shift global indices
+local function getCollectionData(ped, slotId, drawable, isProp)
+    if drawable < 0 or not collectionNativesAvailable(ped) then
+        return
+    end
+
+    local collection, localIndex
+    if isProp then
+        collection = GetPedCollectionNameFromProp(ped, slotId, drawable)
+        localIndex = GetPedCollectionLocalIndexFromProp(ped, slotId, drawable)
+    else
+        collection = GetPedCollectionNameFromDrawable(ped, slotId, drawable)
+        localIndex = GetPedCollectionLocalIndexFromDrawable(ped, slotId, drawable)
+    end
+
+    -- The third value (collectionDrawable) records the global index the collection data was read for
+    if collection and localIndex >= 0 then
+        return collection, localIndex, drawable
+    end
+end
+
+-- Global index of a collection's local index on this client; nil when the collection is missing or the index is out of range
+local function getGlobalIndexFromCollection(ped, slotId, collection, localIndex, isProp)
+    if type(collection) ~= "string" or type(localIndex) ~= "number" or not collectionNativesAvailable(ped) then
+        return
+    end
+
+    local drawable
+    if isProp then
+        drawable = GetPedPropGlobalIndexFromCollection(ped, slotId, collection, localIndex)
+    else
+        drawable = GetPedDrawableGlobalIndexFromCollection(ped, slotId, collection, localIndex)
+    end
+    return drawable >= 0 and drawable or nil
+end
+
+-- Global index for saved data: collection + localIndex when that collection exists on this client, otherwise the stored drawable.
+-- Collection data only counts while drawable still equals the collectionDrawable it was read for: scripts that change
+-- drawable on a table from getPedComponents / getPedAppearance get their new drawable, not the stale collection item.
+local function resolveDrawable(ped, slotId, item, isProp)
+    if item.collectionDrawable ~= nil and item.collectionDrawable == item.drawable then
+        local drawable = getGlobalIndexFromCollection(ped, slotId, item.collection, item.localIndex, isProp)
+        if drawable then
+            return drawable
+        end
+    end
+    return item.drawable
+end
+
+-- Recomputes collection data from each item's drawable, which is authoritative for appearances edited in the NUI
+local function refreshCollectionData(ped, appearance)
+    for _, component in pairs(appearance.components or {}) do
+        component.collection, component.localIndex, component.collectionDrawable = getCollectionData(ped, component.component_id, component.drawable, false)
+    end
+    for _, prop in pairs(appearance.props or {}) do
+        prop.collection, prop.localIndex, prop.collectionDrawable = getCollectionData(ped, prop.prop_id, prop.drawable, true)
+    end
+    local hair = appearance.hair
+    if hair then
+        hair.collection, hair.localIndex, hair.collectionDrawable = getCollectionData(ped, 2, hair.style, false)
+    end
+end
+
+-- Hashes compared as unsigned: natives may hand them out sign-extended
+local function u32(hash)
+    return hash % 0x100000000
+end
+
+local EMPTY_FORCED_NAME_HASH = u32(joaat("0"))
+local armsByShopHash = {} -- [model] = { [shop item hash] = { drawable, texture } }
+
+local function findArmsByShopHash(ped, nameHash)
+    local model = GetEntityModel(ped)
+    local arms = armsByShopHash[model]
+    if not arms then
+        arms = {}
+        for drawable = 0, GetNumberOfPedDrawableVariations(ped, 3) - 1 do
+            for texture = 0, GetNumberOfPedTextureVariations(ped, 3, drawable) - 1 do
+                local hash = GetHashNameForComponent(ped, 3, drawable, texture)
+                if hash ~= 0 and not arms[u32(hash)] then
+                    arms[u32(hash)] = { drawable = drawable, texture = texture }
+                end
+            end
+        end
+        armsByShopHash[model] = arms
+    end
+    return arms[u32(nameHash)]
+end
+
+-- Arms (component 3) GTA's shop data forces for a top (component 11); nil for tops without shop data, e.g. most addon clothing
+local function getForcedArms(ped, drawable, texture)
+    local topHash = GetHashNameForComponent(ped, 11, drawable, texture)
+    if topHash == 0 then
+        return
+    end
+
+    for i = 0, GetShopPedApparelForcedComponentCount(topHash) - 1 do
+        local nameHash, enumValue, componentType = GetForcedComponent(topHash, i)
+        if componentType == 3 then
+            -- Base game arms are referenced by drawable index, DLC arms by their shop item hash
+            if nameHash == 0 or u32(nameHash) == EMPTY_FORCED_NAME_HASH then
+                return { drawable = enumValue, texture = 0 }
+            end
+            return findArmsByShopHash(ped, nameHash)
+        end
+    end
+end
+
 local function computePedModelsByHash()
     for i = 1, #Config.Peds.pedConfig do
         local peds = Config.Peds.pedConfig[i].peds
@@ -39,10 +159,15 @@ local function getPedComponents(ped)
 
     for i = 1, size do
         local componentId = constants.PED_COMPONENTS_IDS[i]
+        local drawable = GetPedDrawableVariation(ped, componentId)
+        local collection, localIndex, collectionDrawable = getCollectionData(ped, componentId, drawable, false)
         components[i] = {
             component_id = componentId,
-            drawable = GetPedDrawableVariation(ped, componentId),
+            drawable = drawable,
             texture = GetPedTextureVariation(ped, componentId),
+            collection = collection,
+            localIndex = localIndex,
+            collectionDrawable = collectionDrawable,
         }
     end
 
@@ -57,10 +182,15 @@ local function getPedProps(ped)
 
     for i = 1, size do
         local propId = constants.PED_PROPS_IDS[i]
+        local drawable = GetPedPropIndex(ped, propId)
+        local collection, localIndex, collectionDrawable = getCollectionData(ped, propId, drawable, true)
         props[i] = {
             prop_id = propId,
-            drawable = GetPedPropIndex(ped, propId),
+            drawable = drawable,
             texture = GetPedPropTextureIndex(ped, propId),
+            collection = collection,
+            localIndex = localIndex,
+            collectionDrawable = collectionDrawable,
         }
     end
     return props
@@ -145,11 +275,16 @@ end
 ---@param ped number entity id
 ---@return table<string, number>
 local function getPedHair(ped)
+    local style = GetPedDrawableVariation(ped, 2)
+    local collection, localIndex, collectionDrawable = getCollectionData(ped, 2, style, false)
     return {
-        style = GetPedDrawableVariation(ped, 2),
+        style = style,
         color = GetPedHairColor(ped),
         highlight = GetPedHairHighlightColor(ped),
-        texture = GetPedTextureVariation(ped, 2)
+        texture = GetPedTextureVariation(ped, 2),
+        collection = collection,
+        localIndex = localIndex,
+        collectionDrawable = collectionDrawable
     }
 end
 
@@ -286,12 +421,13 @@ end
 
 local function setPedHair(ped, hair, tattoos)
     if hair then
-        SetPedComponentVariation(ped, 2, hair.style, hair.texture, 0)
+        local style = resolveDrawable(ped, 2, { drawable = hair.style, collection = hair.collection, localIndex = hair.localIndex, collectionDrawable = hair.collectionDrawable }, false)
+        SetPedComponentVariation(ped, 2, style, hair.texture, 0)
         SetPedHairColor(ped, hair.color, hair.highlight)
         -- Only the player ped may fall back to the player's tattoo cache
         local pedTattoos = tattoos or (isPlayerPed(ped) and PED_TATTOOS)
         if pedTattoos and isPedFreemodeModel(ped) then
-            setTattoos(ped, pedTattoos, hair.style)
+            setTattoos(ped, pedTattoos, style)
         end
     end
 end
@@ -302,13 +438,37 @@ local function setPedEyeColor(ped, eyeColor)
     end
 end
 
+local VALID_PROP_IDS = { [0] = true, [1] = true, [2] = true, [6] = true, [7] = true }
+local warnedInvalidSlots = {}
+
+-- Saved appearances can hold ids the natives reject (e.g. data from other clothing scripts); skip them and warn once per slot
+local function isValidSlot(kind, id, drawable)
+    local valid
+    if kind == "component" then
+        valid = type(id) == "number" and id >= 0 and id <= 11 and type(drawable) == "number" and drawable >= 0
+    else
+        valid = VALID_PROP_IDS[id] == true and type(drawable) == "number" and drawable >= -1
+    end
+    if not valid then
+        local key = ("%s:%s:%s"):format(kind, id, drawable)
+        if not warnedInvalidSlots[key] then
+            warnedInvalidSlots[key] = true
+            print(("^3[illenium-appearance] Skipping invalid %s (id %s, drawable %s) in appearance data.^0"):format(kind, id, drawable))
+        end
+    end
+    return valid
+end
+
 local function setPedComponent(ped, component)
     if component then
+        if not isValidSlot("component", component.component_id, component.drawable) then
+            return
+        end
         if isPedFreemodeModel(ped) and (component.component_id == 0 or component.component_id == 2) then
             return
         end
 
-        SetPedComponentVariation(ped, component.component_id, component.drawable, component.texture, 0)
+        SetPedComponentVariation(ped, component.component_id, resolveDrawable(ped, component.component_id, component, false), component.texture, 0)
     end
 end
 
@@ -322,10 +482,14 @@ end
 
 local function setPedProp(ped, prop)
     if prop then
-        if prop.drawable == -1 then
+        if not isValidSlot("prop", prop.prop_id, prop.drawable) then
+            return
+        end
+        local drawable = resolveDrawable(ped, prop.prop_id, prop, true)
+        if drawable == -1 then
             ClearPedProp(ped, prop.prop_id)
         else
-            SetPedPropIndex(ped, prop.prop_id, prop.drawable, prop.texture, false)
+            SetPedPropIndex(ped, prop.prop_id, drawable, prop.texture, false)
         end
     end
 end
@@ -456,5 +620,8 @@ client = {
     setPedComponents = setPedComponents,
     setPedProps = setPedProps,
     getPedComponents = getPedComponents,
-    getPedProps = getPedProps
+    getPedProps = getPedProps,
+    refreshCollectionData = refreshCollectionData,
+    getGlobalIndexFromCollection = getGlobalIndexFromCollection,
+    getForcedArms = getForcedArms
 }

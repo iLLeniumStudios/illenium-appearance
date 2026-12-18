@@ -23,6 +23,11 @@ local function setClientJob(job)
     client.gang = client.job
 end
 
+-- job2 is a non-standard ESX extension (esx:setJob2); it only counts as an extra job for ped/blacklist/whitelist permissions
+local function setClientJob2(job2)
+    client.job2 = type(job2) == "table" and job2.name and { name = job2.name } or nil
+end
+
 -- esx_identity, esx_multicharacter or any multicharacter (ESX Config.Multichar) open the creator themselves
 local function isRegistrationHandledElsewhere()
     return GetResourceState("esx_identity") == "started" or ESX.GetConfig("Multichar")
@@ -31,6 +36,7 @@ end
 RegisterNetEvent("esx:playerLoaded", function(xPlayer, isNew)
     Framework.PlayerData = xPlayer
     setClientJob(xPlayer.job)
+    setClientJob2(xPlayer.job2)
     client.citizenid = xPlayer.identifier
     InitAppearance()
     if isNew and not isRegistrationHandledElsewhere() then
@@ -59,6 +65,13 @@ end
 RegisterNetEvent("esx:setJob", onJobUpdate)
 RegisterNetEvent("esx:jobDataRefreshed", onJobUpdate)
 
+RegisterNetEvent("esx:setJob2", function(job2)
+    if Framework.PlayerData then
+        Framework.PlayerData.job2 = job2
+    end
+    setClientJob2(job2)
+end)
+
 local function getRankInputValues(rankList)
     local rankValues = {}
     for _, v in pairs(rankList) do
@@ -85,6 +98,7 @@ function Framework.UpdatePlayerData()
     end
     Framework.PlayerData = data
     setClientJob(data.job)
+    setClientJob2(data.job2)
     client.citizenid = data.identifier
 end
 

@@ -42,10 +42,11 @@ function Radial.AddOption(currentZone)
     local zoneEvents = {
         clothingRoom = {"illenium-appearance:client:OpenClothingRoom", _L("menu.title")},
         playerOutfitRoom = {"illenium-appearance:client:OpenPlayerOutfitRoom", _L("menu.outfitsTitle")},
-        clothing = {"illenium-appearance:client:openClothingShopMenu", _L("menu.clothingShopTitle")},
-        barber = {"illenium-appearance:client:OpenBarberShop", _L("menu.barberShopTitle")},
-        tattoo = {"illenium-appearance:client:OpenTattooShop", _L("menu.tattooShopTitle")},
-        surgeon = {"illenium-appearance:client:OpenSurgeonShop", _L("menu.surgeonShopTitle")},
+        -- Store options open the store the player stands in, so its Config.Stores index (and price) is known
+        clothing = {"illenium-appearance:client:OpenCurrentStore", _L("menu.clothingShopTitle")},
+        barber = {"illenium-appearance:client:OpenCurrentStore", _L("menu.barberShopTitle")},
+        tattoo = {"illenium-appearance:client:OpenCurrentStore", _L("menu.tattooShopTitle")},
+        surgeon = {"illenium-appearance:client:OpenCurrentStore", _L("menu.surgeonShopTitle")},
     }
     if zoneEvents[currentZone.name] then
         event, title = table.unpack(zoneEvents[currentZone.name])
