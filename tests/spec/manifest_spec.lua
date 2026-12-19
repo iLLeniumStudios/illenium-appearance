@@ -54,7 +54,7 @@ describe("fxmanifest.lua", function()
         for position, file in ipairs(blocks[1].files) do
             shared[file] = position
         end
-        for _, file in ipairs({ "shared/config.lua", "shared/defaults.lua", "shared/armsdata.lua", "shared/thumbnails.lua", "shared/glovearms.lua" }) do
+        for _, file in ipairs({ "shared/config.lua", "shared/defaults.lua", "shared/armsdata.lua", "shared/layering.lua", "shared/thumbnails.lua", "shared/glovearms.lua" }) do
             assert.is_not_nil(shared[file], file .. " must be a shared script")
         end
         assert.is_true(shared["shared/config.lua"] < shared["shared/defaults.lua"])

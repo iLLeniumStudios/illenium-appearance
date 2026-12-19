@@ -114,6 +114,40 @@ describe("groupGloves", () => {
     });
 });
 
+describe("classifyLayering and layeringClip", () => {
+    const TOP = [60, 40, 30, 255];
+    const RED = [200, 20, 20, 255];
+    const BLUE = [20, 20, 200, 255];
+    // A top from x 15 to 45; open: a gap from x 27 to 33 where the undershirt shows
+    const top = (open) => {
+        const image = bare();
+        paint(image, 15, 12, 45, 45, TOP);
+        if (open) paint(image, 27, 12, 33, 45, BACKDROP);
+        return image;
+    };
+    const under = (image, colour, open) => (open ? paint(copy(image), 27, 12, 33, 45, colour) : copy(image));
+
+    it("calls a top closed when nothing of two contrasting undershirts shows, open when they show", () => {
+        const closedTop = top(false);
+        const closed = Arms.classifyLayering({ base: bare(), none: closedTop, a: under(closedTop, RED, false), b: under(closedTop, BLUE, false) });
+        expect(closed).toMatchObject({ mode: "closed", confidence: 1 });
+        const openTop = top(true);
+        const open = Arms.classifyLayering({ base: bare(), none: openTop, a: under(openTop, RED, true), b: under(openTop, BLUE, true) });
+        expect(open.mode).toBe("open");
+        expect(open.confidence).toBe(1);
+        expect(Arms.classifyLayering({ base: bare(), none: bare(), a: bare(), b: bare() })).toBeNull();
+    });
+
+    it("finds undershirts that show through the fabric outside the opening", () => {
+        const openTop = top(true);
+        const layer = Arms.classifyLayering({ base: bare(), none: openTop, a: under(openTop, RED, true), b: under(openTop, BLUE, true) });
+        const fits = under(openTop, RED, true);
+        const clips = paint(under(openTop, RED, true), 16, 20, 22, 30, RED); // through the left panel
+        expect(Arms.layeringClip({ none: openTop, pair: fits, layer })).toBe(0);
+        expect(Arms.layeringClip({ none: openTop, pair: clips, layer })).toBeGreaterThan(0.02);
+    });
+});
+
 describe("downsample", () => {
     it("averages blocks down to the width asked", () => {
         const image = paint(frame([0, 0, 0, 255]), 0, 0, 30, 60, [200, 100, 50, 255]);

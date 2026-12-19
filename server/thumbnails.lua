@@ -16,12 +16,13 @@ local sessions = {} -- [src] = { token, steps, bucket = routing bucket before th
 
 -- The studio's data files over the config (clients get them with the callback below and on every change)
 ArmsData.Load(Config, function(path) return LoadResourceFile(RESOURCE, path) end)
+Layering.Apply(Layering.Decode(LoadResourceFile(RESOURCE, Layering.FILE)))
 lib.callback.register("illenium-appearance:server:armsData", function()
-    return ArmsData.autoarms, ArmsData.glovearms
+    return ArmsData.autoarms, ArmsData.glovearms, Layering.data
 end)
 
 local SCOPES = { all = true, male = true, female = true, missing = true }
-local STEPS = { "thumbnails", "arms", "gloves" }
+local STEPS = { "thumbnails", "arms", "gloves", "layering" }
 local MAX_REVIEW_ITEMS = 500 -- per kind of item in one review list
 local MAX_PIECES = 2000 -- pieces of one "capture these again" run
 
@@ -146,6 +147,7 @@ local function openRun(src, request)
         keyColor = { keyColor[1], keyColor[2], keyColor[3] },
         maxPerSession = capture.maxPerSession,
         maxUploadBytes = math.floor((tonumber(capture.maxUploadMB) or 48) * 1024 * 1024),
+        closedBelow = tonumber(Config.Layering.closedBelow) or 0.01,
         threshold = capture.matte.threshold,
         open = capture.matte.open,
         feather = capture.matte.feather,
@@ -185,12 +187,44 @@ local function sessionOf(src, token, step)
     end
 end
 
--- Data files (shared/armsdata.lua): saved, applied to Config and sent to every client
+-- Data files (shared/armsdata.lua, shared/layering.lua): saved, applied to Config and sent to every client
+local function broadcastData()
+    TriggerLatentClientEvent("illenium-appearance:client:armsData", -1, 100000, ArmsData.autoarms, ArmsData.glovearms, Layering.data)
+end
+
 local function saveArmsData()
     SaveResourceFile(RESOURCE, ArmsData.AUTOARMS_FILE, ArmsData.Encode(ArmsData.autoarms), -1)
     SaveResourceFile(RESOURCE, ArmsData.GLOVEARMS_FILE, ArmsData.Encode(ArmsData.glovearms), -1)
     ArmsData.Apply(Config, ArmsData.autoarms, ArmsData.glovearms)
-    TriggerLatentClientEvent("illenium-appearance:client:armsData", -1, 100000, ArmsData.autoarms, ArmsData.glovearms)
+    broadcastData()
+end
+
+local function saveLayering()
+    SaveResourceFile(RESOURCE, Layering.FILE, Layering.Encode(Layering.data), -1)
+    Layering.Apply(Layering.data)
+    broadcastData()
+end
+
+-- A layering result from the client: { mode, confidence, clipsWith, forcedUndershirt, c, l }, or nil
+local function parseLayer(result)
+    if type(result) ~= "table" or (result.mode ~= "closed" and result.mode ~= "open") then
+        return
+    end
+    local clips = {}
+    for index, drawable in ipairs(type(result.clipsWith) == "table" and result.clipsWith or {}) do
+        if index > 64 then break end
+        local integer = math.tointeger(drawable)
+        if integer and integer >= 0 and integer <= 9999 then
+            clips[#clips + 1] = integer
+        end
+    end
+    local forced = type(result.forcedUndershirt) == "table" and math.tointeger(result.forcedUndershirt.drawable)
+    return {
+        mode = result.mode, clipsWith = clips,
+        confidence = type(result.confidence) == "number" and math.max(0, math.min(1, result.confidence)) or 0,
+        forcedUndershirt = forced and { drawable = forced, texture = math.tointeger(result.forcedUndershirt.texture) or 0 } or nil,
+        c = type(result.c) == "string" and #result.c <= 64 and result.c or nil, l = math.tointeger(result.l),
+    }
 end
 
 local function isIndex(value)
@@ -290,6 +324,49 @@ lib.callback.register("illenium-appearance:server:studioArms", function(source, 
     return outcome
 end)
 
+-- Layering step: the client's result for one top (from GTA's shop data: source "data"; else from frames); saved when
+-- confident, else queued for review
+lib.callback.register("illenium-appearance:server:studioLayering", function(source, token, gender, top, result, fromData)
+    local layer = parseLayer(result)
+    if not sessionOf(source, token, "layering") or (gender ~= "male" and gender ~= "female") or not isIndex(top) or not layer then
+        return
+    end
+    local outcome = Layering.RecordTop(Layering.data, gender, math.tointeger(top), layer, tonumber(Config.Layering.accept) or 0.6, fromData == true and "data" or "auto")
+    if outcome ~= "kept" then
+        saveLayering()
+    end
+    return outcome
+end)
+
+---Server export getWornLayers(source): the stored top and undershirt with what shows of the undershirt (Config.Layering),
+---for inventories' paper dolls: { top = { drawable, texture }, worn = undershirt worn, visual = undershirt shown, hidden,
+---swapped, refused }; nil without a character or for a model other than the freemode ones
+exports("getWornLayers", function(src)
+    local citizenID = Framework.GetPlayerID(src)
+    local stored = citizenID and Framework.GetAppearance(citizenID)
+    local gender = stored and Thumbnails.GENDERS[stored.model]
+    if not gender or type(stored.components) ~= "table" then
+        return
+    end
+    local slots = {}
+    for _, component in pairs(stored.components) do
+        if type(component) == "table" and component.component_id then
+            slots[component.component_id] = component
+        end
+    end
+    local top, undershirt = slots[11], slots[8]
+    if not top or not undershirt then
+        return
+    end
+    local rule = Layering.Rule(gender, top.drawable, top.collection, top.localIndex)
+    local worn = { drawable = undershirt.drawable, texture = undershirt.texture or 0 }
+    local result = Layering.Resolve(rule, worn, Layering.Options(Config.Layering, gender))
+    return {
+        top = { drawable = top.drawable, texture = top.texture or 0 },
+        worn = worn, visual = result.undershirt, hidden = result.hidden, swapped = result.swapped == true, refused = result.refused == true,
+    }
+end)
+
 -- Gloves step: the client sent every arms drawable of `gender`; group them and store the glove table
 lib.callback.register("illenium-appearance:server:studioGloves", function(source, token, gender)
     if not sessionOf(source, token, "gloves") or (gender ~= "male" and gender ~= "female") then
@@ -344,9 +421,18 @@ lib.callback.register("illenium-appearance:server:studioResults", function(sourc
         if a.kind ~= b.kind then return a.kind < b.kind end
         return a.id < b.id
     end)
-    local arms, gloves = {}, {}
+    local arms, gloves, layering = {}, {}, {}
     for _, gender in ipairs(ArmsData.GENDERS) do
         local autoarms, glovearms = ArmsData.autoarms[gender] or {}, ArmsData.glovearms[gender] or {}
+        local layers = { closed = 0, open = 0, clipping = 0, review = 0 }
+        for _, entry in pairs((Layering.data[gender] or {}).tops or {}) do
+            layers[entry.mode == "closed" and "closed" or "open"] = layers[entry.mode == "closed" and "closed" or "open"] + 1
+            layers.clipping = layers.clipping + ((entry.clipsWith and #entry.clipsWith > 0) and 1 or 0)
+        end
+        for _ in pairs((Layering.data[gender] or {}).review or {}) do
+            layers.review = layers.review + 1
+        end
+        layering[gender] = layers
         local counts = { auto = 0, staff = 0, review = 0 }
         for _, entry in pairs(autoarms.tops or {}) do
             counts[entry.source == "staff" and "staff" or "auto"] = counts[entry.source == "staff" and "staff" or "auto"] + 1
@@ -357,7 +443,7 @@ lib.callback.register("illenium-appearance:server:studioResults", function(sourc
         arms[gender] = counts
         gloves[gender] = { shapes = #(glovearms.shapes or {}), styles = #(glovearms.styles or {}), review = #(glovearms.review or {}) }
     end
-    return { slots = slots, arms = arms, gloves = gloves, updated = manifest and manifest.updated }
+    return { slots = slots, arms = arms, gloves = gloves, layering = layering, updated = manifest and manifest.updated }
 end)
 
 -- Review queue: low-confidence arm fits, uncertain glove drawables, pieces without an image
@@ -396,6 +482,16 @@ lib.callback.register("illenium-appearance:server:studioReviewList", function(so
             items[#items + 1] = {
                 type = "glove", gender = gender, drawable = entry.drawable, shape = entry.shape, style = entry.style,
                 confidence = entry.confidence, reason = entry.reason, styles = styles, image = path("component", 3, entry.drawable, 0),
+            }
+        end
+        count = 0
+        for key, entry in pairs((Layering.data[gender] or {}).review or {}) do
+            count = count + 1
+            if count > MAX_REVIEW_ITEMS then break end
+            local top = tonumber(key)
+            items[#items + 1] = {
+                type = "layering", gender = gender, top = top, mode = entry.mode, confidence = entry.confidence,
+                clipsWith = entry.clipsWith, c = entry.c, l = entry.l, image = path("component", 11, top, 0),
             }
         end
         count = 0
@@ -443,6 +539,15 @@ lib.callback.register("illenium-appearance:server:studioReviewResolve", function
             return false
         end
         saveArmsData()
+        return true
+    elseif item.type == "layering" then
+        local layer = parseLayer(item)
+        if not layer or not isIndex(item.top) then
+            return false
+        end
+        layer.confidence = 1
+        Layering.RecordTop(Layering.data, item.gender, math.tointeger(item.top), layer, 1, "staff")
+        saveLayering()
         return true
     elseif item.type == "piece" then
         return exports[RESOURCE]:markThumbnail(item.gender, item.kind, math.tointeger(item.id), math.tointeger(item.drawable), math.tointeger(item.texture or 0), "confirmed") == true

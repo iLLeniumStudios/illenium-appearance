@@ -375,7 +375,7 @@ local function startUpload(run, fields)
         upload.ok = ok and type(answer) == "table" and answer.ok == true
         upload.error = ok and type(answer) == "table" and answer.error or ("bad answer: " .. tostring(body):sub(1, 80))
         if upload.ok then
-            upload.retry, upload.empty, upload.score = answer.retry, answer.empty, answer.score
+            upload.retry, upload.empty, upload.score, upload.layer, upload.clip = answer.retry, answer.empty, answer.score, answer.layer, answer.clip
         end
         upload.done = true
     end)
@@ -481,7 +481,7 @@ local function sendBaseline(run, fields)
         end
         if upload.ok then
             run.consecutive = 0
-            return true
+            return true, upload
         end
         noteFailure(run, upload)
         if attempt == 2 then
@@ -978,7 +978,7 @@ local function startRun(plan, hooks)
         if plan.steps == nil or plan.steps.thumbnails then
             captureThumbnails(run, cam)
         end
-        for _, name in ipairs({ "arms", "gloves" }) do
+        for _, name in ipairs({ "arms", "gloves", "layering" }) do
             if plan.steps and plan.steps[name] and steps[name] and not isStopped(run) then
                 drain(run)
                 steps[name](run, cam)

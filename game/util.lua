@@ -92,28 +92,30 @@ local function u32(hash)
 end
 
 local EMPTY_FORCED_NAME_HASH = u32(joaat("0"))
-local armsByShopHash = {} -- [model] = { [shop item hash] = { drawable, texture } }
+local piecesByShopHash = {} -- [model][component] = { [shop item hash] = { drawable, texture } }
 
-local function findArmsByShopHash(ped, nameHash)
+local function findPieceByShopHash(ped, componentId, nameHash)
     local model = GetEntityModel(ped)
-    local arms = armsByShopHash[model]
-    if not arms then
-        arms = {}
-        for drawable = 0, GetNumberOfPedDrawableVariations(ped, 3) - 1 do
-            for texture = 0, GetNumberOfPedTextureVariations(ped, 3, drawable) - 1 do
-                local hash = GetHashNameForComponent(ped, 3, drawable, texture)
-                if hash ~= 0 and not arms[u32(hash)] then
-                    arms[u32(hash)] = { drawable = drawable, texture = texture }
+    piecesByShopHash[model] = piecesByShopHash[model] or {}
+    local pieces = piecesByShopHash[model][componentId]
+    if not pieces then
+        pieces = {}
+        for drawable = 0, GetNumberOfPedDrawableVariations(ped, componentId) - 1 do
+            for texture = 0, GetNumberOfPedTextureVariations(ped, componentId, drawable) - 1 do
+                local hash = GetHashNameForComponent(ped, componentId, drawable, texture)
+                if hash ~= 0 and not pieces[u32(hash)] then
+                    pieces[u32(hash)] = { drawable = drawable, texture = texture }
                 end
             end
         end
-        armsByShopHash[model] = arms
+        piecesByShopHash[model][componentId] = pieces
     end
-    return arms[u32(nameHash)]
+    return pieces[u32(nameHash)]
 end
 
--- Arms (component 3) GTA's shop data forces for a top (component 11); nil for tops without shop data, e.g. most addon clothing
-local function getForcedArms(ped, drawable, texture)
+-- The piece of `componentId` GTA's shop data forces for a top (component 11), e.g. arms (3) or the undershirt (8); nil
+-- when it forces none or the top has no shop data (most addon clothing)
+local function getForcedComponent(ped, drawable, texture, componentId)
     local topHash = GetHashNameForComponent(ped, 11, drawable, texture)
     if topHash == 0 then
         return
@@ -121,14 +123,19 @@ local function getForcedArms(ped, drawable, texture)
 
     for i = 0, GetShopPedApparelForcedComponentCount(topHash) - 1 do
         local nameHash, enumValue, componentType = GetForcedComponent(topHash, i)
-        if componentType == 3 then
-            -- Base game arms are referenced by drawable index, DLC arms by their shop item hash
+        if componentType == componentId then
+            -- Base game pieces are referenced by drawable index, DLC pieces by their shop item hash
             if nameHash == 0 or u32(nameHash) == EMPTY_FORCED_NAME_HASH then
                 return { drawable = enumValue, texture = 0 }
             end
-            return findArmsByShopHash(ped, nameHash)
+            return findPieceByShopHash(ped, componentId, nameHash)
         end
     end
+end
+
+-- Arms (component 3) GTA's shop data forces for a top (component 11); nil for tops without shop data
+local function getForcedArms(ped, drawable, texture)
+    return getForcedComponent(ped, drawable, texture, 3)
 end
 
 local function computePedModelsByHash()
@@ -159,12 +166,16 @@ local function getPedComponents(ped)
 
     for i = 1, size do
         local componentId = constants.PED_COMPONENTS_IDS[i]
-        local drawable = GetPedDrawableVariation(ped, componentId)
+        local drawable, texture = GetPedDrawableVariation(ped, componentId), GetPedTextureVariation(ped, componentId)
+        if componentId == 8 and client.getWornUndershirt then
+            -- A top hiding or replacing the undershirt (Config.Layering): the worn one is what the player has on
+            drawable, texture = client.getWornUndershirt(ped, drawable, texture)
+        end
         local collection, localIndex, collectionDrawable = getCollectionData(ped, componentId, drawable, false)
         components[i] = {
             component_id = componentId,
             drawable = drawable,
-            texture = GetPedTextureVariation(ped, componentId),
+            texture = texture,
             collection = collection,
             localIndex = localIndex,
             collectionDrawable = collectionDrawable,
@@ -634,5 +645,6 @@ client = {
     refreshCollectionData = refreshCollectionData,
     getGlobalIndexFromCollection = getGlobalIndexFromCollection,
     getCollectionData = getCollectionData,
-    getForcedArms = getForcedArms
+    getForcedArms = getForcedArms,
+    getForcedComponent = getForcedComponent
 }

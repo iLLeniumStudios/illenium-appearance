@@ -33,6 +33,7 @@ local SHARED_FILES = {
     "shared/pricing.lua",
     "shared/glovearms.lua",
     "shared/armsdata.lua",
+    "shared/layering.lua",
     "shared/drafts.lua",
     "shared/thumbnails.lua",
     "shared/blacklist.lua",

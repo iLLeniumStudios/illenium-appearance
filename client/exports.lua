@@ -27,6 +27,8 @@ end
 -- Tells other resources what the player ped wears now. appearance defaults to the ped's current appearance
 -- (outfits only change some pieces).
 function client.appearanceApplied(source, appearance)
+    -- What the top lets show of the undershirt (Config.Layering); the appearance keeps the worn undershirt
+    client.applyLayering(cache.ped)
     TriggerEvent(APPLIED_EVENT, appearance or client.getPedAppearance(cache.ped), source)
 end
 
@@ -163,6 +165,12 @@ end)
 
 exports("isPlayerCustomizing", function()
     return client.isPlayerCustomizing()
+end)
+
+-- Worn and rendered undershirt (Config.Layering) for inventories' paper dolls: { worn = { drawable, texture }, visual,
+-- hidden = the worn undershirt is not what shows (under a closed top, swapped or refused), refused }
+exports("getLayering", function()
+    return client.getLayering()
 end)
 
 exports("getPedTattoos", function()

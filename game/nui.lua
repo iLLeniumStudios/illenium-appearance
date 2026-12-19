@@ -86,6 +86,10 @@ RegisterNUICallback("appearance_change_component", function(component, cb)
     -- Only UIs reporting autoArms show the linked arms change; others would save stale arms
     local linkedComponent = component.component_id == 11 and client.isUIFeatureActive("autoArms")
         and GetPedDrawableVariation(cache.ped, 11) ~= previousDrawable and client.applyAutoArms(cache.ped)
+    if component.component_id == 11 or component.component_id == 8 then
+        -- What the top lets show of the undershirt (Config.Layering); the NUI keeps the worn one
+        client.applyLayering(cache.ped)
+    end
     local settings = client.getComponentSettings(cache.ped, component.component_id)
     if linkedComponent then
         settings.linkedComponents = { linkedComponent }

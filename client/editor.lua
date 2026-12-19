@@ -369,5 +369,6 @@ RegisterNUICallback("appearance_random_outfit", function(_, cb)
     if topChanged then
         client.applyAutoArms(ped)
     end
+    client.applyLayering(ped)
     cb(getAppearanceUpdate())
 end)

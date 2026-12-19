@@ -967,6 +967,10 @@ Locales["hu"] = {
         notYours = { title = "Uniform", description = "This outfit was issued to someone else" },
         revoked = { title = "Uniform", description = "%d issued outfit(s) were taken back" }
     },
+    layering = {
+        title = "Clothing",
+        clips = "This undershirt clips through the top: it is not shown with it"
+    },
     thumbnails = {
         title = "Thumbnails",
         command = {
@@ -981,6 +985,7 @@ Locales["hu"] = {
         failedUploads = "Stopped after %d images: the uploads keep failing (%s). Check that the server's HTTP port is reachable or set Config.Thumbnails.capture.uploadUrl.",
         armsProgress = "Fitting arms: %s top %d (%d / %d) - X to stop",
         glovesProgress = "Glove table: %s arms %d / %d - X to stop",
+        layeringProgress = "Layering: %s top %d (%d / %d) - X to stop",
         progress = "Capturing %s %s %d: %d / %d (%d sent) - X to stop",
         done = "%d images captured (%d failed). Restart the resource to use them.",
         cancelled = "Stopped after %d images (%d failed). Run it again with \"missing\" to continue."

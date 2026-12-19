@@ -18,19 +18,24 @@ local ARMS_VIEW = { bone = "spine", up = 0.08, distance = 1.25, fov = 38.0, angl
 local GLOVES_VIEW = { bone = "spine", up = -0.22, distance = 1.95, fov = 38.0, angle = 0.0 } -- both arms and hands
 local DEFAULT_CANDIDATES = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 }
 
--- The studio's arms and gloves data, from the server at start and on every change
-CreateThread(function()
-    local ok, autoarms, glovearms = pcall(lib.callback.await, "illenium-appearance:server:armsData", false)
-    if ok and type(autoarms) == "table" then
-        ArmsData.Apply(Config, autoarms, glovearms)
-    end
-end)
-
-RegisterNetEvent("illenium-appearance:client:armsData", function(autoarms, glovearms)
+-- The studio's arms, gloves and layering data, from the server at start and on every change
+local function applyData(autoarms, glovearms, layering)
     if type(autoarms) == "table" and type(glovearms) == "table" then
         ArmsData.Apply(Config, autoarms, glovearms)
     end
+    if type(layering) == "table" then
+        Layering.Apply(layering)
+    end
+end
+
+CreateThread(function()
+    local ok, autoarms, glovearms, layering = pcall(lib.callback.await, "illenium-appearance:server:armsData", false)
+    if ok then
+        applyData(autoarms, glovearms, layering)
+    end
 end)
+
+RegisterNetEvent("illenium-appearance:client:armsData", applyData)
 
 -- A character found at the studio spot (saved there by a crash mid-run with an earlier version, which moved the ped):
 -- the server says where it belongs (its spot before the run, else a safe default); unfrozen, visible, camera back
@@ -231,6 +236,108 @@ S.steps.gloves = function(run, cam)
     end
 end
 
+-- Layering step (shared/layering.lua): per top whether it hides the undershirt. GTA's shop data decides first (a top
+-- forcing an undershirt); else the top is photographed without undershirt and over the two probe undershirts
+-- (Config.Layering.probes) and the server compares them (classifyLayering); an open top is then tried with every
+-- undershirt of the configured families (layeringClip). Scope "missing" skips tops with a result; staff results stay.
+S.steps.layering = function(run, cam)
+    local plan = run.plan
+    if not coversSlot(plan, 11) then
+        return
+    end
+    local settings = Config.Layering
+    local results = { saved = 0, review = 0, kept = 0, failed = 0, data = 0 }
+    run.results.layering = results
+    for _, gender in ipairs(S.plannedGenders(plan.scope, plan.gender)) do
+        if S.isStopped(run) then break end
+        local options = Layering.Options(settings, gender)
+        local probes = settings.probes and settings.probes[gender] or {}
+        local section = Layering.data and Layering.data[gender] or {}
+        local ped = S.spawnStandIn(gender)
+        S.dress(ped, gender, "hidden", nil)
+        SetPedComponentVariation(ped, 8, options.none, 0, 0)
+        Wait(150)
+        S.applyCamera(cam, S.cameraFor(ped, "component", 11))
+        Wait(0)
+        -- The family undershirts an open top is tried with
+        local familyUndershirts = {}
+        for _, family in ipairs(options.families) do
+            for _, drawable in ipairs(family.drawables or {}) do
+                familyUndershirts[#familyUndershirts + 1] = math.tointeger(drawable)
+            end
+        end
+        local count = GetNumberOfPedDrawableVariations(ped, 11)
+        if #probes >= 2 and S.sendBaseline(run, { token = plan.token, mode = "layerbase", gender = gender }) then
+            for top = 0, count - 1 do
+                if not S.checkpoint(run) then break end
+                local key = tostring(top)
+                local existing = (section.tops or {})[key]
+                local skip = (existing and existing.source == "staff") or (plan.scope == "missing" and (existing or (section.review or {})[key]))
+                if not skip then
+                    S.report(run, {
+                        step = "layering", gender = gender, kind = "component", id = 11, drawable = top, done = top, total = count,
+                        text = string.format(_L("thumbnails.layeringProgress"), gender, top, top + 1, count),
+                    })
+                    local collection, localIndex = collectionOf(ped, 11, top)
+                    local forced = client.getForcedComponent(ped, top, 0, 8)
+                    local result, fromData
+                    if forced then
+                        -- GTA's shop data: the top comes with its undershirt ("none": a closed top)
+                        fromData = true
+                        result = forced.drawable == options.none and { mode = "closed", confidence = 1 } or { mode = "open", confidence = 1, forcedUndershirt = forced }
+                    else
+                        S.dress(ped, gender, "hidden", nil)
+                        S.waitForStreaming(ped, "component", 11, top, 0)
+                        SetPedComponentVariation(ped, 8, options.none, 0, 0)
+                        Wait(0)
+                        local layer
+                        if S.sendBaseline(run, { token = plan.token, mode = "layernone", gender = gender, top = top }) then
+                            S.waitForStreaming(ped, "component", 8, probes[1].drawable, probes[1].texture or 0)
+                            if S.sendBaseline(run, { token = plan.token, mode = "layerprobe", gender = gender, top = top, probe = 1 }) then
+                                S.waitForStreaming(ped, "component", 8, probes[2].drawable, probes[2].texture or 0)
+                                local ok, upload = S.sendBaseline(run, { token = plan.token, mode = "layerprobe", gender = gender, top = top, probe = 2 })
+                                layer = ok and upload.layer or nil
+                            end
+                        end
+                        if type(layer) == "table" then
+                            result = { mode = layer.mode, confidence = layer.confidence, clipsWith = {} }
+                            if layer.mode == "open" then
+                                local clipAbove = tonumber(settings.clipAbove) or 0.005
+                                for _, drawable in ipairs(familyUndershirts) do
+                                    if S.isStopped(run) then break end
+                                    S.waitForStreaming(ped, "component", 8, drawable, 0)
+                                    S.waitForSlot(run, run.limit)
+                                    local upload = S.startUpload(run, { token = plan.token, mode = "layerpair", gender = gender, top = top, under = drawable })
+                                    upload.onDone = function(done)
+                                        if done.ok and type(done.clip) == "number" and done.clip > clipAbove then
+                                            result.clipsWith[#result.clipsWith + 1] = drawable
+                                        end
+                                    end
+                                    run.inFlight[#run.inFlight + 1] = upload
+                                end
+                                S.waitForSlot(run, 1)
+                                table.sort(result.clipsWith)
+                            end
+                        end
+                    end
+                    if result and not S.isStopped(run) then
+                        result.c, result.l = collection, localIndex
+                        local ok, outcome = pcall(lib.callback.await, "illenium-appearance:server:studioLayering", false, plan.token, gender, top, result, fromData == true)
+                        outcome = ok and outcome or "failed"
+                        results[outcome] = (results[outcome] or 0) + 1
+                        if fromData then
+                            results.data = results.data + 1
+                        end
+                    elseif not S.isStopped(run) then
+                        results.failed = results.failed + 1
+                    end
+                end
+            end
+        end
+        S.removeStandIn(ped)
+    end
+end
+
 -- Panel -------------------------------------------------------------------------------------------------------------
 
 local panelOpen = false
@@ -378,8 +485,8 @@ local function standIn(gender)
     return review.ped
 end
 
--- Puts a review item on the stand-in: arms { gender, top, drawable, texture }, glove { gender, drawable }, piece
--- { gender, kind, id, drawable, texture }. Answers the arms drawable range for stepping.
+-- Puts a review item on the stand-in: arms { gender, top, drawable, texture }, glove { gender, drawable }, layering
+-- { gender, top }, piece { gender, kind, id, drawable, texture }. Answers the arms drawable range for stepping.
 RegisterNUICallback("studio_review_show", function(item, cb)
     if not review or type(item) ~= "table" or (item.gender ~= "male" and item.gender ~= "female") then
         cb({ error = "review" })
@@ -395,6 +502,14 @@ RegisterNUICallback("studio_review_show", function(item, cb)
     elseif item.type == "glove" then
         S.waitForStreaming(ped, "component", 3, math.tointeger(item.drawable) or 0, 0)
         preset = GLOVES_VIEW
+    elseif item.type == "layering" then
+        -- The top over the first probe undershirt: whatever of it shows is what an open top shows
+        local probe = Config.Layering.probes and Config.Layering.probes[item.gender] and Config.Layering.probes[item.gender][1]
+        S.waitForStreaming(ped, "component", 11, math.tointeger(item.top) or 0, 0)
+        if probe then
+            S.waitForStreaming(ped, "component", 8, probe.drawable, probe.texture or 0)
+        end
+        item.kind, item.id = "component", 11
     elseif item.type == "piece" and (item.kind == "component" or item.kind == "prop") then
         S.waitForStreaming(ped, item.kind, math.tointeger(item.id) or 0, math.tointeger(item.drawable) or 0, math.tointeger(item.texture) or 0)
     end

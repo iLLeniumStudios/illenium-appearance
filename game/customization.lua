@@ -277,6 +277,55 @@ local function getAutoArms(ped)
     return client.getForcedArms(ped, top, GetPedTextureVariation(ped, 11))
 end
 
+-- Layering (Config.Layering, shared/layering.lua): the undershirt the player wears while the top shows another one (or
+-- none). worn: the worn undershirt; visual: what the ped renders instead; nil while both are the same.
+local layering = {}
+local layeringRefused = false
+
+local function samePiece(a, b)
+    return a ~= nil and b ~= nil and a.drawable == b.drawable and a.texture == b.texture
+end
+
+---Renders the undershirt the worn top allows; the worn one is remembered (and reported as worn by getPedComponents)
+---until the top lets it show again. Returns the resolution (Layering.Resolve) or nil when layering is off.
+local function applyLayering(ped)
+    local settings = Config.Layering
+    if not settings or not settings.enabled or ped ~= cache.ped or not client.isPedFreemodeModel(ped) then
+        return
+    end
+    local gender = client.getPedDecorationType(ped)
+    local top = GetPedDrawableVariation(ped, 11)
+    local current = { drawable = GetPedDrawableVariation(ped, 8), texture = GetPedTextureVariation(ped, 8) }
+    local rule = Layering.Rule(gender, top, client.getCollectionData(ped, 11, top, false))
+    local result
+    result, layering = Layering.Step(layering, current, rule, Layering.Options(settings, gender))
+    if not samePiece(result.undershirt, current) then
+        SetPedComponentVariation(ped, 8, result.undershirt.drawable, result.undershirt.texture, 0)
+    end
+    if result.refused and not layeringRefused then
+        lib.notify({ title = _L("layering.title"), description = _L("layering.clips"), type = "inform", position = Config.NotifyOptions.position })
+    end
+    layeringRefused = result.refused == true
+    return result
+end
+client.applyLayering = applyLayering
+
+---The undershirt to report for the ped's component 8: the worn one while layering renders another
+function client.getWornUndershirt(ped, drawable, texture)
+    if layering.visual and ped == cache.ped and layering.visual.drawable == drawable and layering.visual.texture == texture then
+        return layering.worn.drawable, layering.worn.texture
+    end
+    return drawable, texture
+end
+
+---Worn and rendered undershirt for inventories' paper dolls: { worn, visual, hidden, refused }
+function client.getLayering()
+    local ped = cache.ped
+    local visual = { drawable = GetPedDrawableVariation(ped, 8), texture = GetPedTextureVariation(ped, 8) }
+    local worn = layering.visual and samePiece(visual, layering.visual) and layering.worn or visual
+    return { worn = worn, visual = visual, hidden = not samePiece(worn, visual), refused = layeringRefused }
+end
+
 -- Switches the arms to match a newly picked top (prevents the "torso bug"); returns the arms NUI payload when they changed
 local function applyAutoArms(ped)
     if not Config.AutoArms or not client.isPedFreemodeModel(ped) then
