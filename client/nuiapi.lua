@@ -25,19 +25,23 @@ end
 local function drawableCount(ped, kind, id)
     if kind == "prop" then
         return GetNumberOfPedPropDrawableVariations(ped, id)
+    elseif kind == "overlay" then
+        return GetPedHeadOverlayNum(id)
     end
     return GetNumberOfPedDrawableVariations(ped, id)
 end
 
+-- Clothing slots, hair (component 2) and head overlays (kind "overlay", id = overlay index, drawable = style)
 local function isSlot(kind, id)
-    return (kind == "component" and client.componentSlots[id] ~= nil) or (kind == "prop" and client.propSlots[id] ~= nil)
+    return (kind == "component" and (client.componentSlots[id] ~= nil or id == 2)) or (kind == "prop" and client.propSlots[id] ~= nil)
+        or (kind == "overlay" and id >= 0 and id <= 11 and math.floor(id) == id)
 end
 
 -- Prices of new pieces for a range of drawables (texture 0), priced by the server like the quote; nil outside clothing
 -- stores that price per piece
 local function getPagePrices(ped, kind, id, from, to)
     local config = client.getConfig()
-    if not config or config.shopType ~= "clothing" or not isFeature("cart") or to < from then
+    if not config or config.shopType ~= "clothing" or not isFeature("cart") or to < from or kind == "overlay" or (kind == "component" and id == 2) then
         return
     end
     local slots = {}
@@ -58,9 +62,10 @@ local function getPagePrices(ped, kind, id, from, to)
     return list
 end
 
--- { kind, id, from?, to? } -> { entries = { { drawable, url, textures } }, count, prices? = { { drawable, price } } }: images
+-- { kind, id, from?, to? } -> { entries = { { drawable, url, textures, mode } }, count, prices? = { { drawable, price } } }: images
 -- of a range of drawables of the current ped (lazy loading: ask for the visible range; drawables without an image are left
--- out, and without feature thumbnailApi there are none) and, in clothing stores priced per piece, every drawable's price
+-- out, and without feature thumbnailApi there are none) and, in clothing stores priced per piece, every drawable's price.
+-- mode "garment": the piece alone; "ped": hair and overlays on the head
 RegisterNUICallback("appearance_get_thumbnails", function(data, cb)
     local kind, id = type(data) == "table" and data.kind, type(data) == "table" and tonumber(data.id)
     local images = isFeature("thumbnailApi")
@@ -77,7 +82,7 @@ RegisterNUICallback("appearance_get_thumbnails", function(data, cb)
         for drawable = from, to do
             local url, entry = client.getThumbnailUrl(ped, kind, id, drawable, 0)
             if url then
-                entries[#entries + 1] = { drawable = drawable, url = url, textures = entry.textures }
+                entries[#entries + 1] = { drawable = drawable, url = url, textures = entry.textures, mode = entry.mode }
             end
         end
     end

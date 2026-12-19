@@ -205,7 +205,7 @@
         const side = Math.ceil(Math.max(maxX - minX + 1, maxY - minY + 1) * (1 + 2 * padding));
         const centerX = (minX + maxX + 1) / 2;
         const centerY = (minY + maxY + 1) / 2;
-        return { x: Math.round(centerX - side / 2), y: Math.round(centerY - side / 2), side };
+        return { x: Math.round(centerX - side / 2), y: Math.round(centerY - side / 2), side, centerX, centerY };
     }
 
     /**
@@ -254,12 +254,121 @@
     }
 
     /**
-     * A screenshot (PNG buffer) to a size x size transparent PNG of the piece: key removal, trim, resample.
+     * A screenshot (PNG buffer) to a size x size transparent PNG of what is on the ped (hair, overlays: kept on the
+     * head): key removal, trim, resample.
      * @returns {Buffer|null} null when nothing but the backdrop was visible
      */
     function processShot(png, { key, size, tolerance, softness }) {
         const image = removeKey(decodePng(png), key, tolerance, softness);
         const region = visibleSquare(image);
+        if (!region) return null;
+        return encodePng(resampleSquare(image, region, size));
+    }
+
+    // Square min (erode) or max (dilate) filter of a 0/1 mask
+    function morph(mask, width, height, radius, erode) {
+        if (radius <= 0) return mask;
+        const out = new Uint8Array(mask.length);
+        const horizontal = new Uint8Array(mask.length);
+        for (let y = 0; y < height; y++) {
+            for (let x = 0; x < width; x++) {
+                let value = erode ? 1 : 0;
+                for (let dx = -radius; dx <= radius; dx++) {
+                    const sx = x + dx;
+                    const sample = sx < 0 || sx >= width ? 0 : mask[y * width + sx];
+                    if (erode ? sample === 0 : sample === 1) {
+                        value = erode ? 0 : 1;
+                        break;
+                    }
+                }
+                horizontal[y * width + x] = value;
+            }
+        }
+        for (let y = 0; y < height; y++) {
+            for (let x = 0; x < width; x++) {
+                let value = erode ? 1 : 0;
+                for (let dy = -radius; dy <= radius; dy++) {
+                    const sy = y + dy;
+                    const sample = sy < 0 || sy >= height ? 0 : horizontal[sy * width + x];
+                    if (erode ? sample === 0 : sample === 1) {
+                        value = erode ? 0 : 1;
+                        break;
+                    }
+                }
+                out[y * width + x] = value;
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Difference matting: the pixels of `shot` (wearing the piece) that differ from `baseline` (same ped, pose, camera
+     * and light without it) by more than `threshold` (largest channel difference) stay, the rest becomes transparent.
+     * An opening of `open` px removes specks and thin halos (shadow and lighting noise, idle sway at edges), and a
+     * `feather` px blur softens the edge. Returns a new RGBA image with the shot's colours.
+     */
+    function matteDifference(baseline, shot, { threshold = 24, open = 1, feather = 1 } = {}) {
+        const { width, height } = shot;
+        if (baseline.width !== width || baseline.height !== height) {
+            throw new Error(`baseline is ${baseline.width}x${baseline.height}, shot is ${width}x${height}`);
+        }
+        let mask = new Uint8Array(width * height);
+        const a = baseline.data;
+        const b = shot.data;
+        for (let p = 0, i = 0; p < mask.length; p++, i += 4) {
+            const difference = Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2]));
+            mask[p] = difference > threshold ? 1 : 0;
+        }
+        mask = morph(morph(mask, width, height, open, true), width, height, open, false);
+        const out = new Uint8Array(b.length);
+        for (let y = 0; y < height; y++) {
+            for (let x = 0; x < width; x++) {
+                const p = y * width + x;
+                let alpha = mask[p];
+                if (feather > 0) {
+                    let sum = 0;
+                    let count = 0;
+                    for (let dy = -feather; dy <= feather; dy++) {
+                        for (let dx = -feather; dx <= feather; dx++) {
+                            const sx = x + dx;
+                            const sy = y + dy;
+                            count++;
+                            if (sx >= 0 && sy >= 0 && sx < width && sy < height) sum += mask[sy * width + sx];
+                        }
+                    }
+                    // Feather only inward: pixels outside the mask stay transparent
+                    alpha = mask[p] ? sum / count : 0;
+                }
+                const i = p * 4;
+                out[i] = b[i];
+                out[i + 1] = b[i + 1];
+                out[i + 2] = b[i + 2];
+                out[i + 3] = Math.round(alpha * b[i + 3]);
+            }
+        }
+        return { width, height, data: out };
+    }
+
+    /**
+     * The square region of the output canvas for a slot: centred on the visible pixels, `canvas` (fraction of the
+     * frame's shorter side) wide, so every piece of a slot keeps the same scale; grown only when the piece is bigger.
+     */
+    function slotSquare(image, canvas) {
+        const region = visibleSquare(image);
+        if (!region) return null;
+        const side = Math.round(Math.max(0.05, Math.min(1, canvas)) * Math.min(image.width, image.height));
+        if (region.side >= side) return region;
+        return { x: Math.round(region.centerX - side / 2), y: Math.round(region.centerY - side / 2), side };
+    }
+
+    /**
+     * A garment: difference matte of `shot` (PNG buffer) against the decoded `baseline`, placed on the slot's canvas and
+     * resampled to size x size.
+     * @returns {Buffer|null} null when the piece left no visible difference
+     */
+    function processGarment(baseline, png, { size, canvas = 0.6, threshold, open, feather }) {
+        const image = matteDifference(baseline, decodePng(png), { threshold, open, feather });
+        const region = slotSquare(image, canvas);
         if (!region) return null;
         return encodePng(resampleSquare(image, region, size));
     }
@@ -271,5 +380,16 @@
         return match ? Buffer.from(match[1], "base64") : null;
     }
 
-    globalThis.IlleniumThumbnailImage = { decodePng, encodePng, removeKey, visibleSquare, resampleSquare, processShot, fromDataUri };
+    globalThis.IlleniumThumbnailImage = {
+        decodePng,
+        encodePng,
+        removeKey,
+        visibleSquare,
+        resampleSquare,
+        processShot,
+        matteDifference,
+        slotSquare,
+        processGarment,
+        fromDataUri,
+    };
 })();

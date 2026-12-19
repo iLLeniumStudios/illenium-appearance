@@ -1,34 +1,39 @@
 // Thumbnail capture studio, server side of the images (README "Clothing thumbnails"). server/thumbnails.lua owns the
 // command, the permission and the session (routing bucket); it announces sessions here with the local event
-// illenium-appearance:thumbnails:session. Shots arrive as latent net events from the session's player only; each is keyed,
-// trimmed and written to thumbnails/<gender>/<kind>/<id>/<drawable>_<texture>.png, and thumbnails/manifest.json lists
-// every image (merged with earlier sessions).
+// illenium-appearance:thumbnails:session. Frames arrive as latent net events from the session's player only:
+//   mode "baseline": the slot's frame without the piece (same ped, pose, camera, light, arms), kept in memory per key;
+//   mode "garment": a frame wearing the piece, difference-matted against its baseline, placed on the slot's canvas;
+//   mode "ped": hair and head overlays, kept on the head (key colour removed).
+// Images go to thumbnails/<gender>/<kind>/<id>/<drawable>_<texture>.png and thumbnails/manifest.json lists them
+// (server/thumbnails/manifest.js), merged with earlier sessions.
 "use strict";
 
 (() => {
     const fs = require("fs");
     const path = require("path");
     const Image = globalThis.IlleniumThumbnailImage;
+    const Manifest = globalThis.IlleniumThumbnailManifest;
 
     const RESOURCE = GetCurrentResourceName();
     const ROOT = GetResourcePath(RESOURCE);
     const MANIFEST = path.join(ROOT, "thumbnails", "manifest.json");
-    const VERSION = 1;
-    const PROP_IDS = new Set([0, 1, 2, 6, 7]);
     const MANIFEST_WRITE_EVERY = 25;
+    const MAX_BASELINES = 512; // baseline frames kept per session as PNG (mostly backdrop: small)
+    const DECODED_BASELINES = 4; // of which decoded (~8 MB each at 1080p)
 
-    const sessions = new Map(); // [src] = { token, settings, written, failed, sinceManifest }
+    const sessions = new Map(); // [src] = { token, settings, written, failed, sinceManifest, baselines: Map }
     let manifest = null;
 
     function loadManifest() {
-        if (manifest) return manifest;
-        try {
-            const parsed = JSON.parse(fs.readFileSync(MANIFEST, "utf8"));
-            if (parsed && parsed.version === VERSION && typeof parsed.items === "object") manifest = parsed;
-        } catch {
-            // no manifest yet
+        if (!manifest) {
+            let text = "";
+            try {
+                text = fs.readFileSync(MANIFEST, "utf8");
+            } catch {
+                // no manifest yet
+            }
+            manifest = Manifest.parse(text);
         }
-        manifest = manifest || { version: VERSION, format: "png", items: {} };
         return manifest;
     }
 
@@ -40,43 +45,10 @@
         fs.writeFileSync(MANIFEST, JSON.stringify(data));
     }
 
-    const isIndex = (value, max) => Number.isInteger(value) && value >= 0 && value <= max;
-
-    // The shot's identity, or null when any part is out of range (file names are built from it)
-    function validShot(shot) {
-        if (!shot || typeof shot !== "object") return null;
-        const { gender, kind, id, drawable, texture, collection, localIndex } = shot;
-        if (gender !== "male" && gender !== "female") return null;
-        if (kind === "component" ? !isIndex(id, 11) : kind !== "prop" || !PROP_IDS.has(id)) return null;
-        if (!isIndex(drawable, 9999) || !isIndex(texture, 255)) return null;
-        const valid = { gender, kind, id, drawable, texture };
-        if (typeof collection === "string" && /^[\w.\-]{1,64}$/.test(collection) && isIndex(localIndex, 9999)) {
-            valid.collection = collection;
-            valid.localIndex = localIndex;
-        }
-        return valid;
-    }
-
-    function record(shot) {
-        const items = loadManifest().items;
-        const byKind = ((items[shot.gender] ??= {})[shot.kind] ??= {});
-        const bySlot = (byKind[String(shot.id)] ??= {});
-        const entry = (bySlot[String(shot.drawable)] ??= { t: [] });
-        if (!entry.t.includes(shot.texture)) {
-            entry.t.push(shot.texture);
-            entry.t.sort((a, b) => a - b);
-        }
-        if (shot.collection) {
-            entry.c = shot.collection;
-            entry.l = shot.localIndex;
-        } else {
-            delete entry.c;
-            delete entry.l;
-        }
-    }
+    const clampCanvas = (value) => (typeof value === "number" && value >= 0.05 && value <= 1 ? value : 0.6);
 
     on("illenium-appearance:thumbnails:session", (src, token, settings) => {
-        sessions.set(String(src), { token, settings, written: 0, failed: 0, sinceManifest: 0 });
+        sessions.set(String(src), { token, settings, written: 0, failed: 0, sinceManifest: 0, baselines: new Map(), decoded: new Map() });
     });
 
     on("illenium-appearance:thumbnails:sessionEnd", (src) => {
@@ -87,6 +59,33 @@
         console.log(`[illenium-appearance] Thumbnail capture by player ${src}: ${session.written} images written, ${session.failed} failed. Restart the resource so FiveM serves the new images.`);
     });
 
+    // A baseline frame decoded, the most recently used ones kept decoded
+    function getBaseline(session, key) {
+        let image = session.decoded.get(key);
+        if (image) {
+            session.decoded.delete(key);
+        } else {
+            const png = session.baselines.get(key);
+            if (!png) return null;
+            image = Image.decodePng(png);
+        }
+        session.decoded.set(key, image);
+        while (session.decoded.size > DECODED_BASELINES) session.decoded.delete(session.decoded.keys().next().value);
+        return image;
+    }
+
+    function store(session, shot, output) {
+        const file = path.join(ROOT, Manifest.file(shot));
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, output);
+        Manifest.record(loadManifest(), shot);
+        session.written++;
+        if (++session.sinceManifest >= MANIFEST_WRITE_EVERY) {
+            session.sinceManifest = 0;
+            writeManifest(session.settings.size);
+        }
+    }
+
     onNet("illenium-appearance:server:thumbnailShot", (payload) => {
         const src = String(global.source);
         const session = sessions.get(src);
@@ -96,34 +95,49 @@
             ack(false);
             return;
         }
-        const shot = validShot(payload);
+        const shot = Manifest.validShot(payload);
         const png = shot && Image.fromDataUri(payload.image);
         if (!png) {
             session.failed++;
             ack(false);
             return;
         }
+        const { settings } = session;
         try {
-            const keyColor = session.settings.keyColor;
-            const output = Image.processShot(png, { key: keyColor, size: session.settings.size, tolerance: 90, softness: 60 });
+            if (shot.mode === "baseline") {
+                const baselines = session.baselines;
+                Image.decodePng(png); // refuse a broken frame now, not at its first piece
+                baselines.delete(shot.baselineKey);
+                baselines.set(shot.baselineKey, png);
+                session.decoded.delete(shot.baselineKey);
+                while (baselines.size > MAX_BASELINES) baselines.delete(baselines.keys().next().value);
+                ack(true);
+                return;
+            }
+            let output;
+            if (shot.mode === "garment") {
+                const baseline = getBaseline(session, shot.baselineKey);
+                if (!baseline) throw new Error(`no baseline ${shot.baselineKey}`);
+                output = Image.processGarment(baseline, png, {
+                    size: settings.size,
+                    canvas: clampCanvas(payload.canvas),
+                    threshold: settings.threshold,
+                    open: settings.open,
+                    feather: settings.feather,
+                });
+            } else {
+                output = Image.processShot(png, { key: settings.keyColor, size: settings.size, tolerance: 90, softness: 60 });
+            }
             if (!output) {
                 session.failed++;
                 ack(false);
                 return;
             }
-            const file = path.join(ROOT, "thumbnails", shot.gender, shot.kind, String(shot.id), `${shot.drawable}_${shot.texture}.png`);
-            fs.mkdirSync(path.dirname(file), { recursive: true });
-            fs.writeFileSync(file, output);
-            record(shot);
-            session.written++;
-            if (++session.sinceManifest >= MANIFEST_WRITE_EVERY) {
-                session.sinceManifest = 0;
-                writeManifest(session.settings.size);
-            }
+            store(session, shot, output);
             ack(true);
         } catch (error) {
             session.failed++;
-            console.log(`[illenium-appearance] Thumbnail ${shot.gender} ${shot.kind} ${shot.id}/${shot.drawable}_${shot.texture} failed: ${error.message}`);
+            console.log(`[illenium-appearance] Thumbnail ${shot.mode} ${shot.gender ?? ""} ${shot.kind ?? ""} ${shot.id ?? ""}/${shot.drawable ?? ""} failed: ${error.message}`);
             ack(false);
         }
     });

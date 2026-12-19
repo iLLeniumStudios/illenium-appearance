@@ -156,11 +156,28 @@ local function getPieceLabel(piece)
     return label
 end
 
+-- Garment images for items (Config.ClothingItems.itemImages): the capture manifest as it was at resource start, because
+-- FiveM serves (nui://) only the files that existed then
+local imageIndexes, imageFormat
+if settings.itemImages then
+    local manifest = Thumbnails.Decode(LoadResourceFile(GetCurrentResourceName(), Thumbnails.MANIFEST_FILE))
+    if manifest then
+        imageIndexes = { male = Thumbnails.Index(manifest, "male"), female = Thumbnails.Index(manifest, "female") }
+        imageFormat = type(manifest.format) == "string" and manifest.format or "png"
+    end
+end
+
+-- nui:// URL of the piece's garment image (ox_inventory shows metadata.imageurl instead of the item's icon), or nil
+local function getPieceImage(piece)
+    return imageIndexes and Thumbnails.GarmentUrl(GetCurrentResourceName(), imageIndexes, imageFormat, piece) or nil
+end
+
 local function toItemMetadata(piece)
     local metadata = encodePiece(piece)
     if metadata.durability then
         metadata.durability = math.floor(metadata.durability)
     end
+    metadata.imageurl = getPieceImage(piece)
     metadata.label = getPieceLabel(piece)
     if piece.model == "mp_m_freemode_01" then
         metadata.description = _L("clothingItems.fitsMale")
@@ -1021,12 +1038,21 @@ if bundleItem then
             end
             lastBundleId = lastBundleId + 1
             local bundleId = ("%d-%d"):format(os.time(), lastBundleId)
+            -- The outfit item shows the top (or the first piece with an image)
+            local imageurl
+            for i = 1, #pieces do
+                local image = getPieceImage(pieces[i])
+                if image and (not imageurl or (pieces[i].kind == "component" and pieces[i].id == 11)) then
+                    imageurl = image
+                end
+            end
             local metadata = {
                 label = name,
                 description = string.format(_L("clothingItems.bundle.description"), #pieces),
                 model = stored.model,
                 pieces = encoded,
-                bundleId = bundleId
+                bundleId = bundleId,
+                imageurl = imageurl
             }
             if not inventory.AddItem(src, bundleItem, 1, metadata) then
                 notify(src, "bundle.full", "error")

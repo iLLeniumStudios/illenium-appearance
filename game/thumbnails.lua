@@ -72,7 +72,10 @@ function client.getThumbnailUrl(ped, kind, id, drawable, texture)
     if not index then
         return
     end
-    local collection, localIndex = client.getCollectionData(ped, id, drawable, kind == "prop")
+    local collection, localIndex
+    if kind ~= "overlay" then
+        collection, localIndex = client.getCollectionData(ped, id, drawable, kind == "prop")
+    end
     local entry = Thumbnails.Find(index, kind, id, drawable, collection, localIndex)
     local imageTexture = entry and Thumbnails.Texture(entry, texture or 0)
     if not imageTexture then

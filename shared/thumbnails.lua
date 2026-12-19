@@ -2,14 +2,17 @@
 -- (client/thumbstudio.lua, server/thumbnails.lua, server/thumbnails/*.js) writes
 --   thumbnails/<gender>/<kind>/<id>/<drawable>_<texture>.png
 -- and thumbnails/manifest.json:
---   { version = 1, format = "png", size, updated, items = { [gender] = { [kind] = { ["<id>"] = { ["<drawable>"] =
---     { t = { textures }, c = collection, l = index inside it } } } } } }
+--   { version = 2, format = "png", size, updated, items = { [gender] = { [kind] = { ["<id>"] = { ["<drawable>"] =
+--     { t = { textures }, k = "garment" | "ped", c = collection, l = index inside it } } } } } }
+-- kind: "component" / "prop" (hair is component 2) or "overlay" (head overlay index, drawable = style). k "garment": the
+-- piece alone (item icons, shop tiles); "ped": shown on the head (hair, overlays; barber and creator grids).
 -- Drawable numbers are the global indices on the capturing client; c / l (addon and DLC pieces) let other clients find the
--- image of a piece after addon packs shifted the global indices. Pure: decoding, indexing and lookups.
+-- image of a piece after addon packs shifted the global indices. Pure: decoding, indexing and lookups
+-- (server/thumbnails/manifest.js writes the same format).
 Thumbnails = {}
 
 Thumbnails.MANIFEST_FILE = "thumbnails/manifest.json"
-Thumbnails.VERSION = 1
+Thumbnails.VERSION = 2
 Thumbnails.GENDERS = { mp_m_freemode_01 = "male", mp_f_freemode_01 = "female" }
 
 ---The manifest table, or nil when the text is not a manifest of this version
@@ -40,7 +43,7 @@ end
 ---Lookup tables of one gender: { [kind] = { [id] = { drawables = { [drawable] = entry }, collections = { [name] = {
 ---[localIndex] = entry } } } } } with entry = { drawable, textures = sorted list, hasTexture = set, collection, localIndex }
 function Thumbnails.Index(manifest, gender)
-    local index = { component = {}, prop = {} }
+    local index = { component = {}, prop = {}, overlay = {} }
     local byKind = type(manifest) == "table" and type(manifest.items) == "table" and manifest.items[gender]
     for kind, slots in pairs(type(byKind) == "table" and byKind or {}) do
         if index[kind] and type(slots) == "table" then
@@ -52,7 +55,7 @@ function Thumbnails.Index(manifest, gender)
                         local drawable = tonumber(drawableKey)
                         if drawable and type(data) == "table" then
                             local hasTexture, textures = toNumberSet(data.t)
-                            local entry = { drawable = drawable, textures = textures, hasTexture = hasTexture }
+                            local entry = { drawable = drawable, textures = textures, hasTexture = hasTexture, mode = data.k == "ped" and "ped" or "garment" }
                             if type(data.c) == "string" and tonumber(data.l) then
                                 entry.collection, entry.localIndex = data.c, tonumber(data.l)
                                 slot.collections[data.c] = slot.collections[data.c] or {}
@@ -103,4 +106,20 @@ end
 ---Path inside the resource of a captured image
 function Thumbnails.Path(gender, kind, id, drawable, texture, format)
     return ("thumbnails/%s/%s/%d/%d_%d.%s"):format(gender, kind, id, drawable, texture, format or "png")
+end
+
+---nui:// URL of the garment image of a piece ({ model, kind, id, drawable, texture, collection?, localIndex? }) for
+---inventory item metadata (ox_inventory `imageurl`), or nil when there is none. indexes: { [gender] = Thumbnails.Index }.
+function Thumbnails.GarmentUrl(resource, indexes, format, piece)
+    local gender = Thumbnails.GENDERS[piece.model]
+    local index = gender and indexes and indexes[gender]
+    local entry = index and Thumbnails.Find(index, piece.kind, piece.id, piece.drawable, piece.collection, piece.localIndex)
+    if not entry or entry.mode ~= "garment" then
+        return
+    end
+    local texture = Thumbnails.Texture(entry, piece.texture or 0)
+    if not texture then
+        return
+    end
+    return ("nui://%s/%s"):format(resource, Thumbnails.Path(gender, piece.kind, piece.id, entry.drawable, texture, format))
 end

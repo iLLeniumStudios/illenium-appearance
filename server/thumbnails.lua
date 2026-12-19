@@ -15,7 +15,7 @@ local function parseScope(scope)
         return scope
     end
     local kind, id = scope:match("^(%a+):(%d+)$")
-    if (kind == "component" or kind == "prop") and tonumber(id) then
+    if (kind == "component" or kind == "prop" or kind == "overlay") and tonumber(id) then
         return scope
     end
 end
@@ -66,7 +66,10 @@ if capture.command then
         TriggerEvent("illenium-appearance:thumbnails:session", source, token, {
             size = math.max(64, math.min(1024, math.floor(tonumber(capture.size) or 256))),
             keyColor = { keyColor[1], keyColor[2], keyColor[3] },
-            maxPerSession = capture.maxPerSession
+            maxPerSession = capture.maxPerSession,
+            threshold = capture.matte.threshold,
+            open = capture.matte.open,
+            feather = capture.matte.feather
         })
         TriggerClientEvent("illenium-appearance:client:thumbnailStudio", source, {
             token = token,

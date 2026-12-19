@@ -93,6 +93,32 @@ describe("inventory exports", function()
     end)
 end)
 
+describe("item images", function()
+    it("point clothing items at the captured garment image, and leave pieces without one on the item's icon", function()
+        local H = Cfx.new({
+            config = function(Config)
+                Config.ClothingItems.enabled = true
+            end,
+            before = function(H)
+                H.resourceFiles["thumbnails/manifest.json"] = Cfx.json.encode({
+                    version = 2,
+                    format = "png",
+                    items = { male = { component = { ["11"] = { ["5"] = { t = { 0 }, k = "garment" } } } } }
+                })
+            end
+        })
+        H.addPlayer(1, { citizenid = "CID1" })
+        H.setAppearance("CID1", Cfx.appearance({ components = { [4] = 10, [11] = 5 } }))
+        assert.is_true(H.export("takeOffClothing", 1, "component", 11))
+        assert.is_true(H.export("takeOffClothing", 1, "component", 4))
+        local images = {}
+        for _, item in ipairs(H.items(1, ITEM)) do
+            images[item.metadata.slotId] = item.metadata.imageurl or false
+        end
+        assert.are.same({ [11] = "nui://illenium-appearance/thumbnails/male/component/11/5_0.png", [4] = false }, images)
+    end)
+end)
+
 describe("outfit items", function()
     local function bundleConfig(Config)
         Config.ClothingItems.outfitItem = BUNDLE

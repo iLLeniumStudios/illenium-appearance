@@ -1193,7 +1193,9 @@ function Cfx.new(opts)
     end
     env.GetNumResources = function() return #H.resourceList end
     env.GetResourceByFindIndex = function(i) return H.resourceList[i + 1] end
-    env.LoadResourceFile = function() return nil end
+    -- Files of this resource (H.resourceFiles[path] = text), e.g. thumbnails/manifest.json; set them in opts.before
+    H.resourceFiles = {}
+    env.LoadResourceFile = function(resource, path) return resource == RESOURCE_NAME and H.resourceFiles[path] or nil end
     -- Resource KVP of the server (H.kvp, readable by specs)
     H.kvp = {}
     env.GetResourceKvpString = function(key) return H.kvp[key] end

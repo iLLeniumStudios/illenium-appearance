@@ -53,16 +53,18 @@ end)
 
 describe("Thumbnails", function()
     local manifest = env.Thumbnails.Decode(Cfx.json.encode({
-        version = 1,
+        version = 2,
         format = "png",
         items = {
             male = {
                 component = {
                     ["11"] = {
-                        ["5"] = { t = { 0, 2 } },
-                        ["400"] = { t = { 0 }, c = "addon_tops", l = 3 },
-                    }
-                }
+                        ["5"] = { t = { 0, 2 }, k = "garment" },
+                        ["400"] = { t = { 0 }, k = "garment", c = "addon_tops", l = 3 },
+                    },
+                    ["2"] = { ["7"] = { t = { 0 }, k = "ped" } },
+                },
+                overlay = { ["1"] = { ["3"] = { t = { 0 }, k = "ped" } } },
             }
         }
     }))
@@ -84,7 +86,28 @@ describe("Thumbnails", function()
     end)
 
     it("ignore manifests of another version", function()
-        assert.is_nil((env.Thumbnails.Decode(Cfx.json.encode({ version = 2, items = {} }))))
+        assert.is_nil((env.Thumbnails.Decode(Cfx.json.encode({ version = 1, items = {} }))))
         assert.is_nil((env.Thumbnails.Decode("nope")))
+    end)
+
+    it("tell garments from on-head images and index head overlays", function()
+        assert.are.equal("garment", env.Thumbnails.Find(index, "component", 11, 5).mode)
+        assert.are.equal("ped", env.Thumbnails.Find(index, "component", 2, 7).mode)
+        assert.are.equal("ped", env.Thumbnails.Find(index, "overlay", 1, 3).mode)
+    end)
+
+    it("give item image URLs only for garments, matching addon pieces by collection", function()
+        local indexes = { male = index }
+        local function url(piece)
+            piece.model = piece.model or "mp_m_freemode_01"
+            return env.Thumbnails.GarmentUrl("illenium-appearance", indexes, "png", piece)
+        end
+        assert.are.equal("nui://illenium-appearance/thumbnails/male/component/11/5_2.png", url({ kind = "component", id = 11, drawable = 5, texture = 2 }))
+        assert.are.equal("nui://illenium-appearance/thumbnails/male/component/11/5_0.png", url({ kind = "component", id = 11, drawable = 5, texture = 1 }))
+        assert.are.equal("nui://illenium-appearance/thumbnails/male/component/11/400_0.png",
+            url({ kind = "component", id = 11, drawable = 420, texture = 0, collection = "addon_tops", localIndex = 3 }))
+        assert.is_nil((url({ kind = "component", id = 2, drawable = 7, texture = 0 })))
+        assert.is_nil((url({ kind = "component", id = 11, drawable = 6, texture = 0 })))
+        assert.is_nil((url({ model = "a_m_y_hipster_01", kind = "component", id = 11, drawable = 5, texture = 0 })))
     end)
 end)

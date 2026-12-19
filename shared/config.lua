@@ -32,13 +32,21 @@ Config.Thumbnails = { -- Clothing images in the menu (when the UI variant suppor
     -- {textureSuffix} = "" for texture 0 else "_<texture>". Default: images inside this resource's thumbnails/ folder
     url = "https://cfx-nui-{resource}/thumbnails/{gender}/{type}/{id}/{drawable}_{texture}.webp",
     perTexture = false, -- Images exist for every texture; false = every texture shows the texture 0 image
-    capture = { -- In-game capture studio (README "Clothing thumbnails"): needs screenshot-basic and the ace command.<command>
+    capture = { -- In-game capture studio (README "Clothing thumbnails", docs/capture-studio.md): needs screenshot-basic and the ace command.<command>
         command = "appearancethumbs",
         size = 256, -- Output: size x size PNG with a transparent background, in thumbnails/ plus thumbnails/manifest.json
         perTexture = false, -- Capture every texture of every drawable, not only texture 0
-        keyColor = { 0, 177, 64 }, -- Backdrop colour drawn behind the ped and removed from the shots
+        keyColor = { 0, 177, 64 }, -- Backdrop colour drawn behind the ped (removed from hair / overlay shots)
         routingBucket = 9000, -- Private routing bucket during the session (no other players or traffic); false keeps the player's
         maxPerSession = 20000, -- Shots one session may write
+        -- Garments are cut out by difference matting: a frame without the piece against a frame with it. threshold: channel
+        -- difference that counts as the garment; open: px of specks and halos removed; feather: px of soft edge
+        matte = { threshold = 24, open = 1, feather = 1 },
+        body = "hidden", -- Stand-in for garments: "hidden" (no body meshes, the inside of a garment shows) or "skin" (light-skinned body)
+        skinTone = 0, -- Head blend skin of the stand-in where skin shows (hair / overlay shots, body = "skin"): pick a light one
+        topArms = "none", -- Tops: "none" (no arms; sleeves show their inside) or "forced" (with the game's arms for the top)
+        headCollection = false, -- Addon collection whose head drawable 0 is empty (docs/capture-studio.md): hides the head too
+        overlays = true, -- Also photograph hair styles and barber overlays on the head (for barber / creator grids)
     },
 }
 -- Crash-safe editors: the look being edited is kept on the player's PC (resource KVP) every `interval` seconds and offered
@@ -74,6 +82,7 @@ Config.ClothingItems = {
     grantOnCreation = false, -- Pieces picked in character creation are owned items; false: they are worn but lost once replaced (free pieces excepted)
     command = "clothing", -- Command opening the menu to take off worn pieces and open the wardrobe; false = none
     animations = true, -- Short put-on / take-off animations when a piece is worn from or taken off into the inventory
+    itemImages = true, -- Items show the captured garment image (metadata.imageurl, Config.Thumbnails capture); pieces without one keep the item's icon
     outfitItem = false, -- e.g. "illenium_outfit": "pack worn clothes" in the clothing menu bundles every owned worn piece into one item; using it unpacks and wears them. false = off
     -- Taking owned worn pieces off another player who is dead, cuffed or has hands up (README "Clothing items"). victimStates: player state
     -- bag keys of the victim, any truthy one allows it; canSteal(thief, victim) (server, optional) replaces that check
