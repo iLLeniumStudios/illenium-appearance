@@ -87,7 +87,9 @@ lib.callback.register("illenium-appearance:server:GetPlayerPermissions", functio
         end
     end
 
-    return { aces = aces, discordRoles = discordRoles }
+    -- characterId: the player's own character (Config.CreatorDrafts keys its local drafts with it)
+    local characterId = Framework.GetPlayerID(source)
+    return { aces = aces, discordRoles = discordRoles, characterId = characterId and tostring(characterId) or nil }
 end)
 
 local function listContains(items, item)

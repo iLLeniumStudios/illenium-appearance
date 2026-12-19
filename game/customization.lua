@@ -282,6 +282,11 @@ local function applyAutoArms(ped)
     end
 
     local previousDrawable, previousTexture = GetPedDrawableVariation(ped, 3), GetPedTextureVariation(ped, 3)
+    -- Gloves stay on: the same glove style for the new top's arm shape (Config.GloveArms), in the worn glove colour
+    local gloved = GloveArms.Fit(Config.GloveArms[client.getPedDecorationType()], previousDrawable, arms.drawable)
+    if gloved ~= arms.drawable then
+        arms = { drawable = gloved, texture = previousTexture }
+    end
     if arms.drawable == previousDrawable and arms.texture == previousTexture then
         return
     end
@@ -1048,12 +1053,18 @@ function client.startPlayerCustomization(cb, conf)
 
     if Config.HideRadar then DisplayRadar(false) end
 
+    -- Config.CreatorDrafts: a look this editor left behind (crash, disconnect) goes back on the ped before the UI reads it
+    local draft = client.restoreDraft(conf, permissions.characterId)
+
     SendNuiMessage(json.encode({
         type = "appearance_display",
         payload = {
+            api = client.NUI_API_VERSION,
+            menu = conf and conf.menu or nil,
             asynchronous = Config.AsynchronousLoading,
             camera = client.startCameraExtras(),
-            features = client.getUIFeatures()
+            features = client.getUIFeatures(),
+            draft = draft
         }
     }))
 

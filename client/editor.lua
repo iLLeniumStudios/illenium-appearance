@@ -25,6 +25,9 @@ local function getOfferedOutfit(id)
     end
     return offered[id]
 end
+-- client/nuiapi.lua: outfit management by the ids of appearance_get_outfits ({ outfit, feature }; player outfits carry
+-- their database id, work outfits their GetPlayerJobOutfits entry as `work`)
+client.getOfferedOutfit = getOfferedOutfit
 
 -- Clothing slots the current menu edits (the tracker keeps "scarf and chains" locked)
 local function isComponentEditable(config, componentId)
@@ -95,7 +98,7 @@ local function addWorkOutfits(list, isJob, model)
         local fits = outfit.model == model or (outfit.model == nil and client.isPedFreemodeModel(cache.ped))
         if type(components) == "table" and fits then
             local id = ("%s:%d"):format(source, i)
-            offerOutfit(id, { components = components, props = type(props) == "table" and props or {} }, "outfitsInEditor")
+            offerOutfit(id, { components = components, props = type(props) == "table" and props or {}, work = outfit }, "outfitsInEditor")
             list[#list + 1] = { id = id, name = tostring(outfit.name), source = source }
         end
     end

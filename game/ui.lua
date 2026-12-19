@@ -20,6 +20,14 @@ local SERVER_FEATURES = {
     starterOutfits = function() return Config.StarterOutfits.enabled end,
     randomOutfit = function() return Config.RandomOutfit.enabled end,
     faceImportExport = function() return Config.FaceImportExport end,
+    -- NUI API 2 (docs/nui-api.md)
+    cart = function() return true end,
+    paymentAccounts = function() return #(Config.ShopPayment.accounts or {}) > 1 end,
+    thumbnailApi = function() return Config.Thumbnails.enabled and Config.Thumbnails.source == "capture" end,
+    drafts = function() return Config.CreatorDrafts.enabled end,
+    outfitManagement = function() return Config.OutfitsInEditor end,
+    outfitSharing = function() return Config.OutfitsInEditor and Config.OutfitSharing.enabled end,
+    issuedOutfits = function() return Config.OutfitsInEditor and Config.IssuedOutfits.enabled and client.hasItemInventory() end,
 }
 
 local variant
