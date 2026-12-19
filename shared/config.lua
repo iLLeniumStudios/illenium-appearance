@@ -47,6 +47,12 @@ Config.Thumbnails = { -- Clothing images in the menu (when the UI variant suppor
         topArms = "none", -- Tops: "none" (no arms; sleeves show their inside) or "forced" (with the game's arms for the top)
         headCollection = false, -- Addon collection whose head drawable 0 is empty (docs/capture-studio.md): hides the head too
         overlays = true, -- Also photograph hair styles and barber overlays on the head (for barber / creator grids)
+        -- Frames are posted over HTTP (screenshot-basic), never over the game connection. false: the client posts to
+        -- http://<the server it is connected to>/<resource>/thumbs/upload, which needs the server's HTTP port (the game
+        -- port) reachable from the admin's PC. Behind a proxy set the full URL, e.g. "https://<web_baseUrl>/illenium-appearance/thumbs/upload"
+        uploadUrl = false,
+        uploadsInFlight = 2, -- Frames uploading at once (1-4)
+        maxUploadMB = 48, -- Largest frame accepted (a 3840x1600 PNG is about 5-15 MB)
     },
 }
 -- Crash-safe editors: the look being edited is kept on the player's PC (resource KVP) every `interval` seconds and offered

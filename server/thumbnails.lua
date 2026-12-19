@@ -1,7 +1,8 @@
--- Thumbnail capture studio (Config.Thumbnails.capture; README "Clothing thumbnails"): /appearancethumbs opens a capture
--- session for one admin. The client photographs every drawable on a stand-in ped in front of a key-colour backdrop; the
--- images are processed and written by server/thumbnails/capture.js. This file owns the command, the session token and
--- the private routing bucket.
+-- Thumbnail capture studio (Config.Thumbnails.capture; README "Clothing thumbnails", docs/capture-studio.md):
+-- /appearancethumbs opens a capture run for one admin. The client photographs every drawable on a stand-in ped and
+-- screenshot-basic posts the frames over HTTP to server/thumbnails/capture.js (never over the game connection), which
+-- checks the run's token and plan, processes and writes the images. This file owns the command and the routing bucket;
+-- capture.js creates the token (export createThumbnailSession).
 local capture = Config.Thumbnails.capture
 
 local sessions = {} -- [src] = { token, bucket = routing bucket before the session }
@@ -55,27 +56,32 @@ if capture.command then
             lib.notify(source, { title = _L("thumbnails.title"), description = _L("thumbnails.noScreenshot"), type = "error", position = Config.NotifyOptions.position })
             return
         end
-        local token = ("%x%x"):format(math.random(0, 0x7fffffff), GetGameTimer())
+        local keyColor = capture.keyColor
+        local token = exports[GetCurrentResourceName()]:createThumbnailSession(source, {
+            scope = scope,
+            overlays = capture.overlays == true,
+            size = math.max(64, math.min(1024, math.floor(tonumber(capture.size) or 256))),
+            keyColor = { keyColor[1], keyColor[2], keyColor[3] },
+            maxPerSession = capture.maxPerSession,
+            maxUploadBytes = math.floor((tonumber(capture.maxUploadMB) or 48) * 1024 * 1024),
+            threshold = capture.matte.threshold,
+            open = capture.matte.open,
+            feather = capture.matte.feather
+        })
         local session = { token = token }
         if capture.routingBucket then
             session.bucket = GetPlayerRoutingBucket(source)
             SetPlayerRoutingBucket(source, capture.routingBucket)
         end
         sessions[source] = session
-        local keyColor = capture.keyColor
-        TriggerEvent("illenium-appearance:thumbnails:session", source, token, {
-            size = math.max(64, math.min(1024, math.floor(tonumber(capture.size) or 256))),
-            keyColor = { keyColor[1], keyColor[2], keyColor[3] },
-            maxPerSession = capture.maxPerSession,
-            threshold = capture.matte.threshold,
-            open = capture.matte.open,
-            feather = capture.matte.feather
-        })
         TriggerClientEvent("illenium-appearance:client:thumbnailStudio", source, {
             token = token,
             scope = scope,
             perTexture = capture.perTexture == true,
-            keyColor = { keyColor[1], keyColor[2], keyColor[3] }
+            keyColor = { keyColor[1], keyColor[2], keyColor[3] },
+            -- nil: the client posts to http://<the server it is connected to>/<resource>/thumbs/upload
+            uploadUrl = type(capture.uploadUrl) == "string" and capture.uploadUrl ~= "" and capture.uploadUrl or nil,
+            uploadsInFlight = math.max(1, math.min(4, math.floor(tonumber(capture.uploadsInFlight) or 2)))
         })
     end)
 end

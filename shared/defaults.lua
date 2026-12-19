@@ -21,6 +21,7 @@ local defaults = {
         capture = {
             command = "appearancethumbs", size = 256, perTexture = false, keyColor = { 0, 177, 64 }, routingBucket = 9000, maxPerSession = 20000,
             matte = { threshold = 24, open = 1, feather = 1 }, body = "hidden", skinTone = 0, topArms = "none", headCollection = false, overlays = true,
+            uploadUrl = false, uploadsInFlight = 2, maxUploadMB = 48,
         },
     },
     CreatorDrafts = { enabled = true, menus = { creation = true, clothing = false, barber = false, surgeon = false, tattoo = false }, interval = 5, maxAge = 86400 },

@@ -1,0 +1,189 @@
+// Uploads of the thumbnail capture studio (README "Clothing thumbnails", docs/capture-studio.md). Screenshots never
+// travel over the game connection: screenshot-basic posts each frame over HTTP to this resource's handler
+// (POST /<resource>/thumbs/upload, server/thumbnails/capture.js). Every upload must carry the run's token (128-bit,
+// random, bound to the admin's server id, expiring), describe a shot that belongs to the run's plan (scope, genders,
+// slots) and be a PNG / JPEG / WebP below the size cap. Pure (no FiveM globals): tests/js loads it with Bun.
+// Exposed as globalThis.IlleniumThumbnailUpload.
+"use strict";
+
+(() => {
+    const crypto = require("crypto");
+    const Manifest = globalThis.IlleniumThumbnailManifest;
+
+    const IDLE_MS = 15 * 60 * 1000; // a run expires when nothing arrived for this long
+    const LIFETIME_MS = 12 * 60 * 60 * 1000; // and at the latest this long after it started
+    const UPLOAD_PATH = "/thumbs/upload";
+
+    const GARMENT_SLOTS = [
+        "component:1", "component:3", "component:4", "component:5", "component:6", "component:7", "component:8",
+        "component:9", "component:10", "component:11", "prop:0", "prop:1", "prop:2", "prop:6", "prop:7",
+    ];
+    const PED_SLOTS = ["component:2", "overlay:1", "overlay:2", "overlay:4", "overlay:5", "overlay:8", "overlay:10"];
+
+    /** What a run may upload: { genders: Set, slots: Set("kind:id") }, like the client's plan of the same scope */
+    function createPlan(scope, overlays) {
+        const genders = new Set(scope === "male" || scope === "female" ? [scope] : ["male", "female"]);
+        const single = /^(component|prop|overlay):(\d+)$/.exec(scope || "");
+        let slots;
+        if (single) {
+            const slot = `${single[1]}:${Number(single[2])}`;
+            slots = new Set(GARMENT_SLOTS.includes(slot) || PED_SLOTS.includes(slot) ? [slot] : []);
+        } else {
+            slots = new Set(overlays ? [...GARMENT_SLOTS, ...PED_SLOTS] : GARMENT_SLOTS);
+        }
+        return { genders, slots };
+    }
+
+    /** A new run for player `src`; returns the session (its `token` goes to that player only) */
+    function createSession(sessions, src, settings, now) {
+        for (const [token, session] of sessions) {
+            if (session.src === src) sessions.delete(token);
+        }
+        const token = crypto.randomBytes(16).toString("hex");
+        const session = {
+            token,
+            src,
+            settings,
+            plan: createPlan(settings.scope, settings.overlays),
+            started: now,
+            lastSeen: now,
+            seen: new Set(),
+            written: 0,
+            failed: 0,
+            sinceManifest: 0,
+            baselines: new Map(),
+            decoded: new Map(),
+        };
+        sessions.set(token, session);
+        return session;
+    }
+
+    function isExpired(session, now) {
+        return now - session.lastSeen > IDLE_MS || now - session.started > LIFETIME_MS;
+    }
+
+    const toInt = (value) => (value !== null && value !== undefined && /^\d{1,6}$/.test(value) ? Number(value) : undefined);
+
+    // The shot a query describes, in the form Manifest.validShot checks
+    function shotFromQuery(query) {
+        return {
+            mode: query.get("mode"),
+            baselineKey: query.get("baselineKey") ?? undefined,
+            gender: query.get("gender"),
+            kind: query.get("kind"),
+            id: toInt(query.get("id")),
+            drawable: toInt(query.get("drawable")),
+            texture: toInt(query.get("texture")),
+            collection: query.get("collection") ?? undefined,
+            localIndex: toInt(query.get("localIndex")),
+            canvas: query.has("canvas") ? Number(query.get("canvas")) : undefined,
+        };
+    }
+
+    // Whether a valid shot belongs to the run's plan
+    function inPlan(plan, shot) {
+        if (shot.mode === "baseline") {
+            const parts = shot.baselineKey.split(":");
+            return parts.length === 4 && plan.genders.has(parts[0]) && plan.slots.has(`${parts[1]}:${Number(parts[2])}`)
+                && /^(none|\d+_\d+)$/.test(parts[3]);
+        }
+        if (!plan.genders.has(shot.gender) || !plan.slots.has(`${shot.kind}:${shot.id}`)) return false;
+        if (shot.mode === "garment") {
+            return shot.baselineKey.startsWith(`${shot.gender}:${shot.kind}:${shot.id}:`);
+        }
+        return true;
+    }
+
+    const lower = (headers) => {
+        const out = {};
+        for (const [key, value] of Object.entries(headers || {})) out[key.toLowerCase()] = String(value);
+        return out;
+    };
+
+    /**
+     * Checks a request before its body is read: route, method, token, run expiry, plan membership, declared size.
+     * request = { method, path, headers }. Returns { status, error } or { session, shot }.
+     */
+    function admit(sessions, request, now) {
+        const url = new URL(request.path || "/", "http://local");
+        const path = url.pathname.replace(/^\/[^/]+(?=\/thumbs\/)/, "");
+        if (path !== UPLOAD_PATH) return { status: 404, error: "not_found" };
+        if (request.method !== "POST") return { status: 405, error: "method" };
+        const token = url.searchParams.get("token") || lower(request.headers)["x-illenium-token"];
+        const session = token ? sessions.get(token) : undefined;
+        if (!session) return { status: 403, error: "token" };
+        if (isExpired(session, now)) {
+            sessions.delete(token);
+            return { status: 403, error: "expired" };
+        }
+        const shot = Manifest.validShot(shotFromQuery(url.searchParams));
+        if (!shot) return { status: 400, error: "shot" };
+        if (!inPlan(session.plan, shot)) return { status: 403, error: "plan" };
+        if (shot.mode !== "baseline" && session.written >= session.settings.maxPerSession) return { status: 429, error: "limit" };
+        const declared = Number(lower(request.headers)["content-length"]);
+        if (declared > session.settings.maxUploadBytes) return { status: 413, error: "size" };
+        shot.canvas = Number(url.searchParams.get("canvas"));
+        session.lastSeen = now;
+        return { session, shot };
+    }
+
+    /** "png", "jpeg", "webp" or null, from the first bytes */
+    function imageType(bytes) {
+        if (bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return "png";
+        if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "jpeg";
+        if (bytes.length >= 12 && bytes.toString("latin1", 0, 4) === "RIFF" && bytes.toString("latin1", 8, 12) === "WEBP") return "webp";
+        return null;
+    }
+
+    /** The bytes of form field `field` in a multipart/form-data body, or null */
+    function multipartField(body, contentType, field) {
+        const match = /boundary=(?:"([^"]+)"|([^;]+))/i.exec(contentType || "");
+        if (!match) return null;
+        const boundary = Buffer.from(`--${(match[1] || match[2]).trim()}`, "latin1");
+        let start = body.indexOf(boundary);
+        while (start !== -1) {
+            const headerStart = start + boundary.length + 2; // CRLF
+            const headerEnd = body.indexOf("\r\n\r\n", headerStart, "latin1");
+            if (headerEnd === -1) return null;
+            const headers = body.toString("latin1", headerStart, headerEnd);
+            const next = body.indexOf(boundary, headerEnd + 4);
+            if (next === -1) return null;
+            const name = /name="([^"]*)"/i.exec(headers);
+            if (name && name[1] === field) return body.subarray(headerEnd + 4, next - 2); // without the CRLF before the boundary
+            start = next;
+        }
+        return null;
+    }
+
+    /**
+     * The uploaded image: multipart field "file" (screenshot-basic's requestScreenshotUpload) or the raw body.
+     * Returns { image, type } or { status, error }.
+     */
+    function readImage(body, headers, maxBytes) {
+        if (body.length > maxBytes) return { status: 413, error: "size" };
+        const contentType = lower(headers)["content-type"] || "";
+        const image = /^multipart\/form-data/i.test(contentType) ? multipartField(body, contentType, "file") : body;
+        if (!image || image.length === 0) return { status: 400, error: "no_image" };
+        const type = imageType(image);
+        if (!type) return { status: 415, error: "not_an_image" };
+        return { image, type };
+    }
+
+    /** Key of a piece shot, for refusing a second upload of the same image in one run */
+    function pieceKey(shot) {
+        return `${shot.gender}:${shot.kind}:${shot.id}:${shot.drawable}:${shot.texture}`;
+    }
+
+    globalThis.IlleniumThumbnailUpload = {
+        IDLE_MS,
+        LIFETIME_MS,
+        createPlan,
+        createSession,
+        isExpired,
+        admit,
+        imageType,
+        multipartField,
+        readImage,
+        pieceKey,
+    };
+})();

@@ -17,6 +17,13 @@ All notable changes to illenium-appearance are documented here. The format follo
 - Clothing items show their garment image in ox_inventory (`metadata.imageurl`, `Config.ClothingItems.itemImages`);
   pieces without an image keep the item's icon.
 
+### Fixed
+
+- `/appearancethumbs` no longer kicks the admin with "latent event packet overflow": frames are posted over HTTP to the
+  server (screenshot-basic upload, run token, plan and size checks) instead of latent net events, with at most
+  `capture.uploadsInFlight` uploads at once, one retry and a clear stop on repeated failures. The server's HTTP port must
+  be reachable from the admin's PC (or set `Config.Thumbnails.capture.uploadUrl`).
+
 ## [7.0.0-beta.1]
 
 Pre-release of the rewrite: the new core and the new Illume UI (one UI replacing the variants). Read

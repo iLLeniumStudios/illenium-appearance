@@ -6,14 +6,17 @@
 --   stand-in has no body meshes (components set to -1), so the inside of a garment shows instead of skin;
 --   hair and barber overlays: photographed on the head (kept on the ped, key colour removed), for barber / creator grids.
 -- X cancels; scope "missing" continues where a run stopped. Covers every drawable the client has, add-on packs included.
+-- Frames never travel over the game connection: screenshot-basic posts each one over HTTP to the server's upload route
+-- (server/thumbnails/capture.js) with the run's token; failed uploads are retried once, repeated failures stop the run.
 local client = client
 local settings = Config.Thumbnails.capture
 
 local STUDIO = vector3(-1600.0, -3200.0, 900.0) -- open sky over the sea, away from map geometry
 local STUDIO_HEADING = 180.0
-local MAX_PENDING_UPLOADS = 2
-local UPLOAD_BYTES_PER_SECOND = 4000000
 local SETTLE_MS = 150 -- after streaming finished, before the shot (cloth physics, LOD)
+local CAPTURE_FRAMES = 3 -- screenshot-basic grabs the frame on its next rendered frame; the scene must not change before
+local UPLOAD_TIMEOUT_MS = 60000
+local MAX_CONSECUTIVE_FAILURES = 5
 local CANCEL_CONTROL = 73 -- X
 local DEFAULT_MS_PER_GAME_MINUTE = 2000
 
@@ -80,11 +83,6 @@ local CAMERAS = {
 }
 
 local running = false
-local pendingUploads = 0
-
-RegisterNetEvent("illenium-appearance:client:thumbnailAck", function()
-    pendingUploads = math.max(0, pendingUploads - 1)
-end)
 
 local function rotateZ(vector, degrees)
     local radians = math.rad(degrees)
@@ -199,30 +197,112 @@ local function waitForStreaming(ped, kind, id, drawable, texture)
     Wait(SETTLE_MS)
 end
 
-local function takeScreenshot()
-    local p = promise.new()
-    exports["screenshot-basic"]:requestScreenshot({ encoding = "png" }, function(data)
-        p:resolve(data)
+-- Uploads. A run: { base, limit, inFlight = { upload }, retries = { piece }, shots, failed, consecutive, lastError,
+-- aborted, isCancelled }. An upload: { done, ok, error, started, piece? }.
+
+---Where frames go: the configured URL, else the HTTP endpoint of the server this client is connected to
+local function uploadBase(plan)
+    return plan.uploadUrl or ("http://%s/%s/thumbs/upload"):format(GetCurrentServerEndpoint(), GetCurrentResourceName())
+end
+
+-- Integers as integers in the query (upload.js only reads digits)
+local function queryFields(fields)
+    local out = {}
+    for key, value in pairs(fields) do
+        out[key] = math.type(value) == "float" and math.tointeger(value) or value
+    end
+    return out
+end
+
+-- Asks screenshot-basic to grab the screen and post it; returns once the frame is grabbed (the upload continues)
+local function startUpload(run, fields)
+    local upload = { done = false, started = GetGameTimer() }
+    exports["screenshot-basic"]:requestScreenshotUpload(Thumbnails.UploadUrl(run.base, queryFields(fields)), "file", { encoding = "png", headers = {} }, function(body)
+        local ok, answer = pcall(json.decode, type(body) == "string" and body or "")
+        upload.ok = ok and type(answer) == "table" and answer.ok == true
+        upload.error = ok and type(answer) == "table" and answer.error or ("bad answer: " .. tostring(body):sub(1, 80))
+        upload.done = true
     end)
-    return Citizen.Await(p)
+    for _ = 1, CAPTURE_FRAMES do
+        Wait(0)
+    end
+    return upload
 end
 
-local function waitForUploads(limit, isCancelled)
-    while pendingUploads >= limit and not isCancelled() do
+-- screenshot-basic never calls back when the request itself fails (server unreachable, blocked): time it out
+local function isFinished(upload)
+    if not upload.done and GetGameTimer() - upload.started > UPLOAD_TIMEOUT_MS then
+        upload.done, upload.ok, upload.error = true, false, "timeout (is the server's HTTP port reachable? Config.Thumbnails.capture.uploadUrl)"
+    end
+    return upload.done
+end
+
+local function noteFailure(run, upload)
+    run.consecutive = run.consecutive + 1
+    run.lastError = upload.error
+    if run.consecutive >= MAX_CONSECUTIVE_FAILURES then
+        run.aborted = upload.error
+    end
+end
+
+-- Collects finished uploads: successes count, a piece's first failure is queued for one retry
+local function collect(run)
+    local still = {}
+    for _, upload in ipairs(run.inFlight) do
+        if isFinished(upload) then
+            if upload.ok then
+                run.shots = run.shots + 1
+                run.consecutive = 0
+            else
+                noteFailure(run, upload)
+                if upload.piece and not upload.piece.retried then
+                    upload.piece.retried = true
+                    run.retries[#run.retries + 1] = upload.piece
+                else
+                    run.failed = run.failed + 1
+                end
+            end
+        else
+            still[#still + 1] = upload
+        end
+    end
+    run.inFlight = still
+end
+
+local function isStopped(run)
+    return run.aborted ~= nil or run.isCancelled()
+end
+
+-- Waits until fewer than `limit` uploads are in flight (limit 1: all done)
+local function waitForSlot(run, limit)
+    collect(run)
+    while #run.inFlight >= limit and not isStopped(run) do
         Wait(50)
+        collect(run)
     end
 end
 
--- Sends a frame (screenshot taken now); false when the screenshot failed
-local function send(payload)
-    local image = takeScreenshot()
-    if type(image) ~= "string" or image == "" then
-        return false
+-- Uploads a baseline and waits for its answer (its pieces need it on the server); one retry, then the run stops
+local function sendBaseline(run, fields)
+    waitForSlot(run, 1)
+    for attempt = 1, 2 do
+        if isStopped(run) then
+            return false
+        end
+        local upload = startUpload(run, fields)
+        while not isFinished(upload) do
+            Wait(50)
+        end
+        if upload.ok then
+            run.consecutive = 0
+            return true
+        end
+        noteFailure(run, upload)
+        if attempt == 2 then
+            run.aborted = run.aborted or upload.error
+        end
     end
-    payload.image = image
-    pendingUploads = pendingUploads + 1
-    TriggerLatentServerEvent("illenium-appearance:server:thumbnailShot", UPLOAD_BYTES_PER_SECOND, payload)
-    return true
+    return false
 end
 
 local function slotCount(ped, kind, id)
@@ -333,10 +413,93 @@ local function restore()
     SetEntityInvincible(state.playerPed, false)
 end
 
+-- Dresses the stand-in for one piece and points the camera; returns the upload fields, or nil when the run stopped
+-- (a garment's baseline is uploaded first when its key is new). piece = { gender, slot, drawable, texture }.
+local function preparePiece(run, ctx, piece)
+    local ped, gender, slot, drawable, texture = ctx.ped, piece.gender, piece.slot, piece.drawable, piece.texture
+    local kind, id = slot.kind, slot.id
+    local collection, localIndex
+    if kind ~= "overlay" then
+        collection, localIndex = client.getCollectionData(ped, id, drawable, kind == "prop")
+    end
+    local fields = {
+        token = ctx.token,
+        gender = gender,
+        kind = kind,
+        id = id,
+        drawable = drawable,
+        texture = texture,
+        collection = collection ~= "" and collection or nil,
+        localIndex = collection ~= "" and localIndex or nil,
+    }
+    if isGarment(slot) then
+        local baselineArms, shotArms = armsFor(ped, gender, slot, drawable, texture)
+        local key = ("%s:%s:%d:%s"):format(gender, kind, id, armsKey(baselineArms))
+        dress(ped, gender, ctx.body, baselineArms)
+        Wait(SETTLE_MS)
+        ctx.views[key] = ctx.views[key] or cameraFor(ped, kind, id)
+        applyCamera(ctx.cam, ctx.views[key])
+        if not ctx.baselines[key] then
+            Wait(0)
+            if not sendBaseline(run, { token = ctx.token, mode = "baseline", baselineKey = key }) then
+                return
+            end
+            ctx.baselines[key] = true
+        end
+        -- Gloves are the piece itself (streamed below); tops may bring their arms
+        if shotArms and not (kind == "component" and id == 3) then
+            SetPedComponentVariation(ped, 3, shotArms.drawable, shotArms.texture, 0)
+        end
+        waitForStreaming(ped, kind, id, drawable, texture)
+        fields.mode, fields.baselineKey, fields.canvas = "garment", key, ctx.views[key].canvas
+    else
+        dress(ped, gender, "skin", nil)
+        if kind == "overlay" then
+            SetPedHeadOverlay(ped, id, drawable, 1.0)
+            if slot.colorType > 0 then
+                SetPedHeadOverlayColor(ped, id, slot.colorType, PED_COLORS.overlay, PED_COLORS.overlay)
+            end
+            Wait(SETTLE_MS)
+        else
+            waitForStreaming(ped, kind, id, drawable, texture)
+            SetPedHairColor(ped, PED_COLORS.hair, PED_COLORS.hair)
+        end
+        local viewKey = ("%s:%s:%d"):format(gender, kind, id)
+        ctx.views[viewKey] = ctx.views[viewKey] or cameraFor(ped, kind, id)
+        applyCamera(ctx.cam, ctx.views[viewKey])
+        fields.mode = "ped"
+    end
+    Wait(0)
+    return fields
+end
+
+local function shootPiece(run, ctx, piece)
+    local fields = preparePiece(run, ctx, piece)
+    if not fields or isStopped(run) then
+        return
+    end
+    waitForSlot(run, run.limit)
+    if isStopped(run) then
+        return
+    end
+    local upload = startUpload(run, fields)
+    upload.piece = piece
+    run.inFlight[#run.inFlight + 1] = upload
+end
+
 local function capture(plan)
     local cancelled = false
     local function isCancelled() return cancelled end
-    local shots, failed = 0, 0
+    local run = {
+        base = uploadBase(plan),
+        limit = plan.uploadsInFlight or 2,
+        inFlight = {},
+        retries = {},
+        shots = 0,
+        failed = 0,
+        consecutive = 0,
+        isCancelled = isCancelled,
+    }
     frame.key = plan.keyColor
     local manifest = plan.scope == "missing" and Thumbnails.Decode(LoadResourceFile(GetCurrentResourceName(), Thumbnails.MANIFEST_FILE)) or nil
 
@@ -387,104 +550,65 @@ local function capture(plan)
         local skin = math.floor(tonumber(settings.skinTone) or 0)
         SetPedHeadBlendData(ped, 0, 0, 0, skin, skin, 0, 0.0, 1.0, 0.0, false)
         local index = manifest and Thumbnails.Index(manifest, gender)
-        local baselines, views = {}, {} -- baseline keys sent this run; camera per slot
+        -- baselines: keys sent this run; views: the camera of each slot / baseline key
+        local ctx = { ped = ped, cam = cam, token = plan.token, body = body, baselines = {}, views = {} }
 
         for _, slot in ipairs(plannedSlots(plan.scope)) do
-            if cancelled then break end
-            local kind, id, garment = slot.kind, slot.id, isGarment(slot)
+            if isStopped(run) then break end
+            local kind, id = slot.kind, slot.id
             local count = slotCount(ped, kind, id)
             for drawable = 0, count - 1 do
-                if cancelled then break end
+                if isStopped(run) then break end
                 local textures = plan.perTexture and textureCount(ped, kind, id, drawable) or 1
                 for texture = 0, math.max(textures, 1) - 1 do
-                    if cancelled then break end
+                    if isStopped(run) then break end
                     if not isCaptured(index, kind, id, drawable, texture) then
-                        local collection, localIndex
-                        if kind ~= "overlay" then
-                            collection, localIndex = client.getCollectionData(ped, id, drawable, kind == "prop")
-                        end
-                        local payload = {
-                            token = plan.token,
-                            gender = gender,
-                            kind = kind,
-                            id = id,
-                            drawable = drawable,
-                            texture = texture,
-                            collection = collection ~= "" and collection or nil,
-                            localIndex = collection ~= "" and localIndex or nil,
-                        }
-                        lib.showTextUI(string.format(_L("thumbnails.progress"), gender, kind, id, drawable, count - 1, shots))
-                        if garment then
-                            local baselineArms, shotArms = armsFor(ped, gender, slot, drawable, texture)
-                            local key = ("%s:%s:%d:%s"):format(gender, kind, id, armsKey(baselineArms))
-                            dress(ped, gender, body, baselineArms)
-                            Wait(SETTLE_MS)
-                            views[key] = views[key] or cameraFor(ped, kind, id)
-                            applyCamera(cam, views[key])
-                            if not baselines[key] then
-                                -- The baseline must be on the server before its first piece
-                                waitForUploads(1, isCancelled)
-                                Wait(0)
-                                if not send({ token = plan.token, mode = "baseline", baselineKey = key }) then
-                                    failed = failed + 1
-                                    goto continue
-                                end
-                                baselines[key] = true
-                                waitForUploads(1, isCancelled)
-                            end
-                            -- Gloves are the piece itself (streamed below); tops may bring their arms
-                            if shotArms and not (kind == "component" and id == 3) then
-                                SetPedComponentVariation(ped, 3, shotArms.drawable, shotArms.texture, 0)
-                            end
-                            waitForStreaming(ped, kind, id, drawable, texture)
-                            payload.mode, payload.baselineKey, payload.canvas = "garment", key, views[key].canvas
-                        else
-                            dress(ped, gender, "skin", nil)
-                            if kind == "overlay" then
-                                SetPedHeadOverlay(ped, id, drawable, 1.0)
-                                if slot.colorType > 0 then
-                                    SetPedHeadOverlayColor(ped, id, slot.colorType, PED_COLORS.overlay, PED_COLORS.overlay)
-                                end
-                                Wait(SETTLE_MS)
-                            else
-                                waitForStreaming(ped, kind, id, drawable, texture)
-                                SetPedHairColor(ped, PED_COLORS.hair, PED_COLORS.hair)
-                            end
-                            local viewKey = ("%s:%s:%d"):format(gender, kind, id)
-                            views[viewKey] = views[viewKey] or cameraFor(ped, kind, id)
-                            applyCamera(cam, views[viewKey])
-                            payload.mode = "ped"
-                        end
-                        Wait(0)
-                        waitForUploads(MAX_PENDING_UPLOADS, isCancelled)
-                        if send(payload) then
-                            shots = shots + 1
-                        else
-                            failed = failed + 1
-                        end
+                        lib.showTextUI(string.format(_L("thumbnails.progress"), gender, kind, id, drawable, count - 1, run.shots))
+                        shootPiece(run, ctx, { gender = gender, slot = slot, drawable = drawable, texture = texture })
                     end
-                    ::continue::
                 end
             end
+            -- The slot's failed pieces get one more try, while the slot's baselines are still on the server
+            waitForSlot(run, 1)
+            local retries = run.retries
+            run.retries = {}
+            for _, piece in ipairs(retries) do
+                if isStopped(run) then break end
+                shootPiece(run, ctx, piece)
+            end
+            waitForSlot(run, 1)
+            run.failed = run.failed + #run.retries
+            run.retries = {}
         end
         DeleteEntity(ped)
         studio.ped, frame.ped = nil, nil
     end
 
-    -- Let the last uploads arrive before the server closes the session
-    local deadline = GetGameTimer() + 30000
-    while pendingUploads > 0 and GetGameTimer() < deadline do
-        Wait(100)
+    -- Let the last uploads finish before the server closes the run
+    while #run.inFlight > 0 do
+        Wait(50)
+        collect(run)
     end
+    run.failed = run.failed + #run.retries
 
     restore()
     TriggerServerEvent("illenium-appearance:server:thumbnailStudioEnd", plan.token)
+    local description
+    if run.aborted then
+        description = string.format(_L("thumbnails.failedUploads"), run.shots, tostring(run.aborted))
+    else
+        description = string.format(_L(cancelled and "thumbnails.cancelled" or "thumbnails.done"), run.shots, run.failed)
+    end
     lib.notify({
         title = _L("thumbnails.title"),
-        description = string.format(_L(cancelled and "thumbnails.cancelled" or "thumbnails.done"), shots, failed),
-        type = cancelled and "inform" or "success",
-        position = Config.NotifyOptions.position
+        description = description,
+        type = run.aborted and "error" or (cancelled and "inform" or "success"),
+        position = Config.NotifyOptions.position,
+        duration = run.aborted and 15000 or nil
     })
+    if run.aborted then
+        print(("^1[illenium-appearance] Thumbnail capture stopped after repeated upload failures (%s). Upload URL: %s^0"):format(tostring(run.aborted), run.base))
+    end
 end
 
 RegisterNetEvent("illenium-appearance:client:thumbnailStudio", function(plan)
@@ -495,7 +619,6 @@ RegisterNetEvent("illenium-appearance:client:thumbnailStudio", function(plan)
         return
     end
     running = true
-    pendingUploads = 0
     local ok, err = pcall(capture, plan)
     if not ok then
         restore()

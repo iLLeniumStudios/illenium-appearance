@@ -976,6 +976,7 @@ Locales["zh-CN"] = {
         badScope = "Unknown scope: use missing, all, male, female, component:<id> or prop:<id>",
         running = "A capture is already running",
         noScreenshot = "screenshot-basic is not started",
+        failedUploads = "Stopped after %d images: the uploads keep failing (%s). Check that the server's HTTP port is reachable or set Config.Thumbnails.capture.uploadUrl.",
         progress = "Capturing %s %s %d: %d / %d (%d sent) - X to stop",
         done = "%d images captured (%d failed). Restart the resource to use them.",
         cancelled = "Stopped after %d images (%d failed). Run it again with \"missing\" to continue."

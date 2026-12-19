@@ -108,6 +108,29 @@ function Thumbnails.Path(gender, kind, id, drawable, texture, format)
     return ("thumbnails/%s/%s/%d/%d_%d.%s"):format(gender, kind, id, drawable, texture, format or "png")
 end
 
+local function encodeQueryValue(value)
+    return (tostring(value):gsub("[^%w%-%._~]", function(char)
+        return ("%%%02X"):format(char:byte())
+    end))
+end
+
+---The capture studio's upload URL for one frame: `base` plus the frame's fields as a query string (keys sorted, values
+---percent-encoded, nil fields left out). server/thumbnails/upload.js reads them back.
+function Thumbnails.UploadUrl(base, fields)
+    local keys = {}
+    for key, value in pairs(fields) do
+        if value ~= nil then
+            keys[#keys + 1] = key
+        end
+    end
+    table.sort(keys)
+    local parts = {}
+    for i = 1, #keys do
+        parts[i] = encodeQueryValue(keys[i]) .. "=" .. encodeQueryValue(fields[keys[i]])
+    end
+    return base .. (base:find("?", 1, true) and "&" or "?") .. table.concat(parts, "&")
+end
+
 ---nui:// URL of the garment image of a piece ({ model, kind, id, drawable, texture, collection?, localIndex? }) for
 ---inventory item metadata (ox_inventory `imageurl`), or nil when there is none. indexes: { [gender] = Thumbnails.Index }.
 function Thumbnails.GarmentUrl(resource, indexes, format, piece)

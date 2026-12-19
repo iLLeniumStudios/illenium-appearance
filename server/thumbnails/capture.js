@@ -1,11 +1,13 @@
-// Thumbnail capture studio, server side of the images (README "Clothing thumbnails"). server/thumbnails.lua owns the
-// command, the permission and the session (routing bucket); it announces sessions here with the local event
-// illenium-appearance:thumbnails:session. Frames arrive as latent net events from the session's player only:
-//   mode "baseline": the slot's frame without the piece (same ped, pose, camera, light, arms), kept in memory per key;
+// Thumbnail capture studio, server side of the images (README "Clothing thumbnails", docs/capture-studio.md).
+// server/thumbnails.lua owns the command and the routing bucket and opens a run with the export
+// createThumbnailSession(src, settings) -> token. The client then has screenshot-basic post every frame over HTTP to
+//   POST /<resource>/thumbs/upload?token=…&mode=…&gender=…&kind=…&id=…&drawable=…&texture=…[&baselineKey&canvas&collection&localIndex]
+// (server/thumbnails/upload.js checks token, plan, size and type). Frames:
+//   mode "baseline": the slot's frame without the piece (same ped, pose, camera, light, arms), kept per key;
 //   mode "garment": a frame wearing the piece, difference-matted against its baseline, placed on the slot's canvas;
 //   mode "ped": hair and head overlays, kept on the head (key colour removed).
 // Images go to thumbnails/<gender>/<kind>/<id>/<drawable>_<texture>.png and thumbnails/manifest.json lists them
-// (server/thumbnails/manifest.js), merged with earlier sessions.
+// (server/thumbnails/manifest.js), merged with earlier runs. Answers are JSON { ok, error? } with CORS for the NUI page.
 "use strict";
 
 (() => {
@@ -13,15 +15,16 @@
     const path = require("path");
     const Image = globalThis.IlleniumThumbnailImage;
     const Manifest = globalThis.IlleniumThumbnailManifest;
+    const Upload = globalThis.IlleniumThumbnailUpload;
 
     const RESOURCE = GetCurrentResourceName();
     const ROOT = GetResourcePath(RESOURCE);
     const MANIFEST = path.join(ROOT, "thumbnails", "manifest.json");
     const MANIFEST_WRITE_EVERY = 25;
-    const MAX_BASELINES = 512; // baseline frames kept per session as PNG (mostly backdrop: small)
-    const DECODED_BASELINES = 4; // of which decoded (~8 MB each at 1080p)
+    const MAX_BASELINES = 512; // baseline frames kept per run as PNG (mostly backdrop: small)
+    const DECODED_BASELINES = 4; // of which decoded (~25 MB each at 3840x1600)
 
-    const sessions = new Map(); // [src] = { token, settings, written, failed, sinceManifest, baselines: Map }
+    const sessions = new Map(); // [token] = session (upload.js createSession)
     let manifest = null;
 
     function loadManifest() {
@@ -45,19 +48,27 @@
         fs.writeFileSync(MANIFEST, JSON.stringify(data));
     }
 
-    const clampCanvas = (value) => (typeof value === "number" && value >= 0.05 && value <= 1 ? value : 0.6);
+    function findSession(src) {
+        for (const session of sessions.values()) {
+            if (session.src === String(src)) return session;
+        }
+    }
 
-    on("illenium-appearance:thumbnails:session", (src, token, settings) => {
-        sessions.set(String(src), { token, settings, written: 0, failed: 0, sinceManifest: 0, baselines: new Map(), decoded: new Map() });
+    // A run for player `src` (called by server/thumbnails.lua); returns the token only that player gets
+    exports("createThumbnailSession", (src, settings) => {
+        return Upload.createSession(sessions, String(src), settings, Date.now()).token;
     });
 
-    on("illenium-appearance:thumbnails:sessionEnd", (src) => {
-        const session = sessions.get(String(src));
+    function endSession(src) {
+        const session = findSession(src);
         if (!session) return;
-        sessions.delete(String(src));
+        sessions.delete(session.token);
         if (session.written > 0) writeManifest(session.settings.size);
         console.log(`[illenium-appearance] Thumbnail capture by player ${src}: ${session.written} images written, ${session.failed} failed. Restart the resource so FiveM serves the new images.`);
-    });
+    }
+
+    on("illenium-appearance:thumbnails:sessionEnd", endSession);
+    on("playerDropped", () => endSession(global.source));
 
     // A baseline frame decoded, the most recently used ones kept decoded
     function getBaseline(session, key) {
@@ -79,6 +90,7 @@
         fs.mkdirSync(path.dirname(file), { recursive: true });
         fs.writeFileSync(file, output);
         Manifest.record(loadManifest(), shot);
+        session.seen.add(Upload.pieceKey(shot));
         session.written++;
         if (++session.sinceManifest >= MANIFEST_WRITE_EVERY) {
             session.sinceManifest = 0;
@@ -86,64 +98,67 @@
         }
     }
 
-    onNet("illenium-appearance:server:thumbnailShot", (payload) => {
-        const src = String(global.source);
-        const session = sessions.get(src);
-        const ack = (ok) => emitNet("illenium-appearance:client:thumbnailAck", src, ok);
-        if (!session || !payload || payload.token !== session.token) return;
-        if (session.written >= session.settings.maxPerSession) {
-            ack(false);
-            return;
-        }
-        const shot = Manifest.validShot(payload);
-        const png = shot && Image.fromDataUri(payload.image);
-        if (!png) {
-            session.failed++;
-            ack(false);
-            return;
-        }
+    // { status, ok, error? } for an admitted shot and its image
+    function processShot(session, shot, image, type) {
+        if (type !== "png") return { status: 415, error: "png_only" };
         const { settings } = session;
-        try {
-            if (shot.mode === "baseline") {
-                const baselines = session.baselines;
-                Image.decodePng(png); // refuse a broken frame now, not at its first piece
-                baselines.delete(shot.baselineKey);
-                baselines.set(shot.baselineKey, png);
-                session.decoded.delete(shot.baselineKey);
-                while (baselines.size > MAX_BASELINES) baselines.delete(baselines.keys().next().value);
-                ack(true);
-                return;
-            }
-            let output;
-            if (shot.mode === "garment") {
-                const baseline = getBaseline(session, shot.baselineKey);
-                if (!baseline) throw new Error(`no baseline ${shot.baselineKey}`);
-                output = Image.processGarment(baseline, png, {
-                    size: settings.size,
-                    canvas: clampCanvas(payload.canvas),
-                    threshold: settings.threshold,
-                    open: settings.open,
-                    feather: settings.feather,
-                });
-            } else {
-                output = Image.processShot(png, { key: settings.keyColor, size: settings.size, tolerance: 90, softness: 60 });
-            }
-            if (!output) {
-                session.failed++;
-                ack(false);
-                return;
-            }
-            store(session, shot, output);
-            ack(true);
-        } catch (error) {
-            session.failed++;
-            console.log(`[illenium-appearance] Thumbnail ${shot.mode} ${shot.gender ?? ""} ${shot.kind ?? ""} ${shot.id ?? ""}/${shot.drawable ?? ""} failed: ${error.message}`);
-            ack(false);
+        if (shot.mode === "baseline") {
+            Image.decodePng(image); // refuse a broken frame now, not at its first piece
+            session.baselines.delete(shot.baselineKey);
+            session.baselines.set(shot.baselineKey, Buffer.from(image));
+            session.decoded.delete(shot.baselineKey);
+            while (session.baselines.size > MAX_BASELINES) session.baselines.delete(session.baselines.keys().next().value);
+            return { status: 200 };
         }
-    });
+        if (session.seen.has(Upload.pieceKey(shot))) return { status: 409, error: "duplicate" };
+        let output;
+        if (shot.mode === "garment") {
+            const baseline = getBaseline(session, shot.baselineKey);
+            if (!baseline) return { status: 409, error: "no_baseline" };
+            output = Image.processGarment(baseline, image, {
+                size: settings.size,
+                canvas: shot.canvas >= 0.05 && shot.canvas <= 1 ? shot.canvas : 0.6,
+                threshold: settings.threshold,
+                open: settings.open,
+                feather: settings.feather,
+            });
+        } else {
+            output = Image.processShot(image, { key: settings.keyColor, size: settings.size, tolerance: 90, softness: 60 });
+        }
+        if (!output) return { status: 422, error: "empty" };
+        store(session, shot, output);
+        return { status: 200 };
+    }
 
-    on("playerDropped", () => {
-        const src = String(global.source);
-        if (sessions.has(src)) emit("illenium-appearance:thumbnails:sessionEnd", src);
+    const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type, X-Illenium-Token" };
+
+    SetHttpHandler((req, res) => {
+        const reply = (status, error) => {
+            res.writeHead(status, { ...CORS, "Content-Type": "application/json" });
+            res.send(JSON.stringify(error ? { ok: false, error } : { ok: true }));
+        };
+        if (req.method === "OPTIONS") {
+            res.writeHead(204, CORS);
+            res.send("");
+            return;
+        }
+        const admitted = Upload.admit(sessions, { method: req.method, path: req.path, headers: req.headers }, Date.now());
+        if (admitted.error) {
+            reply(admitted.status, admitted.error);
+            return;
+        }
+        const { session, shot } = admitted;
+        req.setDataHandler((data) => {
+            let result;
+            try {
+                const read = Upload.readImage(Buffer.from(data), req.headers, session.settings.maxUploadBytes);
+                result = read.error ? read : processShot(session, shot, read.image, read.type);
+            } catch (error) {
+                console.log(`[illenium-appearance] Thumbnail ${shot.mode} ${shot.baselineKey ?? `${shot.gender} ${shot.kind} ${shot.id}/${shot.drawable}`} failed: ${error.message}`);
+                result = { status: 500, error: "processing" };
+            }
+            if (result.error && shot.mode !== "baseline") session.failed++;
+            reply(result.status, result.error);
+        }, "binary");
     });
 })();

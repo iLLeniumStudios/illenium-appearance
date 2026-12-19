@@ -88,6 +88,7 @@ server_scripts {
   "server/thumbnails.lua",
   "server/thumbnails/image.js",
   "server/thumbnails/manifest.js",
+  "server/thumbnails/upload.js",
   "server/thumbnails/capture.js",
   "server/discord.lua",
   "server/permissions.lua",

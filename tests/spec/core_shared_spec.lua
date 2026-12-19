@@ -90,6 +90,16 @@ describe("Thumbnails", function()
         assert.is_nil((env.Thumbnails.Decode("nope")))
     end)
 
+    it("build capture upload URLs with sorted, percent-encoded fields and no nil fields", function()
+        local url = env.Thumbnails.UploadUrl("http://127.0.0.1:30120/illenium-appearance/thumbs/upload", {
+            token = "abc", mode = "garment", baselineKey = "male:component:11:none", gender = "male", kind = "component",
+            id = 11, drawable = 5, texture = 0, canvas = 0.8, collection = "my pack&co", localIndex = nil,
+        })
+        assert.are.equal("http://127.0.0.1:30120/illenium-appearance/thumbs/upload?baselineKey=male%3Acomponent%3A11%3Anone"
+            .. "&canvas=0.8&collection=my%20pack%26co&drawable=5&gender=male&id=11&kind=component&mode=garment&texture=0&token=abc", url)
+        assert.are.equal("https://x.users.cfx.re/r/thumbs/upload?a=1&b=2", env.Thumbnails.UploadUrl("https://x.users.cfx.re/r/thumbs/upload?a=1", { b = 2 }))
+    end)
+
     it("tell garments from on-head images and index head overlays", function()
         assert.are.equal("garment", env.Thumbnails.Find(index, "component", 11, 5).mode)
         assert.are.equal("ped", env.Thumbnails.Find(index, "component", 2, 7).mode)

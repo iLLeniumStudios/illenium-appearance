@@ -70,6 +70,34 @@ Hair styles (component 2) and the barber overlays (beard, eyebrows, makeup, blus
 on a head: they are photographed on the light-skinned stand-in, head- or chest-framed, keyed on the backdrop colour and
 trimmed. The manifest marks them `k = "ped"`; garments are `k = "garment"`. Only garments become item images.
 
+## Uploads (HTTP, not the game connection)
+
+Full-screen PNG frames (5-15 MB at 3840x1600) are far too large for latent net events: sending them that way overflowed
+the client's latent event buffer and kicked the admin. Frames therefore go over HTTP:
+
+- `/appearancethumbs` makes `server/thumbnails/capture.js` open a **run**: a random 128-bit token bound to the admin's
+  server id, the run's **plan** (genders and slots of the scope, the same plan the client follows) and limits. The run
+  expires 15 minutes after its last upload or 12 hours after it started, and ends when the client finishes, cancels or
+  leaves; a new run of the same admin replaces the old one.
+- The client calls screenshot-basic's `requestScreenshotUpload(url, "file", { encoding = "png" }, cb)`. The URL is
+  `Config.Thumbnails.capture.uploadUrl` or `http://<GetCurrentServerEndpoint()>/illenium-appearance/thumbs/upload`
+  (screenshot-basic's own server uploads use the same endpoint), with the token and the frame's fields in the query:
+  `token, mode (baseline | garment | ped), baselineKey, gender, kind, id, drawable, texture, canvas, collection, localIndex`
+  (`Thumbnails.UploadUrl` in `shared/thumbnails.lua`).
+- The handler (`SetHttpHandler`, checks in `server/thumbnails/upload.js`) answers `403` without a valid token or for a
+  frame outside the plan, `400` for malformed fields, `413` above `capture.maxUploadMB` (declared length and body),
+  `415` unless the body (multipart field `file` or raw) starts with PNG / JPEG / WebP magic bytes (only PNG is
+  processed), `409` for a piece already written in the run or a garment without its baseline, `429` past
+  `maxPerSession`. Answers are JSON `{ ok, error? }` with CORS headers for the NUI page.
+- Back-pressure: at most `capture.uploadsInFlight` (default 2) uploads at once; the client waits a few frames after each
+  request so screenshot-basic has grabbed the frame before the scene changes. A baseline is awaited before its pieces
+  (one retry, then the run stops); a failed piece is retried once at the end of its slot; five failures in a row stop the
+  run with a message naming the error (an upload that never answers times out after 60 s: screenshot-basic does not call
+  back when the request itself fails). Nothing is ever kicked.
+- Reachability: the admin's PC must reach the server's HTTP port (the game port). On a LAN or localhost dev server that
+  is given. Behind a proxy (or when the NUI page refuses plain `http://` as mixed content), set `uploadUrl` to an HTTPS
+  address that reaches the same handler, e.g. the server's cfx.re URL `https://<web_baseUrl>/illenium-appearance/thumbs/upload`.
+
 ## Manifest (version 2)
 
 `thumbnails/manifest.json`: `items[gender][kind][id][drawable] = { t = textures, k = "garment" | "ped", c, l }`, kinds
@@ -124,3 +152,5 @@ Capture the same slots three ways and compare the item icons: `body = "hidden"` 
 - the per-slot cameras and canvases (`CAMERAS` in `client/thumbstudio.lua`) for every slot, hair and overlays;
 - gloves with and without `Config.GloveArms` entries; watches and bracelets without arms;
 - speed: one baseline per slot, then one screenshot per piece (screenshot-basic and the upload dominate).
+- uploads: that the NUI page posts to the server's `http://` endpoint (no CORS or mixed-content block) and that
+  `CAPTURE_FRAMES` (3 frames) is enough for screenshot-basic to grab the frame before the next piece is put on.
