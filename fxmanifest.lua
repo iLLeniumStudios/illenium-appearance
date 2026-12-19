@@ -36,6 +36,7 @@ client_scripts {
   "client/management/qb.lua",
   "client/management/qbx.lua",
   "client/management/esx.lua",
+  "client/management/ox.lua",
   "client/radial/radial.lua",
   "client/radial/qb.lua",
   "client/radial/ox.lua",

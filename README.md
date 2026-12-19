@@ -84,7 +84,8 @@ provides { "esx_skin", "skinchanger" }
 ### ox_core
 
 - Group types `job` and `gang` map to jobs and gangs; "on duty" means the job is the player's active group.
-- Boss = highest grade of the group, or any grade granted the `manageOutfits` group permission (`exports.ox_core:SetGroupPermission(group, grade, "manageOutfits", "allow")`). Bosses manage job outfits with `/bossmanagedoutfits` (as on ESX).
+- Boss = highest grade of the group, or any grade granted the `manageOutfits` group permission (`exports.ox_core:SetGroupPermission(group, grade, "manageOutfits", "allow")`; illenium-jobs grants it to the grades it marks as boss). Bosses manage job outfits with `/bossmanagedoutfits` (as on ESX).
+- Boss menu: with `Config.BossManagedOutfits`, the job and gang outfit management items are added to the boss menu of `Config.OxManagementResource` (default `illenium-jobs`), and the outfit menu's back button returns to it. Any resource with qbx_management's client exports works: `AddBossMenuItem(item)` / `AddGangMenuItem(item)` (ox_lib context options; return an id), `RemoveBossMenuItem(id)` / `RemoveGangMenuItem(id)` and `OpenBossMenu("job" | "gang")`. The items are added again when that resource restarts.
 - Shop prices are charged in the ox_inventory `money` item.
 - Character IDs in allow-lists and blacklists (`citizenid` fields) are compared as strings.
 
@@ -278,6 +279,18 @@ While a required appearance is set:
 - Shops, the ped menu, outfits and job outfits do not open or apply ("Appearance locked"). Character creation still opens.
 - `/reloadskin`, character load and `setPlayerAppearance` put the saved appearance back with the required pieces on top. Persisted uniforms are not reapplied.
 - It ends when cleared with `nil`, when the player switches to another character or leaves, or when `illenium-appearance` restarts. After a restart, set it again from your resource.
+
+### Character creation (character selection resources)
+
+On ox_core, the creation editor (mandatory, no exit) opens by itself when a character loads (`ox:playerLoaded`) without a saved appearance: a new character, and also one whose creation was left before the editor saved (the player quit or crashed during a character selection's creation step). Other characters load their saved look.
+
+A character selection resource needs no call of its own: put the player ped where the editor should show it, then wait for the editor to close and continue (starter pack, spawn choice):
+
+```lua
+AddEventHandler("illenium-appearance:client:customizationEnded", function(saved)
+    -- saved = true once the creation editor saved; the look reaches the server just after this event
+end)
+```
 
 ### Shop purchase events
 

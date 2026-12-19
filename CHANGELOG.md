@@ -5,6 +5,16 @@ All notable changes to illenium-appearance are documented here. The format follo
 
 ## [Unreleased]
 
+### Added
+
+- ox_core: boss-managed outfits in the boss menu of `Config.OxManagementResource` (default `illenium-jobs`, any
+  resource with qbx_management's menu item exports), with a back button to that menu.
+
+### Fixed
+
+- ox_core: a character loaded without a saved appearance (its creation was left before the editor saved) now gets the
+  creation editor instead of the default ped.
+
 ## [6.0.1] - 2026-12-19
 
 ### Fixed

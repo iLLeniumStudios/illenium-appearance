@@ -44,6 +44,7 @@ local defaults = {
         }
     },
     PedMenuEditWindow = 600,
+    OxManagementResource = "illenium-jobs",
     EnablePedsInClothingShops = false,
     AutoArms = true,
     AutoArmsOverrides = { male = {}, female = {} },

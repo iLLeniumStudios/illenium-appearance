@@ -117,6 +117,9 @@ Config.PersistUniforms = false -- Keeps Job / Gang Outfits on player reconnects 
 Config.OnDutyOnlyClothingRooms = false -- Set to `true` to make the clothing rooms accessible only to players who are On Duty
 
 Config.BossManagedOutfits = false -- Allows Job / Gang bosses to manage their own job / gang outfits
+-- ox_core: the resource whose boss menu gets the outfit management item (exports AddBossMenuItem, AddGangMenuItem,
+-- RemoveBossMenuItem, RemoveGangMenuItem, OpenBossMenu, as in qbx_management). Without it, bosses use /bossmanagedoutfits
+Config.OxManagementResource = "illenium-jobs"
 
 Config.ReloadSkinCooldown = 5000
 
