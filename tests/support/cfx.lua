@@ -182,6 +182,43 @@ local function loadInto(env, path)
     chunk()
 end
 
+-- Source text of a file: io where it exists (Lua, busted), else the reader tests/run.mjs gives fengari
+local function readSource(path)
+    if io and io.open then
+        local file, err = io.open(path, "rb")
+        if not file then
+            error(("cannot read %s: %s"):format(path, err), 0)
+        end
+        local source = file:read("a")
+        file:close()
+        return source
+    end
+    local source, err = MINI_BUSTED_READ_FILE(path)
+    if not source then
+        error(("cannot read %s: %s"):format(path, err), 0)
+    end
+    return source
+end
+
+---Loads a client / game file that uses CfxLua compile-time hashes (`name`) into `env` (a new table unless given) and
+---runs it. Each `name` becomes its joaat value, like CfxLua does; backticks inside strings or comments are not
+---supported. Returns env and names: [hash] = the name as written, for readable assertions.
+function Cfx.loadGameFile(path, env)
+    env = env or {}
+    local names = {}
+    local source = readSource(path):gsub("`([^`\n]*)`", function(name)
+        local hash = joaat(name)
+        names[hash] = name
+        return "(" .. hash .. ")"
+    end)
+    local chunk, err = load(source, "@" .. path, "t", env)
+    if not chunk then
+        error(("cannot load %s: %s"):format(path, err), 0)
+    end
+    chunk()
+    return env, names
+end
+
 local function loadData(env, path)
     local key = DATA_FILES[path]
     if not dataCache[path] then

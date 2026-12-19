@@ -1,7 +1,7 @@
 // Runs tests/spec/*_spec.lua on fengari (a Lua VM in JavaScript) with the busted subset in tests/support/mini_busted.lua,
 // for machines without Lua / busted. CI runs the same specs with real busted on Lua 5.4 (.github/workflows/lua-tests.yml).
 // Usage (from tests/): bun install && bun run test [name filter...]
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { lua, lauxlib, lualib, to_luastring } from "fengari";
@@ -25,6 +25,17 @@ const L = lauxlib.luaL_newstate();
 lualib.luaL_openlibs(L);
 lua.lua_pushboolean(L, 1);
 lua.lua_setglobal(L, to_luastring("MINI_BUSTED_EMBEDDED"));
+// fengari has no io library: specs read source text (tests/support/cfx.lua loadGameFile) through this
+lua.lua_register(L, to_luastring("MINI_BUSTED_READ_FILE"), (state) => {
+    try {
+        lua.lua_pushstring(state, new Uint8Array(readFileSync(lua.lua_tojsstring(state, 1))));
+        return 1;
+    } catch (error) {
+        lua.lua_pushnil(state);
+        lua.lua_pushstring(state, to_luastring(String(error.message)));
+        return 2;
+    }
+});
 
 if (lauxlib.luaL_loadfile(L, to_luastring("tests/support/run_specs.lua")) !== lua.LUA_OK) {
     console.error(lua.lua_tojsstring(L, -1));

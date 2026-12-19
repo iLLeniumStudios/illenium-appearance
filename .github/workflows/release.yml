@@ -37,7 +37,7 @@ jobs:
       run: |
         mkdir -p "$NAME"
         shopt -s extglob
-        rm -rf .git* tests .busted
+        rm -rf .git* tests tools .busted
         # The fxmanifest `version` line becomes the release version (ox_lib's versionCheck reads its x.y.z); fail when it is missing
         sed -i -E "s/^version[[:space:]].*$/version \"${VERSION}\"/" fxmanifest.lua
         grep -qx "version \"${VERSION}\"" fxmanifest.lua
