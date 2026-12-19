@@ -5,11 +5,28 @@ A replacement for clothing resources for various frameworks
 <div align='center'><h1><a href='https://docs.illenium.dev/free-resources/illenium-appearance/installation/'>Documentation</a></h3></div>
 <br>
 
-<img src="https://i.imgur.com/ltLSMmh.png" alt="illenium-appearance with Tattoos" />
+<img src="docs/images/shop-classic-dark.webp" alt="illenium-appearance: the clothing store, with per-piece prices and the bag" />
 
 Discord: https://discord.illenium.dev
 
 **Note:** Do **NOT** use the `main` branch as it will most likely be broken for you. NO SUPPORT WILL BE PROVIDED IF YOU USE IT. Only use the [latest release](https://github.com/iLLeniumStudios/illenium-appearance/releases/latest)
+
+## Screenshots
+
+Clothing store with [clothing items](#clothing-items) (`Config.ClothingItems`): pieces you own show "Owned" and cost nothing, the bag tells what is in your inventory and what is new.
+
+<img src="docs/images/shop-items-bright.webp" alt="Clothing store with clothing items, by day" width="49%" /> <img src="docs/images/shop-items-dark.webp" alt="Clothing store with clothing items, at night" width="49%" />
+
+Classic paid store (clothing items off): every piece has its price on the tile, the bag totals them and you pick the account to pay with.
+
+<img src="docs/images/shop-classic-bright.webp" alt="Classic clothing store, by day" width="49%" /> <img src="docs/images/shop-classic-dark.webp" alt="Classic clothing store, at night" width="49%" />
+
+Character creator, tattoo parlour and outfits (work outfits taken as items, share codes, handing an outfit to a nearby player):
+
+<img src="docs/images/creator-heritage-bright.webp" alt="Character creator, heritage" width="49%" /> <img src="docs/images/tattoos-dark.webp" alt="Tattoo parlour" width="49%" />
+<img src="docs/images/outfits-items-dark.webp" alt="Outfits with work outfits taken as items" width="49%" /> <img src="docs/images/outfit-code-dark.webp" alt="Sharing an outfit code" width="49%" />
+
+Ultrawide (3440x1440): [docs/images/shop-classic-ultrawide.webp](docs/images/shop-classic-ultrawide.webp). The screens come from the UI's mock (illenium-appearance-source); in game the panels sit over your character.
 
 ## Supported Frameworks
 
@@ -479,10 +496,6 @@ With `Config.IssuedOutfits.enabled`, job and gang clothing rooms (and the outfit
 - `qb-clothing`: `playerskins` rows saved by qb-clothing (hashed model). A character is converted whole or not at all; rows of peds that `shared/peds.lua` does not list are reported and left alone.
 - `fivem-appearance`: qb-core / Qbox `players.skin` into `playerskins` for characters that have no `playerskins` row yet. On ESX nothing is needed: `users.skin` is read as it is.
 - `skinchanger`: ESX `users.skin` saved by skinchanger / esx_skin.
-
-## New Preview (with Tattoos)
-
-https://streamable.com/qev2h7
 
 ## Tests
 
