@@ -43,13 +43,20 @@ local function resetClientParams()
     client.citizenid = nil
 end
 
+-- A character without a saved appearance gets the creation editor: a new character, or one whose creation was left
+-- before the editor saved (quit or crash during a character selection's creation step)
 AddEventHandler("ox:playerLoaded", function(_, isNew)
     setClientParams()
     if isNew then
         return InitializeCharacter(Framework.GetGender(true))
     end
 
-    InitAppearance()
+    lib.callback("illenium-appearance:server:getAppearance", false, function(appearance)
+        if type(appearance) == "table" and appearance.model then
+            return InitAppearance()
+        end
+        InitializeCharacter(Framework.GetGender(true))
+    end)
 end)
 
 AddEventHandler("ox:playerLogout", function()
