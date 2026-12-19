@@ -13,9 +13,19 @@
 (() => {
     const fs = require("fs");
     const path = require("path");
-    const Image = globalThis.IlleniumThumbnailImage;
-    const Manifest = globalThis.IlleniumThumbnailManifest;
-    const Upload = globalThis.IlleniumThumbnailUpload;
+    // The sibling modules publish themselves on globalThis; read them when used, not when this file loads, and say
+    // which one is missing instead of failing on `undefined`.
+    function module(name) {
+        const found = globalThis[name];
+        // FXServer caches a resource's file list until `refresh`: after an update that adds files, a plain restart
+        // does not load them.
+        if (!found) throw new Error(`illenium-appearance: ${name} is not loaded (after updating the resource run \`refresh\`, then restart it)`);
+        return found;
+    }
+    const lazy = (name) => new Proxy({}, { get: (_, key) => module(name)[key] });
+    const Image = lazy("IlleniumThumbnailImage");
+    const Manifest = lazy("IlleniumThumbnailManifest");
+    const Upload = lazy("IlleniumThumbnailUpload");
 
     const RESOURCE = GetCurrentResourceName();
     const ROOT = GetResourcePath(RESOURCE);
