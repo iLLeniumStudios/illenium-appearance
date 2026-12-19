@@ -1,0 +1,126 @@
+# Capture studio: garment-only thumbnails
+
+How `/appearancethumbs` makes images of clothing that show the garment alone (inventory item icons, shop tiles), and of
+hair and barber overlays on the head (barber and creator grids). Code: `client/thumbstudio.lua`,
+`server/thumbnails.lua`, `server/thumbnails/{image,manifest,capture}.js`, `shared/thumbnails.lua`. Settings:
+`Config.Thumbnails.capture`.
+
+## Prior art: fivem-greenscreener (studied, nothing copied)
+
+[Bentix-cs/fivem-greenscreener](https://github.com/Bentix-cs/fivem-greenscreener) is GPL-3.0 and its images are
+licence-restricted: ideas only, no code and no streamed assets. What it does (read from `client.js`, `config.json`,
+`fxmanifest.lua`, `stream/`):
+
+- **Body:** the player's own ped becomes `mp_m/f_freemode_01`; `SetPedDefaultComponentVariation`, then drawable `-1`
+  for hair (2), arms/torso (3), legs (4), shoes (6), undershirt (8) and top (11), and the "nothing" drawable `0` for mask
+  (1), bag (5), accessories (7) and armour (9); props cleared. A component at `-1` renders no mesh, so the body skin
+  disappears; only the head stays.
+- **Head:** it streams replacement models `mp_m_freemode_01^head_000_r.ydd` / `mp_f_freemode_01^head_000_r.ydd` and
+  sets component 0 to drawable 0 texture 1. Replacing `head_000` changes that head for every player on the server, which
+  is why the resource is "for development only".
+- **Backdrop:** a streamed green-screen model (`jim_g_green_screen_v1.ydr/.ytyp/.ymap`) placed at the airport, plus
+  edited airport ymaps (`hei_ap1_*`) that clear the area; the resource is a map (`this_is_a_map`).
+- **Framing:** one camera per slot: 1.2 m in front of the ped along its forward vector at `z + zPos`, looking at the same
+  height, with a per-slot FOV, and the ped rotated per slot (e.g. 155° for tops, 120° for masks, 237.5° for ears).
+- **Light:** `EXTRASUNNY`, clock fixed at 18:00 and slowed (`NetworkOverrideClockMillisecondsPerGameMinute`), weather
+  sync resources must be stopped; `ClearPedTasksImmediately` every frame to stop idle motion.
+- **Keying:** the server takes the shot (`requestClientScreenshot`), makes pixels with `g > r + b` transparent and crops
+  to the visible box (no canvas, no scale consistency).
+
+## Our design
+
+### (a) Difference matting (implemented)
+
+Per slot (and per arms drawable, see below) the client sends a **baseline** frame: same stand-in, pose, camera, light,
+without the piece. Then one frame per piece. The server keeps the pixels whose largest channel difference to the
+baseline exceeds `matte.threshold`, removes specks and halos narrower than `matte.open` px (opening), feathers the edge
+by `matte.feather` px inward, and places the piece centred on the slot's canvas (`canvas`: share of the frame's shorter
+side; the same for every piece of a slot, so small and large pieces keep their real scale; a piece larger than the
+canvas grows it). Baselines are cached per session (as PNG, the last four decoded), so a slot costs one extra screenshot.
+The camera of a slot is computed once and reused, so baseline and pieces are pixel-aligned; the ped's tasks are cleared
+every frame and the clock is nearly stopped so the light does not drift.
+
+What matting alone cannot do: where the garment is open (jacket fronts, sleeve ends, the inside of a hat) the body
+behind it is the same in both frames and is cut away, leaving holes; garments the colour of the skin lose those parts.
+
+### (b) Minimal ped (implemented without assets; head asset optional)
+
+`capture.body = "hidden"` (default) dresses the stand-in like greenscreener does, with our own natives only: components
+3, 4, 6, 8, 11 and hair at `-1`, mask, bag, chain, armour and decal at their empty drawable 0, props cleared. Only the
+head remains. The backdrop is drawn with `DrawPoly` every frame (no streamed map, no prop): an unlit quad 2.5 m behind
+the slot's target, always facing the camera, plus a fill light; the studio floats over the sea at 900 m in a private
+routing bucket. A spawned prop is not needed and would be lit and shadowed by the game, which is worse for matting.
+
+`capture.body = "skin"` keeps a light-skinned body (`capture.skinTone`, head blend skin of the stand-in) instead; use it
+if a pack's garments need the body to deform correctly.
+
+Arms: tops get no arms by default (`topArms = "none"`, the sleeve insides show); `"forced"` puts the game's arms for the
+top in both frames. Gloves (component 3 drawables) are matted against the bare arms of their style from
+`Config.GloveArms`, so only the glove remains; without a style entry the whole arm is kept.
+
+### (c) Combination (what runs by default)
+
+Minimal ped + difference matting: the body is gone, so the garment's inside shows instead of skin (no holes), and the
+matte removes what the minimal ped leaves (the head, backdrop seams, shadows on the head). With the optional empty-head
+asset below, nothing of the ped is left and hats and masks keep their inside behind the head too.
+
+### Hair and overlays (implemented)
+
+Hair styles (component 2) and the barber overlays (beard, eyebrows, makeup, blush, lipstick, chest hair) only make sense
+on a head: they are photographed on the light-skinned stand-in, head- or chest-framed, keyed on the backdrop colour and
+trimmed. The manifest marks them `k = "ped"`; garments are `k = "garment"`. Only garments become item images.
+
+## Manifest (version 2)
+
+`thumbnails/manifest.json`: `items[gender][kind][id][drawable] = { t = textures, k = "garment" | "ped", c, l }`, kinds
+`component`, `prop`, `overlay` (id = overlay index, drawable = style). Version 1 manifests (on-ped chroma shots) are
+ignored: run `/appearancethumbs all` once.
+
+## Item images (implemented)
+
+With `Config.ClothingItems.itemImages` (default on) every clothing item the server creates (bought, taken off, stolen,
+returned, unpacked) carries `metadata.imageurl = "nui://illenium-appearance/thumbnails/<gender>/<kind>/<id>/<drawable>_<texture>.png"`
+when a garment image of that piece existed at resource start (texture 0's image when the texture has none; addon pieces
+matched by collection). Outfit items show their top. Without an image the field is absent and the inventory shows the
+item's own icon.
+
+ox_inventory (checked against communityox/ox_inventory):
+
+- The UI shows `metadata.imageurl` as is, before `metadata.image` (which is a file name inside ox_inventory's image path).
+  We use `imageurl`.
+- When the convar `inventory:webhook` is set, ox_inventory validates `imageurl` on item creation and update
+  (`Utils.IsValidImageUrl`): `nui://<resource>/...` is accepted when the resource is started and the extension is
+  png / apng / webp; `https://` URLs only for hosts in its `validhosts`. Our `nui://illenium-appearance/...png` URLs pass
+  without configuration. Without the webhook convar nothing is validated.
+- Items that existed before (no `imageurl`) do not stack with new identical pieces (metadata differs).
+- Our fork (iLLeniumRP/ox_inventory): keep `imageurl` rendering and the `nui://` branch of the validation as upstream.
+  If the fork's UI restricts image sources (CSP or an allowlist), it must allow `nui://illenium-appearance/thumbnails/`.
+
+## Assets we would make (not needed for the defaults)
+
+1. **Empty head drawable as an add-on collection** (hides the head without replacing anyone's real head):
+   - A clothing add-on resource, e.g. `illenium_capture_assets`, streaming for each freemode model a collection
+     `illenium_capture` that adds one component-0 (head) drawable:
+     `mp_m_freemode_01_illenium_capture^head_000_u.ydd` (+ `.ytd` with a 4x4 transparent texture) and
+     `mp_m_freemode_01_illenium_capture.ymt` (ped variation metadata declaring 1 head drawable, 1 texture), the same for
+     `mp_f_freemode_01`, plus the `creaturemetadata` / `shop_ped_apparel` meta files the packaging tool writes.
+   - The drawable: in CodeWalker (or Blender with Sollumz), open `mp_m_freemode_01^head_000_r.ydd` from the game files,
+     delete every geometry of the model except one triangle, shrink that triangle to 0.001 m at the neck bone, keep the
+     skeleton binding, save as `head_000_u.ydd`; build the collection with a clothing pack tool (e.g. Durty Cloth Tool:
+     new add-on project, freemode male / female, add as head, export as FiveM resource). Do not ship any game file.
+   - Set `Config.Thumbnails.capture.headCollection = "illenium_capture"`; the studio switches the head to that collection's
+     drawable 0 (`GetPedDrawableGlobalIndexFromCollection`) when it is streamed and leaves the normal head otherwise.
+   - Only the admin who captures needs it: stream it from a resource started on the dev server only.
+2. **Nothing else:** the backdrop is drawn (`DrawPoly`), the body hidden with `-1` drawables.
+
+## Needs an in-game comparison
+
+Capture the same slots three ways and compare the item icons: `body = "hidden"` (default), `body = "skin"` +
+`topArms = "forced"`, and with the head asset. Check in particular:
+
+- whether `-1` hides every body part on the current game build (greenscreener relies on it) and how tops, legs and shoes
+  look without the body (open jackets, short sleeves, shoes from the side);
+- matte settings (`threshold`, `open`, `feather`) against idle sway at the head and garment edges, and dark garments;
+- the per-slot cameras and canvases (`CAMERAS` in `client/thumbstudio.lua`) for every slot, hair and overlays;
+- gloves with and without `Config.GloveArms` entries; watches and bracelets without arms;
+- speed: one baseline per slot, then one screenshot per piece (screenshot-basic and the upload dominate).

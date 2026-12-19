@@ -465,10 +465,10 @@ illenium-appearance reads the folder and format through uz_AutoShot's `getShotsB
 **Captured in game** (`source = "capture"`, no other resource than [screenshot-basic](https://github.com/citizenfx/screenshot-basic)):
 
 1. `ensure screenshot-basic` before illenium-appearance and give admins the command: `add_ace group.admin command.appearancethumbs allow`.
-2. In game run `/appearancethumbs` (all missing images of both genders), or `/appearancethumbs component:11`, `prop:0`, `male`, `female`, `all` (again, overwriting). You are moved to a private routing bucket, a stand-in ped is photographed piece by piece with the same framing per slot, and the server writes transparent PNGs (`Config.Thumbnails.capture.size`) to `thumbnails/<gender>/<type>/<id>/<drawable>_<texture>.png` plus `thumbnails/manifest.json`. Add-on packs are included. X stops; running it again continues where it stopped.
+2. In game run `/appearancethumbs` (all missing images of both genders), or `/appearancethumbs component:11`, `prop:0`, `overlay:1`, `male`, `female`, `all` (again, overwriting). You are moved to a private routing bucket and a stand-in ped without a body is photographed piece by piece with the same framing per slot, once without the piece and once with it; the server keeps what changed, so clothing and props are shown **alone** (no ped), centred on the same canvas per slot. Hair styles and barber overlays are photographed on the head instead. It writes transparent PNGs (`Config.Thumbnails.capture.size`) to `thumbnails/<gender>/<type>/<id>/<drawable>_<texture>.png` plus `thumbnails/manifest.json`. Add-on packs are included. X stops; running it again continues where it stopped. Details and tuning: [docs/capture-studio.md](docs/capture-studio.md).
 3. `restart illenium-appearance`, then set `Config.Thumbnails = { enabled = true, source = "capture" }`.
 
-The manifest records each add-on piece's clothing collection, so the new UI API finds the right image after add-on packs shift drawable numbers; `capture.perTexture = true` photographs every texture too (much longer).
+The manifest records each add-on piece's clothing collection, so the new UI API finds the right image after add-on packs shift drawable numbers; `capture.perTexture = true` photographs every texture too (much longer). With [clothing items](#clothing-items), items get the garment image as their inventory icon (`Config.ClothingItems.itemImages`, ox_inventory `metadata.imageurl`); pieces without an image keep the item's icon.
 
 ## Clothing prices
 

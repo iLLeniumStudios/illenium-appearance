@@ -5,6 +5,18 @@ All notable changes to illenium-appearance are documented here. The format follo
 
 ## [Unreleased]
 
+### Changed
+
+- Captured thumbnails show garments alone: the capture studio uses a stand-in without a body and difference matting
+  (one baseline frame per slot, then one frame per piece), centred on a fixed canvas per slot. Hair and barber overlays
+  are captured on the head for barber and creator grids. The manifest is version 2: run `/appearancethumbs all` again.
+  See [docs/capture-studio.md](docs/capture-studio.md).
+
+### Added
+
+- Clothing items show their garment image in ox_inventory (`metadata.imageurl`, `Config.ClothingItems.itemImages`);
+  pieces without an image keep the item's icon.
+
 ## [7.0.0-beta.1]
 
 Pre-release of the rewrite: the new core and the new Illume UI (one UI replacing the variants). Read

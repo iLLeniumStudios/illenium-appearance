@@ -34,20 +34,24 @@ behind `Inventory.*` adapters.
 **Goal:** one command photographs every drawable and texture the game streams (base game, DLC and add-on packs) with
 the same framing per slot and a transparent background, stored in the resource. No paid host, no external tool.
 
-**Flow:** `/appearancethumbs [missing|all|male|female|component:<id>|prop:<id>]` (ace `command.appearancethumbs`,
+**Flow:** `/appearancethumbs [missing|all|male|female|component:<id>|prop:<id>|overlay:<id>]` (ace `command.appearancethumbs`,
 needs `screenshot-basic`) → the server moves the admin to a private routing bucket, creates a session token and tells
 `capture.js` → the client hides the player, spawns a local freemode stand-in in the sky with nothing worn and bald hair,
 fixes time and weather, and for every drawable (and texture with `capture.perTexture`):
 
-1. dresses the base outfit, preloads the piece (`SetPedPreloadVariationData` / `PropData`) and puts it on; tops get their
-   game arms (`getForcedArms`) so they are not cut;
-2. points the camera with the slot's preset (`CAMERAS`: bone, height, distance, FOV, angle; bags from behind, ears and
-   wrists from the side) and draws a key-colour backdrop (`DrawPoly`) plus a fill light behind / in front of the ped;
-3. `requestScreenshot` (PNG) → `TriggerLatentServerEvent` (4 MB/s, at most 2 uploads in flight, acked by the server);
-4. `capture.js` checks the session token, decodes the PNG, removes the key colour (soft edge, spill removal), trims to
-   a square around the piece, resamples to `capture.size`² and writes
-   `thumbnails/<gender>/<kind>/<id>/<drawable>_<texture>.png`; `thumbnails/manifest.json` records each image with its
-   collection and index inside it (written every 25 images and at the end).
+1. garments (clothing, props): the stand-in has no body meshes (components at `-1`); per slot and arms combination one
+   baseline frame without the piece, then the piece is preloaded and put on; the camera of a slot is computed once
+   (`CAMERAS`: bone, height, distance, FOV, angle, canvas) so all frames of the slot line up; a backdrop (`DrawPoly`)
+   and a fill light are drawn, the clock is nearly stopped;
+2. `requestScreenshot` (PNG) → `TriggerLatentServerEvent` (4 MB/s, at most 2 uploads in flight, acked by the server);
+3. `capture.js` checks the session token; baselines are cached; a garment frame is difference-matted against its
+   baseline (threshold, opening, feather), centred on the slot's canvas and resampled to `capture.size`²; hair and
+   barber overlays are photographed on the head and keyed on the backdrop colour; images go to
+   `thumbnails/<gender>/<kind>/<id>/<drawable>_<texture>.png`; `thumbnails/manifest.json` (version 2) records each image
+   with `k = "garment" | "ped"` and its collection (written every 25 images and at the end).
+
+Design, the study of fivem-greenscreener, the optional empty-head asset and the in-game comparison: see
+[capture-studio.md](capture-studio.md). Clothing items carry their garment image (`metadata.imageurl`, nui:// URL).
 
 X stops a session; `missing` (the default) skips images the manifest already lists, so a stopped run continues.
 New files are served after `restart illenium-appearance` (FiveM serves files that existed at start).
