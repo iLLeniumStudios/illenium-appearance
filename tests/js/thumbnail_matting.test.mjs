@@ -196,6 +196,64 @@ describe("removeRemnants", () => {
     });
 });
 
+describe("head pieces and tiny pieces", () => {
+    const HEAD = [210, 160, 130, 255];
+
+    it("drops eyes floating beside a headset but keeps both earrings", () => {
+        const baseline = frame(80, 80, BACKDROP);
+        paint(baseline, 25, 10, 55, 60, HEAD);
+        paint(baseline, 32, 25, 36, 27, [250, 250, 250, 255]); // open eyes
+        paint(baseline, 44, 25, 48, 27, [250, 250, 250, 255]);
+        const headset = copy(baseline);
+        paint(headset, 20, 5, 60, 12, [30, 30, 30, 255]); // band over the head
+        paint(headset, 18, 12, 26, 40, [30, 30, 30, 255]); // ear cups
+        paint(headset, 54, 12, 62, 40, [30, 30, 30, 255]);
+        paint(headset, 32, 25, 36, 27, HEAD); // a blink: the eyes differ from the baseline
+        paint(headset, 44, 25, 48, 27, HEAD);
+        const mask = Image.differenceMask(baseline, headset, 24, 0);
+        Image.removeIslands(mask, baseline, headset);
+        expect(mask[26 * 80 + 34]).toBe(0);
+        expect(mask[26 * 80 + 46]).toBe(0);
+        expect(mask[8 * 80 + 40]).toBe(1);
+
+        const earrings = copy(baseline);
+        paint(earrings, 22, 40, 25, 44, [240, 200, 40, 255]);
+        paint(earrings, 55, 40, 58, 44, [240, 200, 40, 255]);
+        const both = Image.differenceMask(baseline, earrings, 24, 0);
+        Image.removeIslands(both, baseline, earrings);
+        expect(both[42 * 80 + 23]).toBe(1);
+        expect(both[42 * 80 + 56]).toBe(1);
+    });
+
+    it("enlarges a piece spanning less than minExtent of the canvas and records the scale", () => {
+        const baseline = frame(80, 80, BACKDROP);
+        const pin = copy(baseline);
+        paint(pin, 39, 39, 42, 42, [240, 200, 40, 255]); // 3 px pin on a 40 px canvas
+        const plain = Image.processGarment(baseline, Image.encodePng(pin), { size: 32, canvas: 0.5, open: 0, feather: 0, minArea: 0 });
+        const enlarged = Image.processGarment(baseline, Image.encodePng(pin), { size: 32, canvas: 0.5, open: 0, feather: 0, minArea: 0, minExtent: 0.4 });
+        expect(plain.scale).toBe(1);
+        expect(enlarged.scale).toBeGreaterThan(2);
+        const visible = (png) => Image.decodePng(png).data.filter((_, i) => i % 4 === 3 && _ > 0).length;
+        expect(visible(enlarged.png)).toBeGreaterThan(visible(plain.png) * 4);
+
+        const manifest = Manifest.create();
+        Manifest.record(manifest, { mode: "garment", gender: "male", kind: "component", id: 7, drawable: 165, texture: 0 }, enlarged.scale);
+        expect(manifest.items.male.component["7"]["165"].s).toBeGreaterThan(2);
+    });
+
+    it("finds the 'nothing worn' drawables earlier runs captured an image for", () => {
+        const manifest = Manifest.create();
+        Manifest.record(manifest, { mode: "garment", gender: "male", kind: "component", id: 1, drawable: 0, texture: 0 });
+        Manifest.record(manifest, { mode: "garment", gender: "male", kind: "component", id: 1, drawable: 35, texture: 0 });
+        Manifest.record(manifest, { mode: "garment", gender: "female", kind: "component", id: 11, drawable: 0, texture: 0 });
+        expect(Manifest.nothingShots(manifest)).toEqual([
+            { mode: "garment", gender: "male", kind: "component", id: 1, drawable: 0, texture: 0, collection: undefined, localIndex: undefined },
+        ]);
+        expect(Manifest.isNothing("component", 7, 0)).toBe(true);
+        expect(Manifest.isNothing("component", 11, 0)).toBe(false);
+    });
+});
+
 describe("manifest", () => {
     it("accepts garments only with their baseline, ped shots and baselines, and nothing out of range", () => {
         const shot = { mode: "garment", baselineKey: "male:component:11:none", gender: "male", kind: "component", id: 11, drawable: 5, texture: 0 };

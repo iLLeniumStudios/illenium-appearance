@@ -72,10 +72,29 @@
         return Upload.createSession(sessions, String(src), settings, Date.now()).token;
     });
 
+    /**
+     * Post-processing of the images already written that needs no new frames: the "nothing worn" drawable 0 of masks,
+     * bags, chains, armour and decals loses its image (earlier versions captured the bare head or neck for it) and is
+     * recorded as empty. Returns how many pieces changed. Pieces that need new frames (tiny pieces enlarged, eyes beside
+     * head pieces, cut-off coats) are fixed by capturing their slot again.
+     */
+    function reprocess(size) {
+        const data = loadManifest();
+        const shots = Manifest.nothingShots(data);
+        for (const shot of shots) {
+            fs.rmSync(path.join(ROOT, Manifest.file(shot)), { force: true });
+            Manifest.recordEmpty(data, shot, "empty");
+        }
+        if (shots.length > 0) writeManifest(size ?? data.size);
+        return shots.length;
+    }
+    exports("reprocessThumbnails", () => reprocess());
+
     function endSession(src) {
         const session = findSession(src);
         if (!session) return;
         sessions.delete(session.token);
+        reprocess(session.settings.size);
         if (session.written > 0 || session.empty.length > 0) writeManifest(session.settings.size);
         console.log(`[illenium-appearance] Thumbnail capture by player ${src}: ${session.written} images written, ${session.empty.length} pieces without an image, ${session.failed} failed. Restart the resource so FiveM serves the new images.`);
         if (session.empty.length > 0) {
@@ -144,6 +163,10 @@
             const baseline = getBaseline(session, shot.baselineKey);
             if (!baseline) return { status: 409, error: "no_baseline" };
             const maxSteps = settings.reframe.steps;
+            if (Manifest.isNothing(shot.kind, shot.id, shot.drawable)) {
+                storeEmpty(session, shot, "empty");
+                return { status: 200, empty: "empty" };
+            }
             const result = Image.processGarment(baseline, image, {
                 size: settings.size,
                 canvas: shot.canvas ?? 0.6,
@@ -152,7 +175,9 @@
                 open: settings.open,
                 feather: settings.feather,
                 neck: shot.neck,
+                head: shot.head,
                 minArea: settings.minArea,
+                minExtent: settings.minExtent,
                 allowEdge: shot.step >= maxSteps,
             });
             if (result.status === "empty") {

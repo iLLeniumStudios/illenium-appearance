@@ -140,6 +140,7 @@
         shot.attempt = Math.trunc(toNumber(query.get("attempt"), 1, 2) ?? 1);
         shot.loaded = query.get("loaded") !== "0";
         shot.neck = toNumber(query.get("neck"), 0.01, 0.99);
+        shot.head = query.get("head") === "1";
         shot.canvas = toNumber(query.get("canvas"), 0.05, 2);
         if (!inPlan(session.plan, shot)) return { status: 403, error: "plan" };
         if (shot.mode !== "baseline" && session.written >= session.settings.maxPerSession) return { status: 429, error: "limit" };

@@ -93,6 +93,10 @@ local CAMERAS = {
 -- Slots worn below the head: the head and neck above them are cleaned out of their images (the neck's height on screen
 -- goes with every frame, server/thumbnails/image.js removeRemnants)
 local BELOW_HEAD = { [3] = true, [4] = true, [5] = true, [6] = true, [7] = true, [8] = true, [9] = true, [10] = true, [11] = true }
+-- Slots worn on the head: face parts the piece does not cover are dropped from their images (removeIslands)
+local ON_HEAD = { component = { [1] = true }, prop = { [0] = true, [1] = true, [2] = true } }
+-- Slots whose drawable 0 is "nothing worn": never photographed (server/thumbnails/manifest.js NOTHING_SLOTS)
+local NOTHING_SLOTS = { [1] = true, [5] = true, [7] = true, [9] = true, [10] = true }
 
 local running = false
 
@@ -645,6 +649,7 @@ local function preparePiece(run, ctx, piece)
         fields.mode, fields.baselineKey, fields.canvas = "garment", key, view.canvas
         fields.step, fields.attempt, fields.loaded = piece.step, piece.attempt, loaded and 1 or 0
         fields.neck = view.neckY or nil
+        fields.head = ON_HEAD[kind] and ON_HEAD[kind][id] and 1 or nil
     else
         dress(ped, gender, "skin", nil)
         if kind == "overlay" then
@@ -753,6 +758,12 @@ local function capture(plan)
         if pose and not holdPose(ped, pose) then
             print(("^3[illenium-appearance] Capture pose %s/%s did not start: the stand-in is not frozen.^0"):format(pose.dict, pose.anim))
         end
+        -- The first baseline needs the whole stand-in streamed in (head included)
+        local deadline = GetGameTimer() + 8000
+        while (not HasPedHeadBlendFinished(ped) or not HaveAllStreamingRequestsCompleted(ped)) and GetGameTimer() < deadline do
+            Wait(0)
+        end
+        Wait(500)
         frame.pose = pose and IsEntityPlayingAnim(ped, pose.dict, pose.anim, 3) and pose or nil
         frame.posePending = false
         frame.ped = ped
@@ -773,7 +784,7 @@ local function capture(plan)
                 local textures = plan.perTexture and textureCount(ped, kind, id, drawable) or 1
                 for texture = 0, math.max(textures, 1) - 1 do
                     if isStopped(run) then break end
-                    if not isCaptured(index, kind, id, drawable, texture) then
+                    if not (kind == "component" and drawable == 0 and NOTHING_SLOTS[id]) and not isCaptured(index, kind, id, drawable, texture) then
                         lib.showTextUI(string.format(_L("thumbnails.progress"), gender, kind, id, drawable, count - 1, run.shots))
                         shootPiece(run, ctx, { gender = gender, slot = slot, drawable = drawable, texture = texture, step = 0, attempt = 1 })
                     end

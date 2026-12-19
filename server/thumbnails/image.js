@@ -373,42 +373,7 @@
         const { width, height } = shot;
         const bottom = Math.max(0, Math.min(height, Math.round(zoneBottom ?? 0)));
         if (bottom === 0) return mask;
-        const a = baseline.data;
-        const b = shot.data;
-        // Skin model: the baseline's pixels in the zone that differ from the backdrop (its corner pixel)
-        let skinR = 0;
-        let skinG = 0;
-        let skinLuma = 0;
-        let skinCount = 0;
-        for (let p = 0, end = bottom * width; p < end; p++) {
-            const i = p * 4;
-            if (maxDifference(a, i, a, 0) <= 24) continue;
-            const sum = a[i] + a[i + 1] + a[i + 2] || 1;
-            skinR += a[i] / sum;
-            skinG += a[i + 1] / sum;
-            skinLuma += sum;
-            skinCount++;
-        }
-        const hasSkin = skinCount >= 16;
-        if (hasSkin) {
-            skinR /= skinCount;
-            skinG /= skinCount;
-            skinLuma /= skinCount;
-        }
-        const explained = (x, y) => {
-            const i = (y * width + x) * 4;
-            if (hasSkin) {
-                const sum = b[i] + b[i + 1] + b[i + 2] || 1;
-                const luma = sum / skinLuma;
-                if (Math.abs(b[i] / sum - skinR) + Math.abs(b[i + 1] / sum - skinG) <= chroma && luma >= 0.35 && luma <= 1.6) return true;
-            }
-            for (let sy = Math.max(0, y - radius); sy <= Math.min(height - 1, y + radius); sy++) {
-                for (let sx = Math.max(0, x - radius); sx <= Math.min(width - 1, x + radius); sx++) {
-                    if (maxDifference(b, i, a, (sy * width + sx) * 4) <= tolerance) return true;
-                }
-            }
-            return false;
-        };
+        const explained = explainer(baseline, shot, bottom, { radius, tolerance, chroma });
         for (let y = 0; y < bottom; y++) {
             for (let x = 0; x < width; x++) {
                 if (mask[y * width + x] && explained(x, y)) mask[y * width + x] = 0;
@@ -451,6 +416,106 @@
         return mask;
     }
 
+    /**
+     * `(x, y) => boolean`: whether the baseline explains a shot pixel: within `tolerance` of a baseline pixel up to
+     * `radius` px away (the ped moved a little), or the skin's hue (measured on the baseline's non-backdrop pixels of
+     * the first `rows` rows) at 0.35-1.6 times the skin's brightness.
+     */
+    function explainer(baseline, shot, rows, { radius = 3, tolerance = 40, chroma = 0.045 } = {}) {
+        const { width, height } = shot;
+        const a = baseline.data;
+        const b = shot.data;
+        // Skin model: the baseline's pixels that differ from the backdrop (its corner pixel)
+        let skinR = 0;
+        let skinG = 0;
+        let skinLuma = 0;
+        let skinCount = 0;
+        for (let p = 0, end = Math.min(height, rows) * width; p < end; p++) {
+            const i = p * 4;
+            if (maxDifference(a, i, a, 0) <= 24) continue;
+            const sum = a[i] + a[i + 1] + a[i + 2] || 1;
+            skinR += a[i] / sum;
+            skinG += a[i + 1] / sum;
+            skinLuma += sum;
+            skinCount++;
+        }
+        const hasSkin = skinCount >= 16;
+        if (hasSkin) {
+            skinR /= skinCount;
+            skinG /= skinCount;
+            skinLuma /= skinCount;
+        }
+        return (x, y) => {
+            const i = (y * width + x) * 4;
+            if (hasSkin) {
+                const sum = b[i] + b[i + 1] + b[i + 2] || 1;
+                const luma = sum / skinLuma;
+                if (Math.abs(b[i] / sum - skinR) + Math.abs(b[i + 1] / sum - skinG) <= chroma && luma >= 0.35 && luma <= 1.6) return true;
+            }
+            for (let sy = Math.max(0, y - radius); sy <= Math.min(height - 1, y + radius); sy++) {
+                for (let sx = Math.max(0, x - radius); sx <= Math.min(width - 1, x + radius); sx++) {
+                    if (maxDifference(b, i, a, (sy * width + sx) * 4) <= tolerance) return true;
+                }
+            }
+            return false;
+        };
+    }
+
+    /** The 8-connected regions of a mask: arrays of pixel indices, largest first */
+    function regions(mask, width, height) {
+        const visited = new Uint8Array(mask.length);
+        const found = [];
+        const stack = [];
+        for (let start = 0; start < mask.length; start++) {
+            if (!mask[start] || visited[start]) continue;
+            const region = [];
+            stack.push(start);
+            visited[start] = 1;
+            while (stack.length) {
+                const p = stack.pop();
+                region.push(p);
+                const x = p % width;
+                const y = (p - x) / width;
+                for (let dy = -1; dy <= 1; dy++) {
+                    const ny = y + dy;
+                    if (ny < 0 || ny >= height) continue;
+                    for (let dx = -1; dx <= 1; dx++) {
+                        const nx = x + dx;
+                        if (nx < 0 || nx >= width) continue;
+                        const q = ny * width + nx;
+                        if (mask[q] && !visited[q]) {
+                            visited[q] = 1;
+                            stack.push(q);
+                        }
+                    }
+                }
+            }
+            found.push(region);
+        }
+        return found.sort((a, b) => b.length - a.length);
+    }
+
+    /**
+     * Clean-up for pieces worn on the head (masks, hats, glasses, ears): eyes and face the piece does not cover differ
+     * between frames (blinks, eye movement) and would float beside it. Every region smaller than `minShare` of the largest
+     * one is dropped when the baseline explains at least half its pixels (`explainer`); earrings, lenses and other parts
+     * of the piece are not skin and stay. Changes `mask` in place and returns it.
+     */
+    function removeIslands(mask, baseline, shot, { minShare = 0.1 } = {}) {
+        const { width, height } = shot;
+        const found = regions(mask, width, height);
+        if (found.length < 2) return mask;
+        const explained = explainer(baseline, shot, height);
+        const limit = found[0].length * minShare;
+        for (const region of found) {
+            if (region.length >= limit) continue;
+            let count = 0;
+            for (const p of region) if (explained(p % width, Math.floor(p / width))) count++;
+            if (count * 2 >= region.length) for (const p of region) mask[p] = 0;
+        }
+        return mask;
+    }
+
     function countMask(mask) {
         let count = 0;
         for (let p = 0; p < mask.length; p++) count += mask[p];
@@ -472,14 +537,21 @@
     }
 
     /**
-     * The square region of the output canvas for a slot: centred on the visible pixels, `side` px wide, so every piece
-     * of a slot keeps the same scale; grown only when the piece is bigger.
+     * The square region of the output canvas for a slot, centred on the visible pixels: `side` px wide, so every piece of
+     * a slot keeps the same scale; grown when the piece is bigger; shrunk (the piece enlarged) when the piece spans less
+     * than `minExtent` of it, so badges and pins stay visible. `scale`: the image's scale against the slot's standard.
      */
-    function slotSquare(image, side) {
-        const region = visibleSquare(image);
-        if (!region) return null;
-        if (region.side >= side) return region;
-        return { x: Math.round(region.centerX - side / 2), y: Math.round(region.centerY - side / 2), side };
+    function slotSquare(image, side, minExtent = 0) {
+        const visible = visibleSquare(image);
+        if (!visible) return null;
+        if (visible.side >= side) return { ...visible, scale: side / visible.side };
+        const target = visible.side < side * minExtent ? visible.side / minExtent : side;
+        return {
+            x: Math.round(visible.centerX - target / 2),
+            y: Math.round(visible.centerY - target / 2),
+            side: Math.round(target),
+            scale: side / Math.round(target),
+        };
     }
 
     /**
@@ -489,24 +561,30 @@
      *   zoom: how much farther the camera stood than at the standard framing (re-shoot of a piece that left the frame);
      *     the canvas shrinks by it, so the piece keeps the standard scale where it fits;
      *   neck: the neck's height on screen (0-1 from the top) for pieces worn below the head (removeRemnants);
+     *   head: a piece worn on the head (removeIslands);
+     *   minExtent: a piece spanning less than this share of the canvas is enlarged to it (scale above 1);
      *   minArea: at or below this share of the standard canvas the piece counts as empty;
      *   allowEdge: keep a piece that touches the frame's border (else answer "edge": shoot it from farther away).
      * @returns {{ status: "ok", png: Buffer, scale: number, edge: boolean } | { status: "empty", area: number } | { status: "edge" }}
-     *   scale: the image's scale against the slot's standard (1; smaller when the piece needed a bigger canvas)
+     *   scale: the image's scale against the slot's standard (1; below 1 when the piece needed a bigger canvas, above 1
+     *   when it was enlarged)
      */
-    function processGarment(baseline, png, { size, canvas = 0.6, zoom = 1, threshold, open, feather, neck, minArea = 0.002, allowEdge = true, edgeMargin = 2 }) {
+    function processGarment(baseline, png, {
+        size, canvas = 0.6, zoom = 1, threshold, open, feather, neck, head = false, minArea = 0.002, minExtent = 0, allowEdge = true, edgeMargin = 2,
+    }) {
         const shot = decodePng(png);
         const { width, height } = shot;
         const mask = differenceMask(baseline, shot, threshold, open);
         if (neck > 0 && neck < 1) removeRemnants(mask, baseline, shot, { zoneBottom: neck * height });
+        if (head) removeIslands(mask, baseline, shot);
         const side = Math.max(8, Math.round((Math.max(0.05, Math.min(2, canvas)) * Math.min(width, height)) / Math.max(1, zoom)));
         const area = countMask(mask) / (side * side);
         if (area <= minArea) return { status: "empty", area };
         const edge = touchesBorder(mask, width, height, edgeMargin);
         if (edge && !allowEdge) return { status: "edge" };
         const image = composeMatte(mask, shot, feather);
-        const region = slotSquare(image, side);
-        return { status: "ok", png: encodePng(resampleSquare(image, region, size)), scale: Math.min(1, side / region.side), edge };
+        const region = slotSquare(image, side, minExtent);
+        return { status: "ok", png: encodePng(resampleSquare(image, region, size)), scale: region.scale, edge };
     }
 
     /** The bytes of a `data:image/png;base64,...` URI, or null */
@@ -527,6 +605,7 @@
         composeMatte,
         matteDifference,
         removeRemnants,
+        removeIslands,
         touchesBorder,
         slotSquare,
         processGarment,

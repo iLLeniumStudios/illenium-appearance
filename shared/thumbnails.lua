@@ -8,8 +8,9 @@
 -- kind: "component" / "prop" (hair is component 2) or "overlay" (head overlay index, drawable = style). k "garment": the
 -- piece alone (item icons, shop tiles); "ped": shown on the head (hair, overlays; barber and creator grids).
 -- Drawable numbers are the global indices on the capturing client; c / l (addon and DLC pieces) let other clients find the
--- image of a piece after addon packs shifted the global indices. s: the image's scale against its slot's standard when
--- the piece needed a bigger canvas (absent = 1). x: textures captured without an image (the drawable shows nothing, or it
+-- image of a piece after addon packs shifted the global indices. s: the image's scale against its slot's standard: below 1
+-- when the piece needed a bigger canvas, above 1 when a tiny piece was enlarged (absent = 1). x: textures captured
+-- without an image (the drawable shows nothing, or it
 -- never streamed in): the UI shows the number. Pure: decoding, indexing and lookups
 -- (server/thumbnails/manifest.js writes the same format).
 Thumbnails = {}
@@ -69,7 +70,7 @@ function Thumbnails.Index(manifest, gender)
                             local scale = tonumber(data.s)
                             local entry = {
                                 drawable = drawable, textures = textures, hasTexture = hasTexture, mode = data.k == "ped" and "ped" or "garment",
-                                scale = scale and scale > 0 and scale < 1 and scale or 1, empty = empty
+                                scale = scale and scale > 0 and scale or 1, empty = empty
                             }
                             if type(data.c) == "string" and tonumber(data.l) then
                                 entry.collection, entry.localIndex = data.c, tonumber(data.l)

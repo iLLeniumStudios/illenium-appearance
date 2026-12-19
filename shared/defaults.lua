@@ -20,7 +20,7 @@ local defaults = {
         perTexture = false,
         capture = {
             command = "appearancethumbs", size = 256, perTexture = false, keyColor = { 0, 177, 64 }, routingBucket = 9000, maxPerSession = 20000,
-            matte = { threshold = 24, open = 1, feather = 1, minArea = 0.002 }, body = "hidden", skinTone = 0, topArms = "none", headCollection = false, overlays = true,
+            matte = { threshold = 24, open = 1, feather = 1, minArea = 0.002, minExtent = 0.4 }, body = "hidden", skinTone = 0, topArms = "none", headCollection = false, overlays = true,
             reframe = { factor = 1.35, steps = 3 }, pose = { dict = "mp_sleep", anim = "bind_pose_180", time = 0.0 }, rebaselineEvery = 40,
             uploadUrl = false, uploadsInFlight = 2, maxUploadMB = 48,
         },

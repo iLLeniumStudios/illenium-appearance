@@ -81,6 +81,7 @@ if capture.command then
             open = capture.matte.open,
             feather = capture.matte.feather,
             minArea = tonumber(capture.matte.minArea) or 0.002,
+            minExtent = math.max(0, math.min(1, tonumber(capture.matte.minExtent) or 0.4)),
             reframe = reframe
         })
         local session = { token = token }

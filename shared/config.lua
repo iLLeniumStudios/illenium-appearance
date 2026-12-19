@@ -42,8 +42,9 @@ Config.Thumbnails = { -- Clothing images in the menu (when the UI variant suppor
         -- Garments are cut out by difference matting: a frame without the piece against a frame with it. threshold: channel
         -- difference that counts as the garment; open: px of specks and halos removed; feather: px of soft edge; minArea: a
         -- piece covering at most this share of its slot's canvas counts as empty (shot again once after a longer wait, then
-        -- recorded without an image: the UI shows its number)
-        matte = { threshold = 24, open = 1, feather = 1, minArea = 0.002 },
+        -- recorded without an image: the UI shows its number); minExtent: a piece spanning less than this share of its slot's
+        -- canvas (badges, pins) is enlarged to it (the manifest notes the scale)
+        matte = { threshold = 24, open = 1, feather = 1, minArea = 0.002, minExtent = 0.4 },
         -- A piece reaching the frame's border (long coats) is shot again with the camera `factor` times farther away, up to
         -- `steps` times; its image keeps the slot's scale where it fits (the manifest notes a smaller scale)
         reframe = { factor = 1.35, steps = 3 },
