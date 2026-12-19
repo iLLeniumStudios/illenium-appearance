@@ -18,7 +18,9 @@ local defaults = {
         source = "url",
         url = "https://cfx-nui-{resource}/thumbnails/{gender}/{type}/{id}/{drawable}_{texture}.webp",
         perTexture = false,
+        capture = { command = "appearancethumbs", size = 256, perTexture = false, keyColor = { 0, 177, 64 }, routingBucket = 9000, maxPerSession = 20000 },
     },
+    CreatorDrafts = { enabled = true, menus = { creation = true, clothing = false, barber = false, surgeon = false, tattoo = false }, interval = 5, maxAge = 86400 },
     MaxOutfits = 100,
     OutfitsInEditor = false,
     StarterOutfits = { enabled = false, command = "starteroutfits", adminGroup = "group.admin" },
@@ -34,15 +36,26 @@ local defaults = {
         ownExistingClothes = true,
         grantOnCreation = false,
         command = "clothing",
-        prices = {
-            components = { [1] = 20, [4] = 40, [5] = 30, [6] = 40, [7] = 25, [8] = 25, [9] = 50, [10] = 15, [11] = 60 },
-            props = { [0] = 30, [1] = 30, [2] = 20, [6] = 45, [7] = 35 }
-        },
+        animations = true,
+        outfitItem = false,
+        stealing = { enabled = false, distance = 2.0, duration = 5000, components = { 1, 5, 6, 7, 9, 11 }, props = { 0, 1, 2, 6, 7 }, victimStates = { "isDead", "dead", "isHandcuffed", "handcuffed", "isCuffed", "cuffed", "handsUp", "handsup" } },
+        wear = { enabled = false, perHour = 2, interval = 10, destroyWornOut = false },
         freePieces = {
             mp_m_freemode_01 = { components = { [1] = { 0 }, [3] = true, [4] = { 0, 61 }, [5] = { 0 }, [6] = { 0, 34 }, [7] = { 0 }, [8] = { 0, 15 }, [9] = { 0 }, [10] = { 0 }, [11] = { 0, 15 } }, props = {} },
             mp_f_freemode_01 = { components = { [1] = { 0 }, [3] = true, [4] = { 0, 15 }, [5] = { 0 }, [6] = { 0, 35 }, [7] = { 0 }, [8] = { 0, 14 }, [9] = { 0 }, [10] = { 0 }, [11] = { 0, 15 } }, props = {} }
         }
     },
+    ClothingPrices = {
+        perPiece = false,
+        slots = {
+            components = { [1] = 20, [4] = 40, [5] = 30, [6] = 40, [7] = 25, [8] = 25, [9] = 50, [10] = 15, [11] = 60 },
+            props = { [0] = 30, [1] = 30, [2] = 20, [6] = 45, [7] = 35 }
+        },
+        items = {},
+    },
+    ShopPayment = { accounts = { "cash" } },
+    IssuedOutfits = { enabled = false, item = "illenium_uniform", locked = true, removeOnLeave = true, max = 3 },
+    GloveArms = { male = {}, female = {} },
     PedMenuEditWindow = 600,
     OxManagementResource = "illenium-jobs",
     EnablePedsInClothingShops = false,
@@ -57,6 +70,11 @@ local defaults = {
     },
 }
 
+-- 6.x configs priced pieces in Config.ClothingItems.prices: they become the slot prices of Config.ClothingPrices
+if Config.ClothingPrices == nil and type(Config.ClothingItems) == "table" and type(Config.ClothingItems.prices) == "table" then
+    defaults.ClothingPrices.slots = Config.ClothingItems.prices
+end
+
 -- Settings tables whose own keys are filled one by one (a config that has the table but misses a newer key). Their
 -- list and map values (components, prices, freePieces, ...) are never merged: the owner's list replaces the default.
 local settingsTables = {
@@ -67,6 +85,11 @@ local settingsTables = {
     OutfitMenuIconColors = true,
     OutfitBag = true,
     ClothingItems = true,
+    ClothingPrices = true,
+    ShopPayment = true,
+    IssuedOutfits = true,
+    CreatorDrafts = true,
+    GloveArms = true,
     AutoArmsOverrides = true,
     Discord = true,
 }
@@ -76,6 +99,20 @@ for key, value in pairs(defaults) do
     if current == nil then
         Config[key] = value
     elseif settingsTables[key] and type(current) == "table" then
+        for field, fieldValue in pairs(value) do
+            if current[field] == nil then
+                current[field] = fieldValue
+            end
+        end
+    end
+end
+
+-- Nested settings tables (a 6.0 config has Thumbnails / ClothingItems but not their newer sub-tables' keys)
+local nestedTables = { { "Thumbnails", "capture" }, { "ClothingItems", "stealing" }, { "ClothingItems", "wear" }, { "CreatorDrafts", "menus" } }
+for _, path in ipairs(nestedTables) do
+    local parent, defaultParent = Config[path[1]], defaults[path[1]]
+    local current, value = type(parent) == "table" and parent[path[2]], defaultParent[path[2]]
+    if type(current) == "table" and current ~= value then
         for field, fieldValue in pairs(value) do
             if current[field] == nil then
                 current[field] = fieldValue

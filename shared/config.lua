@@ -27,12 +27,23 @@ Config.CameraTurnPed = false -- Dragging with the right mouse button turns the p
 Config.CameraEaseDuration = 0 -- ms; eases from the gameplay camera into the menu camera and back (e.g. 600), 0 = cut
 Config.Thumbnails = { -- Clothing images in the menu (when the UI variant supports it); see the README "Clothing thumbnails"
     enabled = false,
-    source = "url", -- "url": the url template below; "uz_AutoShot": images captured by the uz_AutoShot resource
+    source = "url", -- "url": the url template below; "capture": images taken in game with /appearancethumbs (capture below); "uz_AutoShot": images captured by the uz_AutoShot resource
     -- {resource} = this resource, {gender} = male/female, {type} = component/prop, {id} = slot id, {drawable}, {texture},
     -- {textureSuffix} = "" for texture 0 else "_<texture>". Default: images inside this resource's thumbnails/ folder
     url = "https://cfx-nui-{resource}/thumbnails/{gender}/{type}/{id}/{drawable}_{texture}.webp",
     perTexture = false, -- Images exist for every texture; false = every texture shows the texture 0 image
+    capture = { -- In-game capture studio (README "Clothing thumbnails"): needs screenshot-basic and the ace command.<command>
+        command = "appearancethumbs",
+        size = 256, -- Output: size x size PNG with a transparent background, in thumbnails/ plus thumbnails/manifest.json
+        perTexture = false, -- Capture every texture of every drawable, not only texture 0
+        keyColor = { 0, 177, 64 }, -- Backdrop colour drawn behind the ped and removed from the shots
+        routingBucket = 9000, -- Private routing bucket during the session (no other players or traffic); false keeps the player's
+        maxPerSession = 20000, -- Shots one session may write
+    },
 }
+-- Crash-safe editors: the look being edited is kept on the player's PC (resource KVP) every `interval` seconds and offered
+-- back when the same character opens that editor again after a crash or disconnect (drafts older than maxAge are dropped)
+Config.CreatorDrafts = { enabled = true, menus = { creation = true, clothing = false, barber = false, surgeon = false, tattoo = false }, interval = 5, maxAge = 86400 }
 
 Config.UseTarget = false
 
@@ -62,14 +73,56 @@ Config.ClothingItems = {
     ownExistingClothes = true, -- A character seen for the first time with this on owns what it wears (enabling it takes nothing away)
     grantOnCreation = false, -- Pieces picked in character creation are owned items; false: they are worn but lost once replaced (free pieces excepted)
     command = "clothing", -- Command opening the menu to take off worn pieces and open the wardrobe; false = none
-    prices = { -- Clothing shops: price of each new piece per component / prop id, charged on top of the store price (Config.ClothingCost / store cost); missing ids cost 0
-        components = { [1] = 20, [4] = 40, [5] = 30, [6] = 40, [7] = 25, [8] = 25, [9] = 50, [10] = 15, [11] = 60 },
-        props = { [0] = 30, [1] = 30, [2] = 20, [6] = 45, [7] = 35 }
-    },
+    animations = true, -- Short put-on / take-off animations when a piece is worn from or taken off into the inventory
+    outfitItem = false, -- e.g. "illenium_outfit": "pack worn clothes" in the clothing menu bundles every owned worn piece into one item; using it unpacks and wears them. false = off
+    -- Taking owned worn pieces off another player who is dead, cuffed or has hands up (README "Clothing items"). victimStates: player state
+    -- bag keys of the victim, any truthy one allows it; canSteal(thief, victim) (server, optional) replaces that check
+    stealing = { enabled = false, distance = 2.0, duration = 5000, components = { 1, 5, 6, 7, 9, 11 }, props = { 0, 1, 2, 6, 7 }, victimStates = { "isDead", "dead", "isHandcuffed", "handcuffed", "isCuffed", "cuffed", "handsUp", "handsup" } },
+    -- Wear and tear: owned pieces lose condition while worn (`perHour` points of 100 per hour played); at 0 they are worn out
+    -- (label marked) and with destroyWornOut they are thrown away instead of going back to the inventory when taken off
+    wear = { enabled = false, perHour = 2, interval = 10, destroyWornOut = false },
     freePieces = { -- Per model, pieces that never need an item: [id] = true (whole slot) or drawables (any texture); the last one is what taking a piece off puts on. Props: -1 (none) is always free. Models not listed have no clothing items
         mp_m_freemode_01 = { components = { [1] = { 0 }, [3] = true, [4] = { 0, 61 }, [5] = { 0 }, [6] = { 0, 34 }, [7] = { 0 }, [8] = { 0, 15 }, [9] = { 0 }, [10] = { 0 }, [11] = { 0, 15 } }, props = {} },
         mp_f_freemode_01 = { components = { [1] = { 0 }, [3] = true, [4] = { 0, 15 }, [5] = { 0 }, [6] = { 0, 35 }, [7] = { 0 }, [8] = { 0, 14 }, [9] = { 0 }, [10] = { 0 }, [11] = { 0, 15 } }, props = {} }
     }
+}
+
+-- Price of each new clothing piece in clothing shops, charged on top of the store price (README "Clothing prices"). With
+-- Config.ClothingItems pieces are always priced (pieces taken from the inventory and free pieces cost nothing); without it
+-- only when `perPiece` is on. A store can change them: `prices = { multiplier = 1.5, items = { ... }, slots = { ... } }` in
+-- Config.Stores (its own items / slots are absolute, the multiplier applies to these). exports setClothingPrice overrides both.
+Config.ClothingPrices = {
+    perPiece = false,
+    slots = { -- per component / prop id; missing ids cost 0
+        components = { [1] = 20, [4] = 40, [5] = 30, [6] = 40, [7] = 25, [8] = 25, [9] = 50, [10] = 15, [11] = 60 },
+        props = { [0] = 30, [1] = 30, [2] = 20, [6] = 45, [7] = 35 }
+    },
+    items = { -- First matching rule wins. drawables / textures: ids or { first, last }; with collection = "name" drawables are indices inside that collection
+        -- { component = 11, gender = "male", drawables = { { 300, 350 } }, price = 250 },
+        -- { prop = 0, collection = "my_hats", drawables = { 0, 4 }, price = 120 },
+    },
+}
+Config.ShopPayment = { accounts = { "cash" } } -- Accounts the shops may charge ("cash", "bank"); the first is the default, the UI may offer the others
+
+-- Job / gang outfits handed out as items (README "Issued outfits"; needs an inventory with item metadata). Clothing rooms
+-- offer "take as item"; only the character it was issued to, while still in the group at an allowed grade, can put it on.
+Config.IssuedOutfits = {
+    enabled = false,
+    item = "illenium_uniform",
+    locked = true, -- ox_inventory: the item cannot leave its holder's inventory (give, drop, stashes, trunks)
+    removeOnLeave = true, -- Taken away when the holder leaves the group or falls below the outfit's grades (checked on login, job change and use)
+    max = 3, -- Issued items one character may hold
+}
+
+-- Gloves follow the arms (README "Auto arms and gloves"): GTA has one arms drawable per glove style and arm shape. With
+-- Config.AutoArms, a new top switches to the same glove style for the top's arm shape. Per gender, a list of glove styles,
+-- each mapping the bare arms drawable (what AutoArms picks for a top) to the gloved one.
+Config.GloveArms = {
+    male = {
+        -- Shape only, the numbers are placeholders: find your build's / packs' drawables with the capture studio images of component 3
+        -- { name = "Leather gloves", arms = { [0] = 100, [1] = 101, [2] = 102, [4] = 103 } },
+    },
+    female = {},
 }
 
 Config.UseRadialMenu = false
@@ -261,6 +314,7 @@ Config.Stores = {
         usePoly = false, -- false => uses the size + rotation to create the zone | true => uses points to create the zone
         showBlip = true, -- overrides the blip visibilty configured above for the group
         --cost = 250, -- overrides the price of this store's type (Config.ClothingCost etc.; with ChargePerTattoo the default price per tattoo)
+        --prices = { multiplier = 1.25 }, -- clothing stores: per-piece prices of this store (Config.ClothingPrices)
         --targetModel = "s_m_m_doctor_01", -- overrides the target ped configured for the group
         --targetScenario = "" -- overrides the target scenario configure for the group
         --blacklist = { male = { components = { jackets = { { drawables = { 5 } } } } } }, -- extra Config.Blacklist entries for this store only (same shape and gates, every level optional)

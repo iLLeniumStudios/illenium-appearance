@@ -1,0 +1,90 @@
+-- luacheck: ignore
+-- Pure shared modules of the core rewrite: glove auto-fit (shared/glovearms.lua), creator drafts (shared/drafts.lua) and
+-- captured thumbnail lookups (shared/thumbnails.lua)
+local Cfx = require("support.cfx")
+
+local H = Cfx.new()
+local env = H.env
+
+describe("GloveArms.Fit", function()
+    local styles = {
+        { name = "Leather", arms = { [0] = 100, [1] = 101, [4] = 103 } },
+        { name = "Fingerless", arms = { [0] = 200, [1] = 201 } },
+    }
+
+    it("keeps the worn glove style in the new top's arm shape", function()
+        assert.are.same({ 101, true }, { env.GloveArms.Fit(styles, 100, 1) })
+        assert.are.same({ 200, true }, { env.GloveArms.Fit(styles, 201, 0) })
+    end)
+
+    it("uses the bare arms without gloves, and drops gloves the style has no variant of", function()
+        assert.are.same({ 4, true }, { env.GloveArms.Fit(styles, 15, 4) })
+        assert.are.same({ 4, false }, { env.GloveArms.Fit(styles, 200, 4) })
+        assert.are.same({ 4, true }, { env.GloveArms.Fit(nil, 100, 4) })
+    end)
+end)
+
+describe("Drafts", function()
+    local appearance = Cfx.appearance({ components = { [11] = 5 } })
+
+    it("round-trip for the same editor within maxAge", function()
+        local text = env.Drafts.Encode(appearance, "creation", 1000)
+        local decoded, savedAt = env.Drafts.Decode(text, "creation", 1500, 86400)
+        assert.are.same(appearance, decoded)
+        assert.are.equal(1000, savedAt)
+    end)
+
+    it("are refused for another editor, when too old, from the future or broken", function()
+        local text = env.Drafts.Encode(appearance, "creation", 1000)
+        assert.is_nil((env.Drafts.Decode(text, "clothing", 1500, 86400)))
+        assert.is_nil((env.Drafts.Decode(text, "creation", 1000 + 86401, 86400)))
+        assert.is_nil((env.Drafts.Decode(text, "creation", 500, 86400)))
+        assert.is_nil((env.Drafts.Decode("{", "creation", 1000, 86400)))
+        assert.is_nil((env.Drafts.Decode(env.Drafts.Encode({ components = {} }, "creation", 1000), "creation", 1000, 86400)))
+    end)
+
+    it("are kept only for the editors Config.CreatorDrafts lists", function()
+        assert.is_true(env.Drafts.IsEnabledFor("creation"))
+        assert.is_false(env.Drafts.IsEnabledFor("clothing"))
+        assert.is_false(env.Drafts.IsEnabledFor(nil))
+        assert.are.equal("illenium-appearance:draft:CID1:creation", env.Drafts.Key("CID1", "creation"))
+    end)
+end)
+
+describe("Thumbnails", function()
+    local manifest = env.Thumbnails.Decode(Cfx.json.encode({
+        version = 1,
+        format = "png",
+        items = {
+            male = {
+                component = {
+                    ["11"] = {
+                        ["5"] = { t = { 0, 2 } },
+                        ["400"] = { t = { 0 }, c = "addon_tops", l = 3 },
+                    }
+                }
+            }
+        }
+    }))
+    local index = env.Thumbnails.Index(manifest, "male")
+
+    it("find base pieces by drawable and addon pieces by collection after their drawable moved", function()
+        assert.are.equal(5, env.Thumbnails.Find(index, "component", 11, 5).drawable)
+        assert.are.equal(400, env.Thumbnails.Find(index, "component", 11, 410, "addon_tops", 3).drawable)
+        assert.is_nil((env.Thumbnails.Find(index, "component", 11, 400, "other_pack", 0)))
+        assert.is_nil((env.Thumbnails.Find(index, "component", 4, 5)))
+        assert.is_nil((env.Thumbnails.Find(env.Thumbnails.Index(manifest, "female"), "component", 11, 5)))
+    end)
+
+    it("fall back to texture 0 and build the file path", function()
+        local entry = env.Thumbnails.Find(index, "component", 11, 5)
+        assert.are.equal(2, env.Thumbnails.Texture(entry, 2))
+        assert.are.equal(0, env.Thumbnails.Texture(entry, 1))
+        assert.are.equal("thumbnails/male/component/11/5_2.png", env.Thumbnails.Path("male", "component", 11, 5, 2))
+    end)
+
+    it("ignore manifests of another version", function()
+        assert.is_nil((env.Thumbnails.Decode(Cfx.json.encode({ version = 2, items = {} }))))
+        assert.is_nil((env.Thumbnails.Decode("nope")))
+    end)
+end)

@@ -278,6 +278,29 @@ Locales["cs"] = {
         description = "Tvůj vzhled se nepodařilo uložit, nic ti nebylo strženo"
     },
     clothingItems = {
+        wornOut = "Worn out: %s",
+        pack = {
+            title = "Pack worn clothes",
+            description = "Put every piece you own and wear into one outfit item",
+            name = "Outfit name"
+        },
+        bundle = {
+            defaultName = "Outfit",
+            description = "%d pieces of clothing",
+            empty = { title = "Outfit", description = "You are not wearing clothes you own" },
+            full = { title = "Inventory full", description = "There is no room for the outfit" },
+            failed = { title = "Outfit", description = "The outfit could not be packed" },
+            packed = { title = "Outfit", description = "Packed %s" }
+        },
+        stolen = { title = "Clothing", description = "Someone took your %s" },
+        stole = { title = "Clothing", description = "You took %s" },
+        steal = {
+            title = "Take clothing",
+            target = "Take clothing",
+            progress = "Taking %s...",
+            refused = "You cannot take clothes from this person",
+            nothing = "There is nothing you can take"
+        },
         slots = {
             component_0 = "Hlava",
             component_1 = "Maska",
@@ -674,14 +697,15 @@ Locales["cs"] = {
         playerOutfitRoom = "Oblečení"
     },
     migrate = {
+        help = "Migrate skins from another appearance resource",
+        modeHelp = "apply to write the skins; without it only a preview",
+        preview = {
+            title = "Migration preview",
+            description = "%d skins can be migrated, %d cannot (see the server console), %d need nothing. Add \"apply\" to write them"
+        },
         success = {
             title = "Úspěch",
-            description = "Migrace dokončena. Migrace %s skinů dokončena",
-            descriptionSingle = "Migrace skinu dokončena"
-        },
-        skip = {
-            title = "Informace",
-            description = "Přeskočeno migrace skinu"
+            description = "Migrace dokončena. Migrace %s skinů dokončena"
         },
         typeError = {
             title = "Chyba",
@@ -721,5 +745,32 @@ Locales["cs"] = {
                 description = "Pro nákup musíš být v obchodě"
             }
         }
+    },
+    issuedOutfits = {
+        take = "Take as item: %s",
+        itemDescription = "Issued by %s. Only you can wear it.",
+        issued = { title = "Uniform", description = "The outfit is in your inventory" },
+        notMember = { title = "Uniform", description = "You are not a member of this group" },
+        notAllowed = { title = "Uniform", description = "Your rank cannot take this outfit" },
+        gone = { title = "Uniform", description = "This outfit no longer exists" },
+        wrongPed = { title = "Uniform", description = "This outfit does not fit your current body" },
+        limit = { title = "Uniform", description = "You already hold as many issued outfits as allowed" },
+        full = { title = "Uniform", description = "Your inventory is full" },
+        disabled = { title = "Uniform", description = "Issued outfits are not available" },
+        notYours = { title = "Uniform", description = "This outfit was issued to someone else" },
+        revoked = { title = "Uniform", description = "%d issued outfit(s) were taken back" }
+    },
+    thumbnails = {
+        title = "Thumbnails",
+        command = {
+            help = "Photograph every clothing piece for the menu thumbnails",
+            scope = "missing (default), all, male, female, component:<id> or prop:<id>"
+        },
+        badScope = "Unknown scope: use missing, all, male, female, component:<id> or prop:<id>",
+        running = "A capture is already running",
+        noScreenshot = "screenshot-basic is not started",
+        progress = "Capturing %s %s %d: %d / %d (%d sent) - X to stop",
+        done = "%d images captured (%d failed). Restart the resource to use them.",
+        cancelled = "Stopped after %d images (%d failed). Run it again with \"missing\" to continue."
     }
 }
