@@ -972,12 +972,15 @@ Locales["es-ES"] = {
         command = {
             help = "Photograph every clothing piece for the menu thumbnails",
             scope = "missing (default), all, male, female, component:<id> or prop:<id>",
-            gender = "male or female: only that gender (optional, after a slot scope such as component:11)"
+            gender = "male or female: only that gender (optional, after a slot scope such as component:11)",
+            studio = "Open the capture studio panel: thumbnails, arm fitting, glove table, review"
         },
         badScope = "Unknown scope: use missing, all, male, female, component:<id> or prop:<id>",
         running = "A capture is already running",
         noScreenshot = "screenshot-basic is not started",
         failedUploads = "Stopped after %d images: the uploads keep failing (%s). Check that the server's HTTP port is reachable or set Config.Thumbnails.capture.uploadUrl.",
+        armsProgress = "Fitting arms: %s top %d (%d / %d) - X to stop",
+        glovesProgress = "Glove table: %s arms %d / %d - X to stop",
         progress = "Capturing %s %s %d: %d / %d (%d sent) - X to stop",
         done = "%d images captured (%d failed). Restart the resource to use them.",
         cancelled = "Stopped after %d images (%d failed). Run it again with \"missing\" to continue."

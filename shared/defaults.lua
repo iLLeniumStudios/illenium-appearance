@@ -22,8 +22,9 @@ local defaults = {
             command = "appearancethumbs", size = 256, perTexture = false, keyColor = { 0, 177, 64 }, routingBucket = 9000, maxPerSession = 20000,
             matte = { threshold = 24, open = 1, feather = 1, minArea = 0.002, minExtent = 0.4 }, body = "hidden", skinTone = 0, topArms = "none", headCollection = false, overlays = true,
             reframe = { factor = 1.35, steps = 3 }, pose = { dict = "mp_sleep", anim = "bind_pose_180", time = 0.0 }, rebaselineEvery = 40,
-            uploadUrl = false, uploadsInFlight = 2, maxUploadMB = 48,
+            uploadUrl = false, uploadsInFlight = 2, maxUploadMB = 48, skip = { "component:10" }, pieceTimeout = 15,
         },
+        studio = { command = "appearancestudio", armsCandidates = false, armsAccept = 0.6, glovesReviewBelow = 0.6, glovesStyleDistance = 0.12 },
     },
     CreatorDrafts = { enabled = true, menus = { creation = true, clothing = false, barber = false, surgeon = false, tattoo = false }, interval = 5, maxAge = 86400 },
     MaxOutfits = 100,
@@ -114,7 +115,7 @@ for key, value in pairs(defaults) do
 end
 
 -- Nested settings tables (a 6.0 config has Thumbnails / ClothingItems but not their newer sub-tables' keys)
-local nestedTables = { { "Thumbnails", "capture" }, { "ClothingItems", "stealing" }, { "ClothingItems", "wear" }, { "CreatorDrafts", "menus" } }
+local nestedTables = { { "Thumbnails", "capture" }, { "Thumbnails", "studio" }, { "ClothingItems", "stealing" }, { "ClothingItems", "wear" }, { "CreatorDrafts", "menus" } }
 for _, path in ipairs(nestedTables) do
     local parent, defaultParent = Config[path[1]], defaults[path[1]]
     local current, value = type(parent) == "table" and parent[path[2]], defaultParent[path[2]]

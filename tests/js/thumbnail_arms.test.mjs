@@ -1,0 +1,125 @@
+// server/thumbnails/arms.js: arms fit scoring and glove grouping, on synthetic frames. From tests/: bun test js
+import { describe, expect, it } from "bun:test";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import vm from "node:vm";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const context = { Uint8Array, Math, Error, Set, Map, Number, String, Object, Infinity, globalThis: {} };
+vm.runInNewContext(readFileSync(path.join(root, "server/thumbnails/arms.js"), "utf8"), context);
+const Arms = context.globalThis.IlleniumArmsAnalysis;
+
+const BACKDROP = [0, 177, 64, 255];
+const SKIN = [210, 160, 130, 255];
+const W = 60;
+const H = 60;
+
+function frame(rgba = BACKDROP) {
+    const data = new Uint8Array(W * H * 4);
+    for (let i = 0; i < data.length; i += 4) data.set(rgba, i);
+    return { width: W, height: H, data };
+}
+
+function copy(image) {
+    return { width: image.width, height: image.height, data: new Uint8Array(image.data) };
+}
+
+function paint(image, x0, y0, x1, y1, rgba) {
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) image.data.set(rgba, (y * image.width + x) * 4);
+    return image;
+}
+
+// The stand-in without body meshes: only the head
+const bare = () => paint(frame(), 25, 2, 35, 12, SKIN);
+
+describe("scoreArms", () => {
+    // An open jacket: two panels with a gap between them, sleeves down to y 40
+    const TOP = [60, 40, 30, 255];
+    const jacket = () => {
+        const image = bare();
+        paint(image, 15, 12, 28, 45, TOP);
+        paint(image, 32, 12, 45, 45, TOP);
+        paint(image, 8, 12, 15, 40, TOP); // sleeves
+        paint(image, 45, 12, 52, 40, TOP);
+        return image;
+    };
+
+    it("prefers the arms that fill the open front and end at the sleeves over arms that poke through or float", () => {
+        const top = jacket();
+        // Fits: torso between the panels, hands below the sleeves joined to them
+        const good = paint(paint(paint(copy(top), 28, 12, 32, 45, SKIN), 8, 40, 15, 46, SKIN), 45, 40, 52, 46, SKIN);
+        // No torso: the gap stays open
+        const noTorso = paint(paint(copy(top), 8, 40, 15, 46, SKIN), 45, 40, 52, 46, SKIN);
+        // Shoulders through the fabric
+        const clipping = paint(paint(copy(good), 15, 14, 20, 20, SKIN), 40, 14, 45, 20, SKIN);
+        // Hands hanging below a gap under the sleeves
+        const floating = paint(paint(paint(copy(top), 28, 12, 32, 45, SKIN), 8, 50, 15, 55, SKIN), 45, 50, 52, 55, SKIN);
+        const score = (candidate) => Arms.scoreArms({ bare: bare(), top, candidate });
+        const scores = { good: score(good), noTorso: score(noTorso), clipping: score(clipping), floating: score(floating) };
+        expect(scores.good.score).toBeLessThan(scores.noTorso.score);
+        expect(scores.good.score).toBeLessThan(scores.clipping.score);
+        expect(scores.good.score).toBeLessThan(scores.floating.score);
+        expect(scores.clipping.clip).toBeGreaterThan(0);
+        expect(scores.floating.floating).toBeGreaterThan(0);
+        expect(scores.good.bad).toBe(0);
+    });
+
+    it("answers null for a top that shows nothing", () => {
+        expect(Arms.scoreArms({ bare: bare(), top: bare(), candidate: bare() })).toBeNull();
+    });
+});
+
+describe("groupGloves", () => {
+    // Two bare arm shapes (thin, thick) and two glove styles (black full gloves, tan fingerless) on each
+    const BLACK = [20, 20, 22, 255];
+    const TAN = [150, 110, 60, 255];
+    const arms = (thick) => {
+        const image = bare();
+        const w = thick ? 6 : 4;
+        paint(image, 10, 12, 10 + w, 45, SKIN);
+        paint(image, 50 - w, 12, 50, 45, SKIN);
+        return image;
+    };
+    const gloved = (thick, colour, from) => {
+        const image = arms(thick);
+        const w = thick ? 6 : 4;
+        paint(image, 10, from, 10 + w, 45, colour);
+        paint(image, 50 - w, from, 50, 45, colour);
+        return image;
+    };
+
+    it("finds the bare shapes and groups the gloves by style, one drawable per shape", () => {
+        const frames = [
+            { drawable: 0, image: arms(false) },
+            { drawable: 1, image: arms(true) },
+            { drawable: 2, image: bare() }, // an empty drawable
+            { drawable: 10, image: gloved(false, BLACK, 36) },
+            { drawable: 11, image: gloved(true, BLACK, 36) },
+            { drawable: 20, image: gloved(false, TAN, 40) },
+            { drawable: 21, image: gloved(true, TAN, 40) },
+        ];
+        const result = Arms.groupGloves(bare(), frames);
+        expect(result.shapes).toEqual([0, 1]);
+        expect(result.skipped).toEqual([2]);
+        expect(result.review).toEqual([]);
+        expect(result.styles.map((style) => style.arms)).toEqual([{ 0: 10, 1: 11 }, { 0: 20, 1: 21 }]);
+    });
+
+    it("sends a drawable of an unknown shape to review", () => {
+        const odd = bare();
+        paint(odd, 2, 12, 20, 30, BLACK); // matches no bare shape
+        const result = Arms.groupGloves(bare(), [{ drawable: 0, image: arms(false) }, { drawable: 30, image: odd }]);
+        expect(result.review).toMatchObject([{ drawable: 30, reason: "shape", style: null }]);
+    });
+});
+
+describe("downsample", () => {
+    it("averages blocks down to the width asked", () => {
+        const image = paint(frame([0, 0, 0, 255]), 0, 0, 30, 60, [200, 100, 50, 255]);
+        const small = Arms.downsample(image, 6);
+        expect(small.width).toBe(6);
+        expect(Array.from(small.data.subarray(0, 3))).toEqual([200, 100, 50]);
+        expect(Array.from(small.data.subarray(5 * 4, 5 * 4 + 3))).toEqual([0, 0, 0]);
+    });
+});

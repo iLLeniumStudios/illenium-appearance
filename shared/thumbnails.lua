@@ -46,7 +46,7 @@ end
 
 ---Lookup tables of one gender: { [kind] = { [id] = { drawables = { [drawable] = entry }, collections = { [name] = {
 ---[localIndex] = entry } } } } } with entry = { drawable, textures = sorted list, hasTexture = set, mode, scale,
----empty = { [texture] = "empty" | "not_loaded" }, collection, localIndex }
+---empty = { [texture] = "empty" | "not_loaded" | "confirmed" (staff checked it shows nothing) }, collection, localIndex }
 function Thumbnails.Index(manifest, gender)
     local index = { component = {}, prop = {}, overlay = {} }
     local byKind = type(manifest) == "table" and type(manifest.items) == "table" and manifest.items[gender]
@@ -63,7 +63,7 @@ function Thumbnails.Index(manifest, gender)
                             local empty = {}
                             for textureKey, reason in pairs(type(data.x) == "table" and data.x or {}) do
                                 local texture = tonumber(textureKey)
-                                if texture and (reason == "empty" or reason == "not_loaded") then
+                                if texture and (reason == "empty" or reason == "not_loaded" or reason == "confirmed") then
                                     empty[texture] = reason
                                 end
                             end

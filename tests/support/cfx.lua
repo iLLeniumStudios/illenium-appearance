@@ -32,6 +32,7 @@ local SHARED_FILES = {
     "shared/defaults.lua",
     "shared/pricing.lua",
     "shared/glovearms.lua",
+    "shared/armsdata.lua",
     "shared/drafts.lua",
     "shared/thumbnails.lua",
     "shared/blacklist.lua",
@@ -1196,6 +1197,11 @@ function Cfx.new(opts)
     -- Files of this resource (H.resourceFiles[path] = text), e.g. thumbnails/manifest.json; set them in opts.before
     H.resourceFiles = {}
     env.LoadResourceFile = function(resource, path) return resource == RESOURCE_NAME and H.resourceFiles[path] or nil end
+    env.SaveResourceFile = function(resource, path, data)
+        assert(resource == RESOURCE_NAME, "SaveResourceFile of another resource")
+        H.resourceFiles[path] = data
+        return true
+    end
     -- Resource KVP of the server (H.kvp, readable by specs)
     H.kvp = {}
     env.GetResourceKvpString = function(key) return H.kvp[key] end
@@ -1217,6 +1223,9 @@ function Cfx.new(opts)
     end
     env.RegisterServerEvent = env.RegisterNetEvent
     env.TriggerClientEvent = function(name, target, ...)
+        H.clientEvents[#H.clientEvents + 1] = { name = name, target = target, args = deepCopy(table.pack(...)) }
+    end
+    env.TriggerLatentClientEvent = function(name, target, _, ...)
         H.clientEvents[#H.clientEvents + 1] = { name = name, target = target, args = deepCopy(table.pack(...)) }
     end
     env.TriggerEvent = function(name, ...)

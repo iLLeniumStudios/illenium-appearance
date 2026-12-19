@@ -26,7 +26,7 @@
      * What a run may upload: { genders: Set, slots: Set("kind:id") }, like the client's plan of the same scope (and
      * optional gender filter)
      */
-    function createPlan(scope, overlays, gender) {
+    function createPlan(scope, overlays, gender, skip = []) {
         const genders = new Set(isGender(scope) ? [scope] : isGender(gender) ? [gender] : ["male", "female"]);
         const single = /^(component|prop|overlay):(\d+)$/.exec(scope || "");
         let slots;
@@ -34,10 +34,20 @@
             const slot = `${single[1]}:${Number(single[2])}`;
             slots = new Set(GARMENT_SLOTS.includes(slot) || PED_SLOTS.includes(slot) ? [slot] : []);
         } else {
-            slots = new Set(overlays ? [...GARMENT_SLOTS, ...PED_SLOTS] : GARMENT_SLOTS);
+            const skipped = new Set(Array.isArray(skip) ? skip : []);
+            slots = new Set((overlays ? [...GARMENT_SLOTS, ...PED_SLOTS] : GARMENT_SLOTS).filter((slot) => !skipped.has(slot)));
         }
         return { genders, slots };
     }
+
+    // Frames of the studio's arms and gloves steps (server/thumbnails/arms.js), by the step that sends them
+    const TOOL_MODES = {
+        armsbase: "arms", // the stand-in without top and arms
+        armstop: "arms", // a top without arms
+        armscand: "arms", // the top with a candidate arms drawable
+        glovebase: "gloves", // the stand-in without arms
+        glove: "gloves", // an arms drawable
+    };
 
     /** A new run for player `src`; returns the session (its `token` goes to that player only) */
     function createSession(sessions, src, settings, now) {
@@ -49,13 +59,17 @@
             token,
             src,
             settings,
-            plan: createPlan(settings.scope, settings.overlays, settings.gender),
+            plan: createPlan(settings.scope, settings.overlays, settings.gender, settings.skip),
             started: now,
             lastSeen: now,
             seen: new Set(),
             written: 0,
             failed: 0,
             empty: [], // "<gender> <kind> <id>/<drawable>_<texture> <reason>" of the pieces recorded without an image
+            // Studio steps: settings.steps = { thumbnails, arms, gloves } (absent: thumbnails only)
+            steps: settings.steps && typeof settings.steps === "object" ? settings.steps : { thumbnails: true },
+            arms: { base: {}, top: null }, // arms step: [gender] = frame without top and arms; { gender, top, image }
+            gloves: { base: {}, frames: {} }, // gloves step: [gender] = frame without arms; [gender] = Map(drawable -> frame)
             sinceManifest: 0,
             baselines: new Map(),
             decoded: new Map(),
@@ -103,6 +117,24 @@
         return true;
     }
 
+    // A frame of the arms or gloves step, or null when a field is out of range
+    function toolShot(query) {
+        const mode = query.get("mode");
+        const gender = query.get("gender");
+        if (!Object.hasOwn(TOOL_MODES, mode) || !isGender(gender)) return null;
+        const shot = { mode, tool: TOOL_MODES[mode], gender };
+        if (mode === "armstop" || mode === "armscand") {
+            shot.top = toInt(query.get("top"));
+            if (shot.top === undefined || shot.top > 9999) return null;
+        }
+        if (mode === "armscand" || mode === "glove") {
+            shot.arms = toInt(query.get("arms"));
+            shot.texture = toInt(query.get("texture")) ?? 0;
+            if (shot.arms === undefined || shot.arms > 9999 || shot.texture > 255) return null;
+        }
+        return shot;
+    }
+
     // A number in [min, max] from the query, else undefined
     const toNumber = (value, min, max) => {
         const number = value === null || value === "" ? NaN : Number(value);
@@ -132,6 +164,16 @@
             return { status: 403, error: "expired" };
         }
         const query = url.searchParams;
+        const declared = Number(lower(request.headers)["content-length"]);
+        if (Object.hasOwn(TOOL_MODES, query.get("mode"))) {
+            const shot = toolShot(query);
+            if (!shot) return { status: 400, error: "shot" };
+            if (!session.steps[shot.tool] || !session.plan.genders.has(shot.gender)) return { status: 403, error: "plan" };
+            if (declared > session.settings.maxUploadBytes) return { status: 413, error: "size" };
+            session.lastSeen = now;
+            return { session, shot };
+        }
+        if (!session.steps.thumbnails) return { status: 403, error: "plan" };
         const shot = Manifest.validShot(shotFromQuery(query));
         if (!shot) return { status: 400, error: "shot" };
         // Garment capture details: framing step (0 standard), attempt (2: re-shot after a longer wait), whether the
@@ -144,7 +186,6 @@
         shot.canvas = toNumber(query.get("canvas"), 0.05, 2);
         if (!inPlan(session.plan, shot)) return { status: 403, error: "plan" };
         if (shot.mode !== "baseline" && session.written >= session.settings.maxPerSession) return { status: 429, error: "limit" };
-        const declared = Number(lower(request.headers)["content-length"]);
         if (declared > session.settings.maxUploadBytes) return { status: 413, error: "size" };
         session.lastSeen = now;
         return { session, shot };

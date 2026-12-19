@@ -51,6 +51,7 @@ client_scripts {
   "client/drafts.lua",
   "client/nuiapi.lua",
   "client/thumbstudio.lua",
+  "client/studio.lua",
   "client/exports.lua",
 }
 
@@ -89,6 +90,7 @@ server_scripts {
   "server/thumbnails/image.js",
   "server/thumbnails/manifest.js",
   "server/thumbnails/upload.js",
+  "server/thumbnails/arms.js",
   "server/thumbnails/capture.js",
   "server/discord.lua",
   "server/permissions.lua",
@@ -101,6 +103,7 @@ shared_scripts {
   "shared/defaults.lua",
   "shared/pricing.lua",
   "shared/glovearms.lua",
+  "shared/armsdata.lua",
   "shared/drafts.lua",
   "shared/thumbnails.lua",
   "shared/blacklist.lua",

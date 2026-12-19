@@ -29,6 +29,9 @@
     const Image = lazy("IlleniumThumbnailImage");
     const Manifest = lazy("IlleniumThumbnailManifest");
     const Upload = lazy("IlleniumThumbnailUpload");
+    const Arms = lazy("IlleniumArmsAnalysis");
+    const TOOL_WIDTH = 480; // arms and gloves frames are analysed at this width
+    const MAX_GLOVE_FRAMES = 1024;
 
     const RESOURCE = GetCurrentResourceName();
     const ROOT = GetResourcePath(RESOURCE);
@@ -90,10 +93,23 @@
     }
     exports("reprocessThumbnails", () => reprocess());
 
+    // A garment texture recorded without an image, re-marked by staff (server/thumbnails.lua review): "confirmed" = it
+    // really shows nothing. Returns whether the piece was found.
+    exports("markThumbnail", (gender, kind, id, drawable, texture, reason) => {
+        const shot = Manifest.validShot({ mode: "garment", baselineKey: "x", gender, kind, id, drawable, texture });
+        const data = loadManifest();
+        const entry = shot && data.items[gender]?.[kind]?.[String(id)]?.[String(drawable)];
+        if (!entry?.x || !Object.hasOwn(entry.x, String(texture)) || !["confirmed", "empty", "not_loaded"].includes(reason)) return false;
+        entry.x[String(texture)] = reason;
+        writeManifest(data.size);
+        return true;
+    });
+
     function endSession(src) {
         const session = findSession(src);
         if (!session) return;
         sessions.delete(session.token);
+        if (!session.steps.thumbnails) return;
         reprocess(session.settings.size);
         if (session.written > 0 || session.empty.length > 0) writeManifest(session.settings.size);
         console.log(`[illenium-appearance] Thumbnail capture by player ${src}: ${session.written} images written, ${session.empty.length} pieces without an image, ${session.failed} failed. Restart the resource so FiveM serves the new images.`);
@@ -196,6 +212,52 @@
         return { status: 200 };
     }
 
+    // { status, error?, score? } for a frame of the arms or gloves step (server/thumbnails/arms.js)
+    function processTool(session, shot, png, type) {
+        if (type !== "png") return { status: 415, error: "png_only" };
+        const image = Arms.downsample(Image.decodePng(png), TOOL_WIDTH);
+        const { arms, gloves } = session;
+        switch (shot.mode) {
+            case "armsbase":
+                arms.base[shot.gender] = image;
+                return { status: 200 };
+            case "armstop":
+                arms.top = { gender: shot.gender, top: shot.top, image };
+                return { status: 200 };
+            case "armscand": {
+                const bare = arms.base[shot.gender];
+                if (!bare || !arms.top || arms.top.gender !== shot.gender || arms.top.top !== shot.top) return { status: 409, error: "no_baseline" };
+                const score = Arms.scoreArms({ bare, top: arms.top.image, candidate: image });
+                if (!score) return { status: 422, error: "no_top" };
+                return { status: 200, score };
+            }
+            case "glovebase":
+                gloves.base[shot.gender] = image;
+                gloves.frames[shot.gender] = new Map();
+                return { status: 200 };
+            default: {
+                const frames = gloves.frames[shot.gender];
+                if (!frames) return { status: 409, error: "no_baseline" };
+                if (frames.size >= MAX_GLOVE_FRAMES && !frames.has(shot.arms)) return { status: 429, error: "limit" };
+                frames.set(shot.arms, image);
+                return { status: 200 };
+            }
+        }
+    }
+
+    // Glove styles of the frames player `src`'s run sent for `gender` (called by server/thumbnails.lua once the client
+    // sent them all): { shapes, styles, review, skipped } or { error }
+    exports("analyseGloves", (src, gender, options) => {
+        const session = findSession(src);
+        const base = session?.gloves.base[gender];
+        const frames = session?.gloves.frames[gender];
+        if (!base || !frames) return { error: "no_frames" };
+        const list = [...frames].map(([drawable, image]) => ({ drawable, image }));
+        const result = Arms.groupGloves(base, list, options || {});
+        session.gloves.frames[gender] = new Map();
+        return result;
+    });
+
     const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type, X-Illenium-Token" };
 
     SetHttpHandler((req, res) => {
@@ -218,13 +280,15 @@
             let result;
             try {
                 const read = Upload.readImage(Buffer.from(data), req.headers, session.settings.maxUploadBytes);
-                result = read.error ? read : processShot(session, shot, read.image, read.type);
+                const process = shot.tool ? processTool : processShot;
+                result = read.error ? read : process(session, shot, read.image, read.type);
             } catch (error) {
                 console.log(`[illenium-appearance] Thumbnail ${shot.mode} ${shot.baselineKey ?? `${shot.gender} ${shot.kind} ${shot.id}/${shot.drawable}`} failed: ${error.message}`);
                 result = { status: 500, error: "processing" };
             }
             if (result.error && shot.mode !== "baseline") session.failed++;
-            reply(result.status, result.error, result.retry ? { retry: result.retry } : result.empty ? { empty: result.empty } : undefined);
+            const extra = result.retry ? { retry: result.retry } : result.empty ? { empty: result.empty } : result.score ? { score: result.score } : undefined;
+            reply(result.status, result.error, extra);
         }, "binary");
     });
 })();

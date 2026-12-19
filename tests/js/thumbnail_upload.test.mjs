@@ -95,6 +95,12 @@ describe("admit", () => {
         expect(admit(garment(session.token)).shot).toMatchObject({ step: 0, attempt: 1, loaded: true, neck: undefined });
     });
 
+    it("leaves skipped slots (decals) out of broad scopes but not out of a scope naming them", () => {
+        expect(Upload.createPlan("missing", true, undefined, ["component:10"]).slots.has("component:10")).toBe(false);
+        expect(Upload.createPlan("missing", true, undefined, ["component:10"]).slots.has("component:11")).toBe(true);
+        expect(Upload.createPlan("component:10", true, undefined, ["component:10"]).slots.has("component:10")).toBe(true);
+    });
+
     it("limits a slot scope to one gender when the command names it", () => {
         const sessions = new Map();
         const session = Upload.createSession(sessions, "7", { ...settings("component:11"), gender: "male" }, NOW);

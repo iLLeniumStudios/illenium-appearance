@@ -60,8 +60,23 @@ Config.Thumbnails = { -- Clothing images in the menu (when the UI variant suppor
         -- http://<the server it is connected to>/<resource>/thumbs/upload, which needs the server's HTTP port (the game
         -- port) reachable from the admin's PC. Behind a proxy set the full URL, e.g. "https://<web_baseUrl>/illenium-appearance/thumbs/upload"
         uploadUrl = false,
+        -- Slots left out of broad scopes (all, missing, male, female); `/appearancethumbs component:10` still captures one.
+        -- Decals are applied by jobs, not worn as items
+        skip = { "component:10" },
+        pieceTimeout = 15, -- Seconds a frame may take to upload before it counts as failed ("timeout") and the run moves on
         uploadsInFlight = 2, -- Frames uploading at once (1-4)
         maxUploadMB = 48, -- Largest frame accepted (a 3840x1600 PNG is about 5-15 MB)
+    },
+    studio = { -- Capture studio panel (docs/capture-studio.md): /command opens it for staff (ace command.<command>)
+        command = "appearancestudio",
+        -- Arms step: tops without GTA's forced-component data are tried with these arms drawables per gender (false: the bare
+        -- shapes the glove step found, else 0-15); fits whose confidence reaches armsAccept are saved, others go to review
+        armsCandidates = false,
+        armsAccept = 0.6,
+        -- Gloves step: drawables whose grouping confidence is below glovesReviewBelow go to review; glovesStyleDistance: how
+        -- different two gloves of one style may look (colour, coverage, height)
+        glovesReviewBelow = 0.6,
+        glovesStyleDistance = 0.12,
     },
 }
 -- Crash-safe editors: the look being edited is kept on the player's PC (resource KVP) every `interval` seconds and offered

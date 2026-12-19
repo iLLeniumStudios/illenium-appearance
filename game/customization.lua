@@ -257,10 +257,17 @@ local function getComponentSettings(ped, componentId)
 end
 client.getComponentSettings = getComponentSettings
 
--- Arms for the ped's current top: Config.AutoArmsOverrides first, then GTA's own shop data
+-- Arms for the ped's current top: the capture studio's fit by the top's collection (data/autoarms.json, stays right when
+-- addon packs shift drawable numbers), Config.AutoArmsOverrides (with the studio's fits by drawable), then GTA's shop data
 local function getAutoArms(ped)
     local top = GetPedDrawableVariation(ped, 11)
-    local overrides = Config.AutoArmsOverrides and Config.AutoArmsOverrides[client.getPedDecorationType()]
+    local gender = client.getPedDecorationType()
+    local fitted = ArmsData.FindByCollection(gender, client.getCollectionData(ped, 11, top, false))
+    if fitted then
+        local drawable = fitted.armsCollection and client.getGlobalIndexFromCollection(ped, 3, fitted.armsCollection, fitted.armsLocal, false)
+        return { drawable = drawable or fitted.drawable, texture = fitted.texture }
+    end
+    local overrides = Config.AutoArmsOverrides and Config.AutoArmsOverrides[gender]
     local override = overrides and overrides[top]
     if type(override) == "number" then
         return { drawable = override, texture = 0 }

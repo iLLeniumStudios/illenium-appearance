@@ -1,15 +1,31 @@
--- Thumbnail capture studio (Config.Thumbnails.capture; README "Clothing thumbnails", docs/capture-studio.md):
--- /appearancethumbs opens a capture run for one admin. The client photographs every drawable on a stand-in ped and
--- screenshot-basic posts the frames over HTTP to server/thumbnails/capture.js (never over the game connection), which
--- checks the run's token and plan, processes and writes the images. This file owns the command and the routing bucket;
--- capture.js creates the token (export createThumbnailSession).
+-- Capture studio, server side (Config.Thumbnails.capture / .studio; README "Capture studio", docs/capture-studio.md).
+-- /appearancestudio opens the staff panel; a run there goes through the steps the staff member picks, in this order:
+--   thumbnails: every drawable photographed on a stand-in ped and matted (server/thumbnails/capture.js, image.js);
+--   arms: tops without GTA's forced-component data (addon packs) scored against candidate arms drawables
+--     (server/thumbnails/arms.js scoreArms); confident fits are saved to data/autoarms.json, others queued for review;
+--   gloves: every arms drawable classified into bare arm shapes and glove styles (groupGloves); data/glovearms.json.
+-- /appearancethumbs <scope> [gender] starts the same run with the thumbnails step only (console / scripted use).
+-- screenshot-basic posts every frame over HTTP to capture.js (never over the game connection), which checks the run's
+-- token and plan. This file owns the commands, the routing bucket, the data files (shared/armsdata.lua) and the panel's
+-- server callbacks (results, review queue, review decisions).
 local capture = Config.Thumbnails.capture
+local studio = Config.Thumbnails.studio
+local RESOURCE = GetCurrentResourceName()
 
-local sessions = {} -- [src] = { token, bucket = routing bucket before the session }
+local sessions = {} -- [src] = { token, steps, bucket = routing bucket before the session }
+
+-- The studio's data files over the config (clients get them with the callback below and on every change)
+ArmsData.Load(Config, function(path) return LoadResourceFile(RESOURCE, path) end)
+lib.callback.register("illenium-appearance:server:armsData", function()
+    return ArmsData.autoarms, ArmsData.glovearms
+end)
 
 local SCOPES = { all = true, male = true, female = true, missing = true }
+local STEPS = { "thumbnails", "arms", "gloves" }
+local MAX_REVIEW_ITEMS = 500 -- per kind of item in one review list
+local MAX_PIECES = 2000 -- pieces of one "capture these again" run
 
--- "all" | "male" | "female" | "missing" | "component:<id>" | "prop:<id>"; nil when not understood
+-- "all" | "male" | "female" | "missing" | "component:<id>" | "prop:<id>" | "overlay:<id>"; nil when not understood
 local function parseScope(scope)
     scope = scope or "missing"
     if SCOPES[scope] then
@@ -19,6 +35,15 @@ local function parseScope(scope)
     if (kind == "component" or kind == "prop" or kind == "overlay") and tonumber(id) then
         return scope
     end
+end
+
+local function isStaff(src)
+    return (studio.command and IsPlayerAceAllowed(src, "command." .. studio.command))
+        or (capture.command and IsPlayerAceAllowed(src, "command." .. capture.command)) or false
+end
+
+local function notify(src, key, kind)
+    lib.notify(src, { title = _L("thumbnails.title"), description = _L(key), type = kind or "error", position = Config.NotifyOptions.position })
 end
 
 local function endSession(src)
@@ -33,6 +58,163 @@ local function endSession(src)
     TriggerEvent("illenium-appearance:thumbnails:sessionEnd", src)
 end
 
+local function reframeSettings()
+    local reframe = type(capture.reframe) == "table" and capture.reframe or {}
+    return {
+        factor = math.max(1.1, math.min(2.0, tonumber(reframe.factor) or 1.35)),
+        steps = math.max(0, math.min(5, math.floor(tonumber(reframe.steps) or 3)))
+    }
+end
+
+-- Pieces of a "capture these again" run: { { gender, kind, id, drawable, texture } }, or nil when any is malformed
+local function parsePieces(pieces)
+    if type(pieces) ~= "table" or #pieces == 0 or #pieces > MAX_PIECES then
+        return
+    end
+    local valid = {}
+    for index, piece in ipairs(pieces) do
+        local kind = type(piece) == "table" and piece.kind
+        local id, drawable, texture = math.tointeger(piece.id), math.tointeger(piece.drawable), math.tointeger(piece.texture or 0)
+        if (piece.gender ~= "male" and piece.gender ~= "female") or (kind ~= "component" and kind ~= "prop" and kind ~= "overlay")
+            or not id or not drawable or not texture or drawable < 0 or texture < 0 then
+            return
+        end
+        valid[index] = { gender = piece.gender, kind = kind, id = id, drawable = drawable, texture = texture }
+    end
+    return valid
+end
+
+---Opens a run for `src`. request = { scope, gender, steps = { thumbnails, arms, gloves }, pieces }; steps all false:
+---a review session (routing bucket only, no uploads). Returns the client's plan, or nil and a locale key.
+local function openRun(src, request)
+    if sessions[src] then
+        return nil, "thumbnails.running"
+    end
+    local scope = parseScope(request.scope)
+    local gender = request.gender
+    if gender ~= nil and gender ~= "male" and gender ~= "female" then
+        scope = nil
+    end
+    local pieces
+    if request.pieces ~= nil then
+        pieces = parsePieces(request.pieces)
+        scope = pieces and "all" or nil
+    end
+    if not scope then
+        return nil, "thumbnails.badScope"
+    end
+    local steps, uploads = {}, false
+    for _, step in ipairs(STEPS) do
+        steps[step] = type(request.steps) == "table" and request.steps[step] == true or false
+        uploads = uploads or steps[step]
+    end
+    if uploads and GetResourceState("screenshot-basic") ~= "started" then
+        return nil, "thumbnails.noScreenshot"
+    end
+    local keyColor, reframe = capture.keyColor, reframeSettings()
+    local token = exports[RESOURCE]:createThumbnailSession(src, {
+        scope = scope,
+        gender = gender,
+        steps = steps,
+        overlays = capture.overlays == true,
+        size = math.max(64, math.min(1024, math.floor(tonumber(capture.size) or 256))),
+        keyColor = { keyColor[1], keyColor[2], keyColor[3] },
+        maxPerSession = capture.maxPerSession,
+        maxUploadBytes = math.floor((tonumber(capture.maxUploadMB) or 48) * 1024 * 1024),
+        threshold = capture.matte.threshold,
+        open = capture.matte.open,
+        feather = capture.matte.feather,
+        minArea = tonumber(capture.matte.minArea) or 0.002,
+        minExtent = math.max(0, math.min(1, tonumber(capture.matte.minExtent) or 0.4)),
+        reframe = reframe,
+        skip = type(capture.skip) == "table" and capture.skip or {}
+    })
+    local session = { token = token, steps = steps }
+    if capture.routingBucket then
+        session.bucket = GetPlayerRoutingBucket(src)
+        SetPlayerRoutingBucket(src, capture.routingBucket)
+    end
+    sessions[src] = session
+    return {
+        token = token,
+        scope = scope,
+        gender = gender,
+        steps = steps,
+        pieces = pieces,
+        reframe = reframe,
+        perTexture = capture.perTexture == true,
+        keyColor = { keyColor[1], keyColor[2], keyColor[3] },
+        -- nil: the client posts to http://<the server it is connected to>/<resource>/thumbs/upload
+        uploadUrl = type(capture.uploadUrl) == "string" and capture.uploadUrl ~= "" and capture.uploadUrl or nil,
+        uploadsInFlight = math.max(1, math.min(4, math.floor(tonumber(capture.uploadsInFlight) or 2))),
+        armsCandidates = type(studio.armsCandidates) == "table" and studio.armsCandidates or nil
+    }
+end
+
+-- The session of `src` when `token` is its token and it runs `step` (nil: any)
+local function sessionOf(src, token, step)
+    local session = sessions[src]
+    if session and session.token == token and (step == nil or session.steps[step]) then
+        return session
+    end
+end
+
+-- Data files (shared/armsdata.lua): saved, applied to Config and sent to every client
+local function saveArmsData()
+    SaveResourceFile(RESOURCE, ArmsData.AUTOARMS_FILE, ArmsData.Encode(ArmsData.autoarms), -1)
+    SaveResourceFile(RESOURCE, ArmsData.GLOVEARMS_FILE, ArmsData.Encode(ArmsData.glovearms), -1)
+    ArmsData.Apply(Config, ArmsData.autoarms, ArmsData.glovearms)
+    TriggerLatentClientEvent("illenium-appearance:client:armsData", -1, 100000, ArmsData.autoarms, ArmsData.glovearms)
+end
+
+local function isIndex(value)
+    local integer = math.tointeger(value)
+    return integer ~= nil and integer >= 0 and integer <= 9999
+end
+
+-- An arms fit from the client: { drawable, texture, confidence, scores, c, l, ac, al }, or nil
+local function parseFit(fit)
+    if type(fit) ~= "table" or not isIndex(fit.drawable) or not isIndex(fit.texture or 0) then
+        return
+    end
+    local scores = {}
+    for index, entry in ipairs(type(fit.scores) == "table" and fit.scores or {}) do
+        if index > 32 then
+            break
+        end
+        if type(entry) == "table" and isIndex(entry.drawable) and type(entry.score) == "number" then
+            scores[#scores + 1] = { drawable = math.tointeger(entry.drawable), texture = math.tointeger(entry.texture or 0) or 0, score = entry.score }
+        end
+    end
+    local text = function(value) return type(value) == "string" and #value <= 64 and value or nil end
+    local index = function(value) return isIndex(value) and math.tointeger(value) or nil end
+    return {
+        drawable = math.tointeger(fit.drawable), texture = math.tointeger(fit.texture or 0),
+        confidence = type(fit.confidence) == "number" and math.max(0, math.min(1, fit.confidence)) or 0,
+        scores = scores, c = text(fit.c), l = index(fit.l), ac = text(fit.ac), al = index(fit.al),
+    }
+end
+
+local function gloveOptions()
+    return {
+        reviewBelow = tonumber(studio.glovesReviewBelow) or 0.6,
+        styleDistance = tonumber(studio.glovesStyleDistance) or 0.12,
+    }
+end
+
+local function startCommand(source, args)
+    if source <= 0 then
+        print("^3[illenium-appearance] The capture studio runs in game: it photographs the clothes on your client.^0")
+        return
+    end
+    local plan, problem = openRun(source, { scope = args.scope, gender = args.gender, steps = { thumbnails = true } })
+    if not plan then
+        notify(source, problem)
+        return
+    end
+    TriggerClientEvent("illenium-appearance:client:thumbnailStudio", source, plan)
+end
+
 if capture.command then
     lib.addCommand(capture.command, {
         help = _L("thumbnails.command.help"),
@@ -41,68 +223,214 @@ if capture.command then
             { name = "gender", type = "string", help = _L("thumbnails.command.gender"), optional = true }
         },
         restricted = true
-    }, function(source, args)
+    }, startCommand)
+end
+
+if studio.command then
+    lib.addCommand(studio.command, { help = _L("thumbnails.command.studio"), restricted = true }, function(source)
         if source <= 0 then
-            print("^3[illenium-appearance] /" .. capture.command .. " runs in game: it photographs the clothes on your client.^0")
+            print("^3[illenium-appearance] /" .. studio.command .. " opens the capture studio panel in game.^0")
             return
         end
-        local scope = parseScope(args.scope)
-        local gender = args.gender
-        if gender ~= nil and gender ~= "male" and gender ~= "female" then
-            scope = nil
-        end
-        if not scope then
-            lib.notify(source, { title = _L("thumbnails.title"), description = _L("thumbnails.badScope"), type = "error", position = Config.NotifyOptions.position })
-            return
-        end
-        if sessions[source] then
-            lib.notify(source, { title = _L("thumbnails.title"), description = _L("thumbnails.running"), type = "error", position = Config.NotifyOptions.position })
-            return
-        end
-        if GetResourceState("screenshot-basic") ~= "started" then
-            lib.notify(source, { title = _L("thumbnails.title"), description = _L("thumbnails.noScreenshot"), type = "error", position = Config.NotifyOptions.position })
-            return
-        end
-        local keyColor = capture.keyColor
-        local reframe = type(capture.reframe) == "table" and capture.reframe or {}
-        reframe = {
-            factor = math.max(1.1, math.min(2.0, tonumber(reframe.factor) or 1.35)),
-            steps = math.max(0, math.min(5, math.floor(tonumber(reframe.steps) or 3)))
-        }
-        local token = exports[GetCurrentResourceName()]:createThumbnailSession(source, {
-            scope = scope,
-            gender = gender,
-            overlays = capture.overlays == true,
-            size = math.max(64, math.min(1024, math.floor(tonumber(capture.size) or 256))),
-            keyColor = { keyColor[1], keyColor[2], keyColor[3] },
-            maxPerSession = capture.maxPerSession,
-            maxUploadBytes = math.floor((tonumber(capture.maxUploadMB) or 48) * 1024 * 1024),
-            threshold = capture.matte.threshold,
-            open = capture.matte.open,
-            feather = capture.matte.feather,
-            minArea = tonumber(capture.matte.minArea) or 0.002,
-            minExtent = math.max(0, math.min(1, tonumber(capture.matte.minExtent) or 0.4)),
-            reframe = reframe
-        })
-        local session = { token = token }
-        if capture.routingBucket then
-            session.bucket = GetPlayerRoutingBucket(source)
-            SetPlayerRoutingBucket(source, capture.routingBucket)
-        end
-        sessions[source] = session
-        TriggerClientEvent("illenium-appearance:client:thumbnailStudio", source, {
-            token = token,
-            scope = scope,
-            gender = gender,
-            reframe = reframe,
-            perTexture = capture.perTexture == true,
-            keyColor = { keyColor[1], keyColor[2], keyColor[3] },
-            -- nil: the client posts to http://<the server it is connected to>/<resource>/thumbs/upload
-            uploadUrl = type(capture.uploadUrl) == "string" and capture.uploadUrl ~= "" and capture.uploadUrl or nil,
-            uploadsInFlight = math.max(1, math.min(4, math.floor(tonumber(capture.uploadsInFlight) or 2)))
+        TriggerClientEvent("illenium-appearance:client:studioOpen", source, {
+            armsAccept = tonumber(studio.armsAccept) or 0.6,
+            screenshot = GetResourceState("screenshot-basic") == "started",
         })
     end)
 end
+
+-- Panel: start a run (or a review session with every step off)
+lib.callback.register("illenium-appearance:server:studioRun", function(source, request)
+    if not isStaff(source) then
+        return { error = "denied" }
+    end
+    local plan, problem = openRun(source, type(request) == "table" and request or {})
+    if not plan then
+        return { error = problem }
+    end
+    return { plan = plan }
+end)
+
+-- Arms step: the client's fit of one top; saved when confident, else queued for review
+lib.callback.register("illenium-appearance:server:studioArms", function(source, token, gender, top, fit)
+    fit = parseFit(fit)
+    if not sessionOf(source, token, "arms") or (gender ~= "male" and gender ~= "female") or not isIndex(top) or not fit then
+        return
+    end
+    local outcome = ArmsData.RecordTop(ArmsData.autoarms, gender, math.tointeger(top), fit, tonumber(studio.armsAccept) or 0.6, "auto")
+    if outcome ~= "kept" then
+        saveArmsData()
+    end
+    return outcome
+end)
+
+-- Gloves step: the client sent every arms drawable of `gender`; group them and store the glove table
+lib.callback.register("illenium-appearance:server:studioGloves", function(source, token, gender)
+    if not sessionOf(source, token, "gloves") or (gender ~= "male" and gender ~= "female") then
+        return
+    end
+    local result = exports[RESOURCE]:analyseGloves(source, gender, gloveOptions())
+    if type(result) ~= "table" or result.error then
+        return { error = result and result.error or "analysis" }
+    end
+    ArmsData.RecordGloves(ArmsData.glovearms, gender, result)
+    saveArmsData()
+    local section = ArmsData.glovearms[gender]
+    print(("[illenium-appearance] Glove table (%s): %d bare shapes, %d styles, %d drawables for review, %d skipped."):format(
+        gender, #section.shapes, #section.styles, #section.review, #(result.skipped or {})))
+    return { shapes = #section.shapes, styles = #section.styles, review = #section.review, skipped = #(result.skipped or {}) }
+end)
+
+local function readManifest()
+    return Thumbnails.Decode(LoadResourceFile(RESOURCE, Thumbnails.MANIFEST_FILE))
+end
+
+-- Results: per gender and slot the images, empty and not-loaded pieces; arms and gloves data counts
+lib.callback.register("illenium-appearance:server:studioResults", function(source)
+    if not isStaff(source) then
+        return
+    end
+    local slots = {}
+    local manifest = readManifest()
+    for _, gender in ipairs(ArmsData.GENDERS) do
+        local index = Thumbnails.Index(manifest, gender)
+        for kind, byId in pairs(index) do
+            for id, slot in pairs(byId) do
+                local row = { gender = gender, kind = kind, id = id, images = 0, empty = 0, notLoaded = 0, enlarged = 0, reduced = 0 }
+                for _, entry in pairs(slot.drawables) do
+                    row.images = row.images + #entry.textures
+                    row.enlarged = row.enlarged + (entry.scale > 1 and 1 or 0)
+                    row.reduced = row.reduced + (entry.scale < 1 and 1 or 0)
+                    for _, reason in pairs(entry.empty) do
+                        if reason == "not_loaded" then
+                            row.notLoaded = row.notLoaded + 1
+                        else
+                            row.empty = row.empty + 1
+                        end
+                    end
+                end
+                slots[#slots + 1] = row
+            end
+        end
+    end
+    table.sort(slots, function(a, b)
+        if a.gender ~= b.gender then return a.gender < b.gender end
+        if a.kind ~= b.kind then return a.kind < b.kind end
+        return a.id < b.id
+    end)
+    local arms, gloves = {}, {}
+    for _, gender in ipairs(ArmsData.GENDERS) do
+        local autoarms, glovearms = ArmsData.autoarms[gender] or {}, ArmsData.glovearms[gender] or {}
+        local counts = { auto = 0, staff = 0, review = 0 }
+        for _, entry in pairs(autoarms.tops or {}) do
+            counts[entry.source == "staff" and "staff" or "auto"] = counts[entry.source == "staff" and "staff" or "auto"] + 1
+        end
+        for _ in pairs(autoarms.review or {}) do
+            counts.review = counts.review + 1
+        end
+        arms[gender] = counts
+        gloves[gender] = { shapes = #(glovearms.shapes or {}), styles = #(glovearms.styles or {}), review = #(glovearms.review or {}) }
+    end
+    return { slots = slots, arms = arms, gloves = gloves, updated = manifest and manifest.updated }
+end)
+
+-- Review queue: low-confidence arm fits, uncertain glove drawables, pieces without an image
+lib.callback.register("illenium-appearance:server:studioReviewList", function(source)
+    if not isStaff(source) then
+        return
+    end
+    local manifest = readManifest()
+    local items = {}
+    for _, gender in ipairs(ArmsData.GENDERS) do
+        local index = Thumbnails.Index(manifest, gender)
+        -- The captured image of a piece (path inside the resource), or nil
+        local function path(kind, id, drawable, texture)
+            local slot = index[kind] and index[kind][id]
+            local entry = slot and slot.drawables[drawable]
+            local shown = entry and Thumbnails.Texture(entry, texture or 0)
+            return shown and Thumbnails.Path(gender, kind, id, drawable, shown) or nil
+        end
+        local count = 0
+        for key, entry in pairs((ArmsData.autoarms[gender] or {}).review or {}) do
+            count = count + 1
+            if count > MAX_REVIEW_ITEMS then break end
+            local top = tonumber(key)
+            items[#items + 1] = {
+                type = "arms", gender = gender, top = top, drawable = entry.drawable, texture = entry.texture or 0,
+                confidence = entry.confidence, scores = entry.scores, c = entry.c, l = entry.l, image = path("component", 11, top, 0),
+            }
+        end
+        local glovearms = ArmsData.glovearms[gender] or {}
+        local styles = {}
+        for position, style in ipairs(glovearms.styles or {}) do
+            styles[position] = style.name
+        end
+        for position, entry in ipairs(glovearms.review or {}) do
+            if position > MAX_REVIEW_ITEMS then break end
+            items[#items + 1] = {
+                type = "glove", gender = gender, drawable = entry.drawable, shape = entry.shape, style = entry.style,
+                confidence = entry.confidence, reason = entry.reason, styles = styles, image = path("component", 3, entry.drawable, 0),
+            }
+        end
+        count = 0
+        for kind, byId in pairs(index) do
+            for id, slot in pairs(byId) do
+                for drawable, entry in pairs(slot.drawables) do
+                    for texture, reason in pairs(entry.empty) do
+                        if reason ~= "confirmed" and count < MAX_REVIEW_ITEMS then
+                            count = count + 1
+                            items[#items + 1] = { type = "piece", gender = gender, kind = kind, id = id, drawable = drawable, texture = texture, reason = reason }
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return items
+end)
+
+-- A staff decision on a review item: arms { gender, top, drawable, texture, c, l, ac, al }, glove { gender, drawable,
+-- shape, choice = style index | "new" | false }, piece { gender, kind, id, drawable, texture } (confirmed empty)
+lib.callback.register("illenium-appearance:server:studioReviewResolve", function(source, item)
+    if not isStaff(source) or type(item) ~= "table" or (item.gender ~= "male" and item.gender ~= "female") then
+        return false
+    end
+    if item.type == "arms" then
+        local fit = parseFit(item)
+        if not fit or not isIndex(item.top) then
+            return false
+        end
+        fit.confidence = 1
+        ArmsData.RecordTop(ArmsData.autoarms, item.gender, math.tointeger(item.top), fit, 1, "staff")
+        saveArmsData()
+        return true
+    elseif item.type == "glove" then
+        local choice = item.choice
+        if choice ~= "new" and choice ~= false then
+            choice = math.tointeger(choice)
+        end
+        if choice == nil or not isIndex(item.drawable) then
+            return false
+        end
+        local result = ArmsData.ConfirmGlove(ArmsData.glovearms, item.gender, math.tointeger(item.drawable), math.tointeger(item.shape), choice)
+        if result == nil then
+            return false
+        end
+        saveArmsData()
+        return true
+    elseif item.type == "piece" then
+        return exports[RESOURCE]:markThumbnail(item.gender, item.kind, math.tointeger(item.id), math.tointeger(item.drawable), math.tointeger(item.texture or 0), "confirmed") == true
+    end
+    return false
+end)
+
+-- Post-processing of the images already written (server/thumbnails/capture.js reprocess)
+lib.callback.register("illenium-appearance:server:studioReprocess", function(source)
+    if not isStaff(source) then
+        return
+    end
+    return exports[RESOURCE]:reprocessThumbnails()
+end)
 
 -- The client finished or cancelled
 RegisterNetEvent("illenium-appearance:server:thumbnailStudioEnd", function(token)
@@ -114,4 +442,15 @@ end)
 
 AddEventHandler("playerDropped", function()
     endSession(source)
+end)
+
+-- A restart or stop of the resource during a run: every staff member gets their routing bucket back (the client
+-- restores its camera, ped and HUD in client/thumbstudio.lua)
+AddEventHandler("onResourceStop", function(resource)
+    if resource ~= RESOURCE then
+        return
+    end
+    for src in pairs(sessions) do
+        endSession(src)
+    end
 end)
