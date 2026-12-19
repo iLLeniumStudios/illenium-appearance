@@ -34,11 +34,21 @@ type DisplayPayload = {
   api?: 2;
   menu?: 'creation' | 'clothing' | 'barber' | 'tattoo' | 'surgeon' | 'pedMenu' | 'wardrobe' | string; // which editor
   draft?: { savedAt: number }; // unix seconds; a draft of this editor was put back on the ped (feature drafts)
+  light?: 'day' | 'night';     // game hour at open (07:00-19:59 is day): what an Illume theme with light "auto" uses
   // 6.x: asynchronous, camera, features
 };
 ```
 
 `menu` is absent for editors other resources open with their own config.
+
+## Leaving (`appearance_exit`)
+
+`appearance_exit` is the player leaving without saving: the exit button, Escape, and the Leave action of the load
+failure state (offered in every editor, creation included, so a player is never left holding NUI focus). Lua puts the
+look from before the editor back on the ped and ends the editor with the outcome `"cancelled"`: the editor's callback
+gets `(nil, "cancelled")` and `customizationEnded` fires `(false, "cancelled")`. In character creation that means
+"cancel the creation": the character selection drops the half-made character (README, "Character creation"). Without
+an open editor it only releases NUI focus and hides the UI.
 
 ## Cart and payment (`cart`, `paymentAccounts`)
 
@@ -80,9 +90,14 @@ collection, so images stay right when addon packs shift drawable numbers (unlike
 ```ts
 // Lazy loading: ask for the range the list shows, at most 200 drawables per call
 // appearance_get_thumbnails: { kind, id, from?: number, to?: number }
-//   -> { entries: { drawable: number, url: string, textures: number[] }[], count: number }
+//   -> { entries: { drawable: number, url: string, textures: number[] }[], count: number,
+//        prices?: { drawable: number, price: number }[] }
 // count = drawables of the slot on this ped; drawables without an image are left out of entries
 // textures = textures with their own image (others show texture 0's)
+// prices = every drawable of the range priced as a new piece in texture 0, by the server with the quote's rules (store,
+//   Config.ClothingPrices, runtime overrides; free pieces 0). Only in clothing stores that price per piece (clothing items
+//   or Config.ClothingPrices.perPiece) and with feature `cart`; the call answers prices without `thumbnailApi` too
+//   (entries then stay empty). Owned pieces still show their price here: the quote says what a save charges.
 
 // appearance_get_thumbnail: { kind, id, drawable, texture } -> { url?: string }
 

@@ -5,7 +5,10 @@ All notable changes to illenium-appearance are documented here. The format follo
 
 ## [Unreleased]
 
-Core of the rewrite (branch `rewrite/core`): read [MIGRATION.md](MIGRATION.md) "Upgrading to the rewrite core". Designs
+## [7.0.0-beta.1]
+
+Pre-release of the rewrite: the new core and the new Illume UI (one UI replacing the variants). Read
+[MIGRATION.md](MIGRATION.md) "Upgrading to the rewrite core". Designs
 and APIs: [docs/core-api.md](docs/core-api.md), [docs/nui-api.md](docs/nui-api.md).
 
 ### Added
@@ -28,14 +31,28 @@ and APIs: [docs/core-api.md](docs/core-api.md), [docs/nui-api.md](docs/nui-api.m
 - NUI API 2 for the coming UI: cart, payment, thumbnails with lazy loading and preload, drafts, outfit codes, rename,
   delete, hand-off to nearby players, issued outfits; `appearance_display` carries `api`, `menu` and `draft`.
 - Client export `getTriedOnClothing`, `openStealClothingMenu`.
+- A new UI on Illume, the illenium design kit: creator, clothing stores with an image grid and a server-priced bag,
+  barber, surgeon, tattoo parlour, wardrobe and outfit management, keyboard-first, with the ped kept in view. Themed from
+  the `illume` table in `shared/theme.lua`; UI strings in each locale's `UI.ui` table (English where not translated yet).
+- NUI API 2: `appearance_display.light` (day / night by the game clock) and per-piece prices in
+  `appearance_get_thumbnails` (`prices`, clothing stores priced per piece; server callback `pricePieces`).
 - `/migrateskins <source> [apply]`: qb-clothing, fivem-appearance and skinchanger skins converted on the server with a
   preview first.
 - ox_core: boss-managed outfits in the boss menu of `Config.OxManagementResource` (default `illenium-jobs`, any
   resource with qbx_management's menu item exports), with a back button to that menu.
 
+### Removed
+
+- The `chase` and `murderface` UI variants (`Config.UI` falls back to `default`).
+
 ### Changed
 
 - `Config.ClothingItems.prices` moved to `Config.ClothingPrices.slots` (old configs are carried over).
+- `Config.Theme.currentTheme` is `"illume"` (the new UI's theme); `appearance_exit` from a UI without an open editor
+  only releases NUI focus.
+- Editors end with an outcome: the `startPlayerCustomization` callback gets `(appearance, outcome)` and
+  `customizationEnded` fires `(saved, outcome)`; `"cancelled"` when the player left (in character creation: the load
+  failure state's Leave cancels the creation), `"closed"` when a script closed it, `"stopped"` on a resource stop.
 - `/migrateskins` previews unless `apply` is given; the qb-clothing migration no longer loads every skin on the admin's
   ped.
 - Opening a shop checks every account of `Config.ShopPayment` instead of cash only.

@@ -169,7 +169,15 @@ end)
 
 RegisterNUICallback("appearance_exit", function(_, cb)
     cb(1)
-    client.exitPlayerCustomization()
+    -- A UI left open without a session (it failed to load, the session ended meanwhile) must never keep NUI focus
+    if not client.isPlayerCustomizing() then
+        SetNuiFocus(false, false)
+        SendNuiMessage(json.encode({ type = "appearance_hide", payload = {} }))
+        return
+    end
+    -- The player left: puts the look from before the editor opened back on the ped (the last saved appearance), also
+    -- when the UI never loaded the editor's data. In character creation this cancels the creation (outcome "cancelled")
+    client.exitPlayerCustomization(nil, client.EditorOutcome.cancelled)
     -- Closed without saving: the tattoos are reverted, so refund every tattoo paid during this visit
     if Config.ChargePerTattoo then
         TriggerServerEvent("illenium-appearance:server:cancelTattoos")

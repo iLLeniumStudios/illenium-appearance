@@ -866,6 +866,32 @@ lib.callback.register("illenium-appearance:server:quotePurchase", function(sourc
     end)
 end)
 
+local MAX_PRICED_PIECES = 200
+
+-- Prices of new pieces for the editor's grid (NUI API 2 appearance_get_thumbnails `prices`): the same rules the quote and
+-- the purchase use (Pricing.GetPiecePrice with the store and the runtime overrides); free pieces cost 0. Only in
+-- clothing stores that price per piece (clothing items or Config.ClothingPrices.perPiece); nil elsewhere.
+-- slots: { { drawable, texture, collection?, localIndex?, collectionDrawable? } } of one component / prop slot
+lib.callback.register("illenium-appearance:server:pricePieces", function(source, model, kind, id, slots, shopType, storeIndex)
+    id = toInteger(id)
+    if shopType ~= "clothing" or (kind ~= "component" and kind ~= "prop") or not id or type(model) ~= "string" or type(slots) ~= "table" then
+        return
+    end
+    if not ClothingItems.IsActive(model) and Config.ClothingPrices.perPiece ~= true then
+        return
+    end
+    storeIndex = getValidStoreIndex(source, storeIndex, shopType)
+    local store = storeIndex and Config.Stores[storeIndex]
+    local overrides = Prices.GetOverrides()
+    local prices = {}
+    for i = 1, math.min(#slots, MAX_PRICED_PIECES) do
+        local piece = ClothingItems.PieceFromSlot(model, kind, id, slots[i])
+        local priced = piece and piece.drawable >= 0 and ClothingItems.IsFreePiece(piece) == false
+        prices[i] = priced and Pricing.GetPiecePrice(piece, store, overrides) or 0
+    end
+    return prices
+end)
+
 -- Saves a new player outfit; returns true, or nil and the reason: "invalid", "exists" (name taken, compared like the
 -- database does), "limit" or "failed"
 local function addPlayerOutfit(src, name, model, components, props)

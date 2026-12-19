@@ -33,11 +33,38 @@ local function isSlot(kind, id)
     return (kind == "component" and client.componentSlots[id] ~= nil) or (kind == "prop" and client.propSlots[id] ~= nil)
 end
 
--- { kind, id, from?, to? } -> { entries = { { drawable, url, textures } }, count }: images of a range of drawables of the
--- current ped (lazy loading: ask for the visible range); drawables without an image are left out
+-- Prices of new pieces for a range of drawables (texture 0), priced by the server like the quote; nil outside clothing
+-- stores that price per piece
+local function getPagePrices(ped, kind, id, from, to)
+    local config = client.getConfig()
+    if not config or config.shopType ~= "clothing" or not isFeature("cart") or to < from then
+        return
+    end
+    local slots = {}
+    for drawable = from, to do
+        local collection, localIndex, collectionDrawable = client.getCollectionData(ped, id, drawable, kind == "prop")
+        slots[#slots + 1] = { drawable = drawable, texture = 0, collection = collection, localIndex = localIndex, collectionDrawable = collectionDrawable }
+    end
+    local ok, prices = pcall(lib.callback.await, "illenium-appearance:server:pricePieces", false, client.getPedModel(ped), kind, id, slots, config.shopType, config.storeIndex)
+    if not ok or type(prices) ~= "table" then
+        return
+    end
+    local list = {}
+    for i, slot in ipairs(slots) do
+        if type(prices[i]) == "number" then
+            list[#list + 1] = { drawable = slot.drawable, price = prices[i] }
+        end
+    end
+    return list
+end
+
+-- { kind, id, from?, to? } -> { entries = { { drawable, url, textures } }, count, prices? = { { drawable, price } } }: images
+-- of a range of drawables of the current ped (lazy loading: ask for the visible range; drawables without an image are left
+-- out, and without feature thumbnailApi there are none) and, in clothing stores priced per piece, every drawable's price
 RegisterNUICallback("appearance_get_thumbnails", function(data, cb)
     local kind, id = type(data) == "table" and data.kind, type(data) == "table" and tonumber(data.id)
-    if not isFeature("thumbnailApi") or not id or not isSlot(kind, id) then
+    local images = isFeature("thumbnailApi")
+    if (not images and not isFeature("cart")) or not id or not isSlot(kind, id) then
         cb({ entries = {}, count = 0 })
         return
     end
@@ -46,13 +73,15 @@ RegisterNUICallback("appearance_get_thumbnails", function(data, cb)
     local from = math.max(0, math.floor(tonumber(data.from) or 0))
     local to = math.min(count - 1, math.floor(tonumber(data.to) or (from + MAX_THUMBNAIL_PAGE - 1)), from + MAX_THUMBNAIL_PAGE - 1)
     local entries = {}
-    for drawable = from, to do
-        local url, entry = client.getThumbnailUrl(ped, kind, id, drawable, 0)
-        if url then
-            entries[#entries + 1] = { drawable = drawable, url = url, textures = entry.textures }
+    if images then
+        for drawable = from, to do
+            local url, entry = client.getThumbnailUrl(ped, kind, id, drawable, 0)
+            if url then
+                entries[#entries + 1] = { drawable = drawable, url = url, textures = entry.textures }
+            end
         end
     end
-    cb({ entries = entries, count = count })
+    cb({ entries = entries, count = count, prices = getPagePrices(ped, kind, id, from, to) })
 end)
 
 -- { kind, id, drawable, texture } -> { url } (nil when there is no image): one piece, e.g. a texture of the selected drawable

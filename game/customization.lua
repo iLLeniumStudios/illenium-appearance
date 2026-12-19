@@ -1008,6 +1008,14 @@ local function prepareSession()
     return lib.callback.await("illenium-appearance:server:GetPlayerPermissions", false)
 end
 
+-- Game hours the UI treats as daylight (its plates get denser over bright scenes); NUI appearance_display.light
+local DAYLIGHT_FROM, DAYLIGHT_TO = 7, 20
+
+local function getSceneLight()
+    local hour = GetClockHours()
+    return (hour >= DAYLIGHT_FROM and hour < DAYLIGHT_TO) and "day" or "night"
+end
+
 function client.startPlayerCustomization(cb, conf)
     if opening or customizing then
         return
@@ -1064,7 +1072,8 @@ function client.startPlayerCustomization(cb, conf)
             asynchronous = Config.AsynchronousLoading,
             camera = client.startCameraExtras(),
             features = client.getUIFeatures(),
-            draft = draft
+            draft = draft,
+            light = getSceneLight()
         }
     }))
 
@@ -1072,7 +1081,14 @@ function client.startPlayerCustomization(cb, conf)
     TriggerEvent("illenium-appearance:client:customizationStarted", conf)
 end
 
-function client.exitPlayerCustomization(appearance)
+-- How an editor ended, passed to the editor's callback and to customizationEnded (README, "Client events"):
+-- "saved" (appearance saved), "cancelled" (the player chose to leave without saving: the exit button, Escape, or Leave
+-- when the editor failed to load), "closed" (closed by a script, e.g. the server changed the look), "stopped" (resource stop)
+client.EditorOutcome = { saved = "saved", cancelled = "cancelled", closed = "closed", stopped = "stopped" }
+
+-- outcome: how the editor ended without an appearance (client.EditorOutcome; default "closed"); "saved" with one
+function client.exitPlayerCustomization(appearance, outcome)
+    outcome = appearance and client.EditorOutcome.saved or outcome or client.EditorOutcome.closed
     client.stopCameraExtras()
     destroyCameras(getEaseDuration())
     SetNuiFocus(false, false)
@@ -1107,7 +1123,7 @@ function client.exitPlayerCustomization(appearance)
     -- Before the callback: it may yield (purchase) or open the next editor, whose start must follow this end
     if customizing then
         customizing = false
-        TriggerEvent("illenium-appearance:client:customizationEnded", appearance ~= nil)
+        TriggerEvent("illenium-appearance:client:customizationEnded", appearance ~= nil, outcome)
     end
 
     -- Clear the session before invoking the callback: it may yield (purchase), and a repeated save must not re-enter it
@@ -1115,7 +1131,7 @@ function client.exitPlayerCustomization(appearance)
     callback = nil
 
     if onExit then
-        onExit(appearance)
+        onExit(appearance, outcome)
     end
 end
 
@@ -1135,7 +1151,7 @@ AddEventHandler("onResourceStop", function(resource)
         -- Other resources (HUDs, qs-inventory) must not stay in editor mode
         if customizing then
             customizing = false
-            TriggerEvent("illenium-appearance:client:customizationEnded", false)
+            TriggerEvent("illenium-appearance:client:customizationEnded", false, client.EditorOutcome.stopped)
         end
     end
 end)

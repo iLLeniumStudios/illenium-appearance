@@ -166,6 +166,33 @@ describe("quotePurchase", function()
     end)
 end)
 
+describe("pricePieces (grid prices)", function()
+    local PRICES = "illenium-appearance:server:pricePieces"
+    local pants = { { drawable = 0, texture = 0 }, { drawable = 3, texture = 0 }, { drawable = 10, texture = 0 } }
+
+    it("prices each drawable like the quote: free pieces 0, item rules before slot prices", function()
+        local H = new(function(Config)
+            Config.ClothingItems.enabled = true
+            Config.ClothingPrices.items = { { component = 4, drawables = { { 3, 3 } }, price = 250 } }
+        end)
+        assert.are.same({ 0, 250, 40 }, H.callback(PRICES, 1, MALE, "component", 4, pants, "clothing", H.store))
+        -- The quote charges what the grid showed for the same piece
+        local quote = H.callback(QUOTE, 1, look(H, { { "component", 4, 3 } }), "clothing", H.store)
+        assert.are.equal(100 + 250, quote.total)
+    end)
+
+    it("prices without clothing items only when the store prices per piece", function()
+        local perPiece = new(function(Config)
+            Config.ClothingPrices.perPiece = true
+        end)
+        -- Free pieces (Config.ClothingItems.freePieces) cost nothing here too, as in priceChangedPieces
+        assert.are.same({ 0, 40, 40 }, perPiece.callback(PRICES, 1, MALE, "component", 4, pants, "clothing", perPiece.store))
+        local H = new()
+        assert.is_nil((H.callback(PRICES, 1, MALE, "component", 4, pants, "clothing", H.store)))
+        assert.is_nil((perPiece.callback(PRICES, 1, MALE, "component", 4, pants, "barber", nil)))
+    end)
+end)
+
 describe("payment accounts", function()
     it("charge the account the player picked when the server offers it", function()
         local H = new(function(Config)

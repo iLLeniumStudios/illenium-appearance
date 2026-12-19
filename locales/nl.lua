@@ -258,6 +258,213 @@ Locales["nl"] = {
                 shape = "Deze gezichtscode is onvolledig",
                 range = "Deze gezichtscode bevat waarden die deze server niet toestaat"
             }
+        },
+        -- 2.x UI (illenium-appearance-source web/src/locales/en.ts); untranslated languages carry the English text
+        ui = {
+            menus = {
+                creation = "Character creator",
+                clothing = "Clothing store",
+                barber = "Barber",
+                tattoo = "Tattoo parlour",
+                surgeon = "Plastic surgeon",
+                pedMenu = "Ped menu",
+                wardrobe = "Wardrobe",
+                other = "Appearance"
+            },
+            shell = {
+                sections = "Sections",
+                groups = {
+                    character = "Character",
+                    clothing = "Clothing",
+                    outfits = "Outfits",
+                    tattoos = "Tattoos"
+                },
+                model = "Model",
+                heritage = "Heritage",
+                face = "Face",
+                hair = "Hair",
+                facialHair = "Facial hair",
+                skin = "Skin and eyes",
+                makeup = "Makeup",
+                loading = "Loading your look…",
+                loadFailed = "Your look didn't load",
+                retry = "Try again",
+                save = "Save",
+                leave = "Leave",
+                saveTitle = "Save this look?",
+                saveBody = "Your character keeps it from now on.",
+                leaveTitle = "Leave without saving?",
+                leaveBody = "Your character goes back to the look you came in with.",
+                leaveConfirm = "Leave",
+                changes = "%d changes",
+                oneChange = "1 change",
+                nothingChanged = "No changes yet",
+                keys = {
+                    section = "Section",
+                    search = "Search",
+                    colour = "Colour",
+                    favourite = "Favourite",
+                    save = "Save",
+                    leave = "Leave",
+                    turn = "Turn",
+                    orbit = "Orbit",
+                    zoom = "Zoom",
+                    bag = "Bag"
+                }
+            },
+            dock = {
+                label = "Camera",
+                face = "Face",
+                upper = "Upper",
+                full = "Full",
+                legs = "Legs",
+                on = "On",
+                off = "Off",
+                rotate = "Side view"
+            },
+            grid = {
+                search = "Search or type a number",
+                all = "All",
+                favourites = "Favourites",
+                owned = "Owned",
+                count = "%d items",
+                noResults = "Nothing matches %s.",
+                clearSearch = "Clear search",
+                emptyFavourites = "No favourites here yet. Press F on an item to keep it close.",
+                wearing = "Wearing",
+                tryingOn = "Trying on",
+                colour = "Colour %d of %d",
+                colours = "Colours",
+                favourite = "Add to favourites",
+                unfavourite = "Remove from favourites",
+                none = "None",
+                remove = "Take off",
+                item = "Item %d"
+            },
+            cart = {
+                title = "Bag",
+                subtitle = "%d pieces, paid when you save",
+                oneSubtitle = "1 piece, paid when you save",
+                empty = "Nothing tried on yet",
+                emptyHint = "Pick a piece on the left: it lands here with its price.",
+                statuses = {
+                    free = "Free",
+                    owned = "In inventory",
+                    buy = "New",
+                    missing = "Not owned",
+                    blocked = "Not for sale"
+                },
+                notes = {
+                    missing = "You don't own this piece: it comes off when you save.",
+                    blocked = "This store can't sell it to you: it comes off when you save."
+                },
+                storeFee = "Store fee",
+                total = "Total",
+                account = "Pay with",
+                accounts = {
+                    cash = "Cash",
+                    bank = "Bank"
+                },
+                remove = "Put back %s",
+                clear = "Put all back",
+                pay = "Pay %s",
+                unavailable = "Prices didn't load. The store prices your look when you save.",
+                paymentFailed = "This store doesn't take that account.",
+                confirmTitle = "Pay %s?",
+                confirmBody = "%s is charged to %s."
+            },
+            draft = {
+                title = "Unsaved changes restored",
+                message = "Kept from %s. Keep editing, or start over from your saved look.",
+                discard = "Start over",
+                discarded = "Back to your saved look",
+                justNow = "just now",
+                minutes = "%d min ago",
+                hours = "%d h ago"
+            },
+            heritage = {
+                parents = "Parents",
+                resemblance = "Resemblance",
+                skinTone = "Skin tone",
+                third = "Third parent",
+                thirdHint = "Blends a third face and skin into both parents.",
+                previous = "Previous",
+                next = "Next"
+            },
+            appearance = {
+                style = "Style",
+                none = "None",
+                eyes = "Eyes",
+                fadeNone = "No fade"
+            },
+            tattoos = {
+                search = "Search designs",
+                appliedCount = "%d applied",
+                applied = "Applied",
+                empty = "No designs for this zone on this character.",
+                emptyApplied = "No tattoos yet",
+                emptyAppliedHint = "Pick a zone, choose a design and apply it.",
+                removeAllTitle = "Remove every tattoo?",
+                removeAllBody = "Your hair fade stays."
+            },
+            outfits = {
+                saved = "Your outfits",
+                work = "Work outfits",
+                wear = "Wear",
+                saveAs = "Save current look",
+                name = "Outfit name",
+                overwrite = "Overwrite with current look",
+                overwriteTitle = "Overwrite this outfit?",
+                overwriteBody = "It takes the clothes you wear now.",
+                rename = "Rename",
+                renamed = "Outfit renamed",
+                delete = "Delete",
+                deleteTitle = "Delete %s?",
+                deleteBody = "It can't be restored.",
+                deleted = "Outfit deleted",
+                code = "Share code",
+                codeBody = "Anyone with this code can add the outfit to their wardrobe.",
+                codeFailed = "This outfit can't be shared",
+                copy = "Copy",
+                copied = "Code copied",
+                import = "Import code",
+                importTitle = "Import an outfit",
+                codeLabel = "Share code",
+                imported = "Outfit added",
+                importFailed = "That code doesn't match an outfit",
+                handOff = "Hand to someone nearby",
+                nearbyTitle = "Hand %s to",
+                nearbyEmpty = "Nobody is close enough",
+                nearbyHint = "Players within a few metres show here. Get closer, then refresh.",
+                refresh = "Refresh",
+                distance = "%s m",
+                offered = "Offered to %s",
+                offerFailed = "The outfit couldn't be offered",
+                takeItem = "Take as item",
+                issued = "Issued",
+                locked = "Locked",
+                issueErrors = {
+                    invalid = "This outfit can't be issued",
+                    notMember = "You're not part of this group",
+                    notAllowed = "Your grade may not take this outfit",
+                    gone = "This outfit no longer exists",
+                    wrongPed = "This outfit doesn't fit your character",
+                    limit = "You already took the most outfits allowed",
+                    full = "Your pockets are full",
+                    cooldown = "Wait a moment before taking another",
+                    disabled = "Issuing outfits is off on this server",
+                    failed = "The outfit couldn't be issued"
+                },
+                actions = "Outfit actions",
+                empty = "No outfits saved",
+                emptyHint = "Dress up, then save the look here to wear it again in one step."
+            },
+            model = {
+                search = "Search models",
+                male = "Male",
+                female = "Female",
+                noResults = "No model matches %s."
+            }
         }
     },
     outfitManagement = {

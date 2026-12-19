@@ -117,7 +117,7 @@ provides { "esx_skin", "skinchanger" }
 - Blacklist / Limit Peds to certain Jobs / Gangs (optionally from a minimum grade) / CitizenIDs / ACEs / Discord roles
 - Whitelist Components & Props globally (`shared/whitelist.lua`) or per store (`blacklist` / `whitelist` on `Config.Stores` entries)
 - Persist Job / Gang Clothes on reconnects / logout
-- Themes Support (Default & QBCore provided out of the box)
+- Themes Support (Illume by default; set the accent, light, radius and more in `shared/theme.lua`)
 - Disable Components / Props Entirely (Clothing as items support)
 - Automatic arms for the picked jacket / top, preventing the "torso bug" (`Config.AutoArms`, addon tops via `Config.AutoArmsOverrides`)
 - Clothing groups: extra menu sections that step only through configured drawables of a component / prop (`Config.ClothingGroups`)
@@ -139,10 +139,8 @@ provides { "esx_skin", "skinchanger" }
 The menu UI is chosen per server. `web/dist/index.html` is a loader that opens the variant in `web/dist/<variant>/`:
 
 - `Config.UI = "default"` in `shared/config.lua`, or the replicated convar `setr illenium-appearance:ui <variant>` in `server.cfg` (it takes priority over `Config.UI`). An unknown variant falls back to `default`.
-- Shipped variants:
-  - `default`: the illenium-appearance UI.
-  - `chase`: ported from [chase5m/illenium-appearance](https://github.com/chase5m/illenium-appearance) (MIT; `web/dist/chase/LICENSE` and `NOTICE`).
-  - `murderface`: ported from [fruitmob/murderface-appearance](https://github.com/fruitmob/murderface-appearance) (MIT; `web/dist/murderface/LICENSE` and `NOTICE`).
+- Shipped variant: `default`, the illenium-appearance UI on Illume, the illenium design kit (MIT; fonts Barlow and JetBrains Mono under the SIL Open Font License 1.1, see `web/dist/default/licenses/`).
+- Its look follows the `illume` table of the active `Config.Theme` entry in `shared/theme.lua` (accent, light, radius, font scale, density, panel opacity, animations; see the comments there). With `light = "auto"` the panels follow the game clock: denser plates by day (07:00-19:59), lighter at night.
 - Optional features (orbit camera, random outfit, thumbnails, clothing items, ...) are used only when the config enables them and the running variant reports support for them; a variant that lacks one simply does not show it.
 - The UI sources and the NUI contract for custom variants are in [illenium-appearance-source](https://github.com/iLLeniumStudios/illenium-appearance-source) (`docs/nui-contract.md`). A custom variant goes in its own `web/dist/<name>/` folder.
 
@@ -214,8 +212,11 @@ AddEventHandler("illenium-appearance:client:customizationStarted", function(conf
 
 -- The editor closed. saved: false when the player left without saving. A shop purchase may still be refused
 -- after saved = true (not enough money); use shopPurchased for completed purchases.
+-- outcome: "saved"; "cancelled" when the player chose to leave (exit button, Escape, or Leave when the editor failed
+-- to load: in character creation this cancels the creation); "closed" when a script closed it (e.g. the server changed
+-- the look); "stopped" on a resource stop.
 -- Fires before the editor's own callback, so a callback that opens the editor again fires customizationStarted after it.
-AddEventHandler("illenium-appearance:client:customizationEnded", function(saved) end)
+AddEventHandler("illenium-appearance:client:customizationEnded", function(saved, outcome) end)
 
 -- An appearance was put on the player ped (not by the editor). appearance: the full appearance the ped now has.
 -- source: "load" (character loaded), "reloadSkin", "outfit", "uniform" (boss-managed outfit), "jobOutfit",
@@ -234,8 +235,9 @@ appearanceResource:isPlayerCustomizing() -- true while the editor is open
 appearanceResource:getPedTattoos() -- tattoos on the player ped: { [zone] = { tattoo, ... } }
 appearanceResource:setPlayerAppearance(appearance) -- puts an appearance on the player ped (not saved); fires appearanceApplied
 appearanceResource:getPedAppearance(ped) -- also getPedModel, getPedComponents, getPedProps, getPedHeadBlend, getPedFaceFeatures, getPedHeadOverlays, getPedHair
-appearanceResource:startPlayerCustomization(function(appearance)
-    -- appearance: the saved look, nil when the player left without saving. Save it yourself.
+appearanceResource:startPlayerCustomization(function(appearance, outcome)
+    -- appearance: the saved look, nil when the editor closed without saving. Save it yourself.
+    -- outcome: "saved", "cancelled" (the player left), "closed" (a script closed it); see customizationEnded.
     -- Does not open (and never calls back) while a required appearance is set, unless enableExit = false.
 end, { components = true, props = true, enableExit = true })
 appearanceResource:getGroupOutfits(groupName, groupType) -- outfits of a job / gang ("job" or "gang") the player belongs to, nil otherwise
@@ -305,8 +307,11 @@ On ox_core, the creation editor (mandatory, no exit) opens by itself when a char
 A character selection resource needs no call of its own: put the player ped where the editor should show it, then wait for the editor to close and continue (starter pack, spawn choice):
 
 ```lua
-AddEventHandler("illenium-appearance:client:customizationEnded", function(saved)
-    -- saved = true once the creation editor saved; the look reaches the server just after this event
+AddEventHandler("illenium-appearance:client:customizationEnded", function(saved, outcome)
+    -- saved = true once the creation editor saved; the look reaches the server just after this event.
+    -- outcome = "cancelled": the player left the creation (the creation editor has no exit, but its Leave action shows
+    -- when the editor failed to load). The ped is back on its look from before the editor and nothing was saved:
+    -- send the player back to the character selection, dropping the half-made character.
 end)
 ```
 

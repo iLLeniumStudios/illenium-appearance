@@ -142,7 +142,11 @@ New:
 
 ## 6. NUI API 2
 
-See [nui-api.md](nui-api.md): versioned `appearance_display` (`api`, `menu`, `draft`), feature-gated callbacks for the
+Editors end with an outcome (`client.EditorOutcome`): `"saved"`, `"cancelled"` (the player left: `appearance_exit`),
+`"closed"` (a script closed it) or `"stopped"` (resource stop). The editor's callback gets `(appearance, outcome)` and
+`customizationEnded` fires `(saved, outcome)`, so a character selection can tell a cancelled creation from a save.
+
+See [nui-api.md](nui-api.md): versioned `appearance_display` (`api`, `menu`, `draft`, `light`), feature-gated callbacks for the
 cart, payment, thumbnails, drafts and outfit management. The 6.x contract is unchanged, so the existing variants keep
 working.
 

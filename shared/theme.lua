@@ -1,6 +1,31 @@
+-- The shipped UI (web/dist/default) reads the `illume` table of the active theme; every key is optional and a missing or
+-- invalid one keeps the default below. The other keys only style older UIs and custom variants that use them.
 Config.Theme = {
-    currentTheme = "qb-core",
+    currentTheme = "illume",
     themes = {
+        {
+            id = "illume",
+            illume = {
+                accent = "#9d86ff",       -- neon accent, "#rrggbb": the one colour of focus, selection and the window key tab
+                light = "auto",           -- "day" (denser plates over bright scenes), "night", or "auto" (by the game clock)
+                radius = 4,               -- window corner radius in px, 0-8 (controls use smaller radii)
+                fontScale = 1,            -- every font size times this, 0.8-1.5
+                density = "comfortable",  -- "compact" | "comfortable" | "spacious"
+                panelOpacity = 0.7,       -- window face opacity at night, 0.5-1 (day adds 0.02)
+                animations = true         -- false: no movement, 120 ms fades only
+            },
+            borderRadius = "4px",
+            fontColor = "255, 255, 255",
+            fontColorHover = "255, 255, 255",
+            fontColorSelected = "0, 0, 0",
+            fontFamily = "Barlow",
+            primaryBackground = "12, 14, 20",
+            primaryBackgroundSelected = "157, 134, 255",
+            secondaryBackground = "4, 5, 9",
+            scaleOnHover = false,
+            sectionFontWeight = "normal",
+            smoothBackgroundTransition = false
+        },
         {
             id = "default",
             borderRadius = "4px",

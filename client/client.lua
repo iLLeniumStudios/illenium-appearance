@@ -126,14 +126,15 @@ function InitializeCharacter(gender, onSubmit, onCancel)
     SetInitialClothes(Config.InitialPlayerClothes[gender])
     local config = getNewCharacterConfig()
     TriggerServerEvent("illenium-appearance:server:ChangeRoutingBucket")
-    client.startPlayerCustomization(function(appearance)
+    client.startPlayerCustomization(function(appearance, outcome)
         if (appearance) then
             TriggerServerEvent("illenium-appearance:server:saveAppearance", appearance)
             if onSubmit then
                 onSubmit()
             end
         elseif onCancel then
-            onCancel()
+            -- outcome "cancelled": the player left the creation (Leave when the editor failed to load)
+            onCancel(outcome)
         end
         Framework.CachePed()
         TriggerServerEvent("illenium-appearance:server:ResetRoutingBucket")
