@@ -633,5 +633,6 @@ client = {
     getPedProps = getPedProps,
     refreshCollectionData = refreshCollectionData,
     getGlobalIndexFromCollection = getGlobalIndexFromCollection,
+    getCollectionData = getCollectionData,
     getForcedArms = getForcedArms
 }
