@@ -1,9 +1,11 @@
 // thumbnails/manifest.json of the capture studio (README "Clothing thumbnails"; read by shared/thumbnails.lua):
 //   { version: 2, format: "png", size, updated,
-//     items: { [gender]: { [kind]: { "<id>": { "<drawable>": { t: [textures], k: "garment" | "ped", c?, l? } } } } } }
+//     items: { [gender]: { [kind]: { "<id>": { "<drawable>": { t: [textures], k: "garment" | "ped", c?, l?, s?, x? } } } } } }
 // kind "component" / "prop" (clothing; hair is component 2) or "overlay" (head overlay index, drawable = style).
 // k "garment": the piece alone (difference matte), for item icons and shop tiles; "ped": on the head (hair, beards,
-// makeup), for barber and creator grids. c / l: the addon collection and the index inside it.
+// makeup), for barber and creator grids. c / l: the addon collection and the index inside it. s: the image's scale
+// against the slot's standard when the piece needed a bigger canvas (long coats; absent = 1). x: textures captured
+// without an image, { "<texture>": "empty" (the drawable shows nothing) | "not_loaded" (it never streamed in) }.
 // Pure (no FiveM globals): tests/js loads it with Bun. Exposed as globalThis.IlleniumThumbnailManifest.
 "use strict";
 
@@ -61,16 +63,13 @@
         return `thumbnails/${shot.gender}/${shot.kind}/${shot.id}/${shot.drawable}_${shot.texture}.png`;
     }
 
-    /** Records an image written for `shot` */
-    function record(manifest, shot) {
+    function entryOf(manifest, shot) {
         const byKind = ((manifest.items[shot.gender] ??= {})[shot.kind] ??= {});
         const bySlot = (byKind[String(shot.id)] ??= {});
-        const entry = (bySlot[String(shot.drawable)] ??= { t: [] });
-        if (!entry.t.includes(shot.texture)) {
-            entry.t.push(shot.texture);
-            entry.t.sort((a, b) => a - b);
-        }
-        entry.k = shot.mode;
+        return (bySlot[String(shot.drawable)] ??= { t: [] });
+    }
+
+    function setCollection(entry, shot) {
         if (shot.collection) {
             entry.c = shot.collection;
             entry.l = shot.localIndex;
@@ -78,8 +77,39 @@
             delete entry.c;
             delete entry.l;
         }
+    }
+
+    /** Records an image written for `shot`; `scale` (garments) below 1 when the piece needed a bigger canvas */
+    function record(manifest, shot, scale = 1) {
+        const entry = entryOf(manifest, shot);
+        if (!entry.t.includes(shot.texture)) {
+            entry.t.push(shot.texture);
+            entry.t.sort((a, b) => a - b);
+        }
+        if (entry.x) {
+            delete entry.x[String(shot.texture)];
+            if (Object.keys(entry.x).length === 0) delete entry.x;
+        }
+        entry.k = shot.mode;
+        if (scale < 0.995) {
+            entry.s = Math.round(scale * 1000) / 1000;
+        } else {
+            delete entry.s;
+        }
+        setCollection(entry, shot);
         return manifest;
     }
 
-    globalThis.IlleniumThumbnailManifest = { VERSION, create, parse, validShot, file, record };
+    /** Records a garment texture that shows nothing: no image, `reason` "empty" | "not_loaded" */
+    function recordEmpty(manifest, shot, reason) {
+        const entry = entryOf(manifest, shot);
+        entry.t = entry.t.filter((texture) => texture !== shot.texture);
+        (entry.x ??= {})[String(shot.texture)] = reason;
+        entry.k = shot.mode;
+        if (entry.t.length === 0) delete entry.s;
+        setCollection(entry, shot);
+        return manifest;
+    }
+
+    globalThis.IlleniumThumbnailManifest = { VERSION, create, parse, validShot, file, record, recordEmpty };
 })();

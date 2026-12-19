@@ -20,9 +20,14 @@
     ];
     const PED_SLOTS = ["component:2", "overlay:1", "overlay:2", "overlay:4", "overlay:5", "overlay:8", "overlay:10"];
 
-    /** What a run may upload: { genders: Set, slots: Set("kind:id") }, like the client's plan of the same scope */
-    function createPlan(scope, overlays) {
-        const genders = new Set(scope === "male" || scope === "female" ? [scope] : ["male", "female"]);
+    const isGender = (value) => value === "male" || value === "female";
+
+    /**
+     * What a run may upload: { genders: Set, slots: Set("kind:id") }, like the client's plan of the same scope (and
+     * optional gender filter)
+     */
+    function createPlan(scope, overlays, gender) {
+        const genders = new Set(isGender(scope) ? [scope] : isGender(gender) ? [gender] : ["male", "female"]);
         const single = /^(component|prop|overlay):(\d+)$/.exec(scope || "");
         let slots;
         if (single) {
@@ -44,12 +49,13 @@
             token,
             src,
             settings,
-            plan: createPlan(settings.scope, settings.overlays),
+            plan: createPlan(settings.scope, settings.overlays, settings.gender),
             started: now,
             lastSeen: now,
             seen: new Set(),
             written: 0,
             failed: 0,
+            empty: [], // "<gender> <kind> <id>/<drawable>_<texture> <reason>" of the pieces recorded without an image
             sinceManifest: 0,
             baselines: new Map(),
             decoded: new Map(),
@@ -80,19 +86,28 @@
         };
     }
 
+    // Baseline keys: "<gender>:<kind>:<id>:<arms: none | drawable_texture>[:z<step>]" (step: framing pulled back)
+    const BASELINE_KEY = /^(male|female):(component|prop):(\d+):(none|\d+_\d+)(?::z([1-9]))?$/;
+
     // Whether a valid shot belongs to the run's plan
     function inPlan(plan, shot) {
+        const key = shot.baselineKey !== undefined ? BASELINE_KEY.exec(shot.baselineKey) : null;
         if (shot.mode === "baseline") {
-            const parts = shot.baselineKey.split(":");
-            return parts.length === 4 && plan.genders.has(parts[0]) && plan.slots.has(`${parts[1]}:${Number(parts[2])}`)
-                && /^(none|\d+_\d+)$/.test(parts[3]);
+            return key !== null && plan.genders.has(key[1]) && plan.slots.has(`${key[2]}:${Number(key[3])}`);
         }
         if (!plan.genders.has(shot.gender) || !plan.slots.has(`${shot.kind}:${shot.id}`)) return false;
         if (shot.mode === "garment") {
-            return shot.baselineKey.startsWith(`${shot.gender}:${shot.kind}:${shot.id}:`);
+            return key !== null && key[1] === shot.gender && key[2] === shot.kind && Number(key[3]) === shot.id
+                && Number(key[5] ?? 0) === shot.step;
         }
         return true;
     }
+
+    // A number in [min, max] from the query, else undefined
+    const toNumber = (value, min, max) => {
+        const number = value === null || value === "" ? NaN : Number(value);
+        return number >= min && number <= max ? number : undefined;
+    };
 
     const lower = (headers) => {
         const out = {};
@@ -116,13 +131,20 @@
             sessions.delete(token);
             return { status: 403, error: "expired" };
         }
-        const shot = Manifest.validShot(shotFromQuery(url.searchParams));
+        const query = url.searchParams;
+        const shot = Manifest.validShot(shotFromQuery(query));
         if (!shot) return { status: 400, error: "shot" };
+        // Garment capture details: framing step (0 standard), attempt (2: re-shot after a longer wait), whether the
+        // client saw the drawable stream in, the neck's height on screen, the slot's canvas
+        shot.step = Math.trunc(toNumber(query.get("step"), 0, 9) ?? 0);
+        shot.attempt = Math.trunc(toNumber(query.get("attempt"), 1, 2) ?? 1);
+        shot.loaded = query.get("loaded") !== "0";
+        shot.neck = toNumber(query.get("neck"), 0.01, 0.99);
+        shot.canvas = toNumber(query.get("canvas"), 0.05, 2);
         if (!inPlan(session.plan, shot)) return { status: 403, error: "plan" };
         if (shot.mode !== "baseline" && session.written >= session.settings.maxPerSession) return { status: 429, error: "limit" };
         const declared = Number(lower(request.headers)["content-length"]);
         if (declared > session.settings.maxUploadBytes) return { status: 413, error: "size" };
-        shot.canvas = Number(url.searchParams.get("canvas"));
         session.lastSeen = now;
         return { session, shot };
     }

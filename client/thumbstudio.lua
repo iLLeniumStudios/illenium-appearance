@@ -14,6 +14,8 @@ local settings = Config.Thumbnails.capture
 local STUDIO = vector3(-1600.0, -3200.0, 900.0) -- open sky over the sea, away from map geometry
 local STUDIO_HEADING = 180.0
 local SETTLE_MS = 150 -- after streaming finished, before the shot (cloth physics, LOD)
+local STREAM_MS = 3000 -- longest wait for a drawable to stream in
+local PATIENT_STREAM_MS, PATIENT_SETTLE_MS = 10000, 1000 -- second attempt at a piece that showed nothing
 local CAPTURE_FRAMES = 3 -- screenshot-basic grabs the frame on its next rendered frame; the scene must not change before
 local UPLOAD_TIMEOUT_MS = 60000
 local MAX_CONSECUTIVE_FAILURES = 5
@@ -47,10 +49,16 @@ local PED_SLOTS = {
 }
 local PED_COLORS = { hair = 3, overlay = 3 } -- a mid brown hair colour / a visible makeup colour
 
-local BONES = { head = 31086, spine = 24818, pelvis = 11816, leftHand = 18905, rightHand = 57005 }
+local BONES = {
+    head = 31086, neck = 39317, spine = 24818, pelvis = 11816, leftHand = 18905, rightHand = 57005,
+    leftClavicle = 64729, rightClavicle = 10706,
+}
 -- Camera per slot: the bone it looks at, metres above it, distance, field of view, angle around the ped (0 = front,
 -- 90 = the ped's left side, 180 = back) and canvas: the share of the frame's shorter side one image covers, so every
--- piece of a slot keeps the same scale (bigger pieces grow it). The same for every drawable of a slot.
+-- piece of a slot keeps the same scale (bigger pieces grow it; pieces leaving the frame are shot again from farther away,
+-- settings.reframe). The same for every drawable of a slot. Front views, except bags and parachutes (5: from behind,
+-- where the bag is), hair (2) and hats (prop 0) slightly turned, ears (prop 2) and the wrists (props 6, 7) from the side.
+-- Tops (11) are framed for knee-length coats with a hood.
 local CAMERAS = {
     component = {
         [1] = { bone = "head", up = 0.02, distance = 0.8, fov = 32.0, angle = 0.0, canvas = 0.55 },
@@ -63,7 +71,7 @@ local CAMERAS = {
         [8] = { bone = "spine", up = -0.05, distance = 1.35, fov = 38.0, angle = 0.0, canvas = 0.75 },
         [9] = { bone = "spine", up = -0.05, distance = 1.4, fov = 38.0, angle = 0.0, canvas = 0.75 },
         [10] = { bone = "spine", up = -0.05, distance = 1.4, fov = 38.0, angle = 0.0, canvas = 0.6 },
-        [11] = { bone = "spine", up = -0.08, distance = 1.5, fov = 38.0, angle = 0.0, canvas = 0.8 },
+        [11] = { bone = "spine", up = -0.22, distance = 1.95, fov = 38.0, angle = 0.0, canvas = 0.85 },
     },
     prop = {
         [0] = { bone = "head", up = 0.08, distance = 0.85, fov = 32.0, angle = 15.0, canvas = 0.6 },
@@ -82,6 +90,10 @@ local CAMERAS = {
     },
 }
 
+-- Slots worn below the head: the head and neck above them are cleaned out of their images (the neck's height on screen
+-- goes with every frame, server/thumbnails/image.js removeRemnants)
+local BELOW_HEAD = { [3] = true, [4] = true, [5] = true, [6] = true, [7] = true, [8] = true, [9] = true, [10] = true, [11] = true }
+
 local running = false
 
 local function rotateZ(vector, degrees)
@@ -99,8 +111,9 @@ local function cross(a, b)
     return vector3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x)
 end
 
--- Frame state shared with the draw thread
-local frame = { target = nil, direction = nil, key = nil, ped = nil }
+-- Frame state shared with the draw thread. pose: the frozen pose it keeps on the ped; reposed: bumped whenever it had
+-- to start the pose again (the baselines are taken again then)
+local frame = { target = nil, direction = nil, key = nil, ped = nil, pose = nil, posePending = false, reposed = 0 }
 
 local function drawBackdrop()
     local target, direction, key = frame.target, frame.direction, frame.key
@@ -125,15 +138,40 @@ local function drawBackdrop()
     DrawLightWithRange(light.x, light.y, light.z, 255, 255, 255, 4.0, 1.5)
 end
 
+-- Where the ped's chest faces, from its skeleton (clavicles: left to right, turned a quarter towards the front), so the
+-- camera finds the front whatever the entity's heading or the pose animation's root does
+local function frontOf(ped)
+    local left = GetPedBoneCoords(ped, BONES.leftClavicle, 0.0, 0.0, 0.0)
+    local right = GetPedBoneCoords(ped, BONES.rightClavicle, 0.0, 0.0, 0.0)
+    local across = vector3(right.x - left.x, right.y - left.y, 0.0)
+    if math.sqrt(across.x * across.x + across.y * across.y) < 0.05 then
+        local forward = GetEntityForwardVector(ped)
+        return normalize(vector3(forward.x, forward.y, 0.0))
+    end
+    return normalize(cross(vector3(0.0, 0.0, 1.0), across))
+end
+
 -- Camera of a slot, computed from the ped's bones once and then reused unchanged, so a baseline and its pieces are
--- pixel-aligned even when the idle pose sways
+-- pixel-aligned. neck: the neck's world position for slots worn below the head
 local function cameraFor(ped, kind, id)
     local preset = CAMERAS[kind][id]
     local bone = GetPedBoneCoords(ped, BONES[preset.bone], 0.0, 0.0, 0.0)
     local target = vector3(bone.x, bone.y, bone.z + preset.up)
-    local forward = GetEntityForwardVector(ped)
-    local direction = normalize(rotateZ(vector3(forward.x, forward.y, 0.0), preset.angle))
-    return { target = target, direction = direction, position = target + direction * preset.distance, fov = preset.fov, canvas = preset.canvas }
+    local direction = normalize(rotateZ(frontOf(ped), preset.angle))
+    local neck = kind == "component" and BELOW_HEAD[id] and GetPedBoneCoords(ped, BONES.neck, 0.0, 0.0, 0.0) or nil
+    return {
+        target = target, direction = direction, distance = preset.distance, position = target + direction * preset.distance,
+        fov = preset.fov, canvas = preset.canvas, neck = neck,
+    }
+end
+
+-- The same view from `zoom` times farther away (a piece that left the frame)
+local function pulledBack(view, zoom)
+    local distance = view.distance * zoom
+    return {
+        target = view.target, direction = view.direction, distance = distance, position = view.target + view.direction * distance,
+        fov = view.fov, canvas = view.canvas, neck = view.neck,
+    }
 end
 
 local function applyCamera(cam, view)
@@ -177,28 +215,131 @@ local function dress(ped, gender, body, arms)
     clearOverlays(ped)
 end
 
-local function waitForStreaming(ped, kind, id, drawable, texture)
-    local deadline = GetGameTimer() + 3000
+-- The neck's height on screen (0 top, 1 bottom) with the view's camera rendering, or nil
+local function neckOnScreen(view)
+    if not view.neck then
+        return
+    end
+    local onScreen, _, y = GetScreenCoordFromWorldCoord(view.neck.x, view.neck.y, view.neck.z)
+    if onScreen and y > 0.01 and y < 0.99 then
+        return tonumber(("%.4f"):format(y))
+    end
+end
+
+-- Streams a piece onto the stand-in and lets it settle. Returns whether it streamed in and is the variation worn.
+-- patient: the second attempt at a piece that showed nothing (longer deadline and settling)
+local function waitForStreaming(ped, kind, id, drawable, texture, patient)
+    local deadline = GetGameTimer() + (patient and PATIENT_STREAM_MS or STREAM_MS)
+    local loaded = true
     if kind == "component" then
         SetPedPreloadVariationData(ped, id, drawable, texture)
-        while not HasPedPreloadVariationDataFinished(ped) and GetGameTimer() < deadline do
+        while not HasPedPreloadVariationDataFinished(ped) do
+            if GetGameTimer() >= deadline then
+                loaded = false
+                break
+            end
             Wait(0)
         end
         SetPedComponentVariation(ped, id, drawable, texture, 0)
         ReleasePedPreloadVariationData(ped)
+        loaded = loaded and IsPedComponentVariationValid(ped, id, drawable, texture) and GetPedDrawableVariation(ped, id) == drawable
     elseif kind == "prop" then
         SetPedPreloadPropData(ped, id, drawable, texture)
-        while not HasPedPreloadPropDataFinished(ped) and GetGameTimer() < deadline do
+        while not HasPedPreloadPropDataFinished(ped) do
+            if GetGameTimer() >= deadline then
+                loaded = false
+                break
+            end
             Wait(0)
         end
         SetPedPropIndex(ped, id, drawable, texture, true)
         ReleasePedPreloadPropData(ped)
+        loaded = loaded and GetPedPropIndex(ped, id) == drawable
     end
-    Wait(SETTLE_MS)
+    Wait(patient and PATIENT_SETTLE_MS or SETTLE_MS)
+    return loaded
+end
+
+-- The stand-in's pose (settings.pose), frozen at one moment so every frame of a slot is identical outside the piece
+local function poseSettings()
+    local pose = settings.pose
+    if type(pose) ~= "table" or type(pose.dict) ~= "string" or type(pose.anim) ~= "string" then
+        return
+    end
+    return { dict = pose.dict, anim = pose.anim, time = math.max(0.0, math.min(1.0, tonumber(pose.time) or 0.0)) }
+end
+
+local function loadAnimDict(dict)
+    RequestAnimDict(dict)
+    local deadline = GetGameTimer() + 5000
+    while not HasAnimDictLoaded(dict) do
+        if GetGameTimer() > deadline then
+            return false
+        end
+        Wait(0)
+    end
+    return true
+end
+
+-- No idle variations, head turns, IK, facial idles or reactions on the stand-in
+local function stillPed(ped, gender)
+    SetBlockingOfNonTemporaryEvents(ped, true)
+    SetPedCanPlayAmbientAnims(ped, false)
+    SetPedCanPlayAmbientBaseAnims(ped, false)
+    SetPedCanPlayGestureAnims(ped, false)
+    SetPedCanPlayVisemeAnims(ped, false, false)
+    SetPedCanHeadIk(ped, false)
+    SetPedCanArmIk(ped, false)
+    SetPedCanLegIk(ped, false)
+    SetPedCanTorsoIk(ped, false)
+    SetPedCanRagdoll(ped, false)
+    SetFacialIdleAnimOverride(ped, "mood_normal_1", ("facials@gen_%s@base"):format(gender))
+    ClearPedTasksImmediately(ped)
+end
+
+-- Starts the pose and freezes it at its moment; false when it did not start
+local function holdPose(ped, pose)
+    TaskPlayAnim(ped, pose.dict, pose.anim, 1000.0, 1000.0, -1, 1, 0.0, false, false, false)
+    local deadline = GetGameTimer() + 2000
+    while not IsEntityPlayingAnim(ped, pose.dict, pose.anim, 3) do
+        if GetGameTimer() > deadline then
+            return false
+        end
+        Wait(0)
+    end
+    SetEntityAnimCurrentTime(ped, pose.dict, pose.anim, pose.time)
+    SetEntityAnimSpeed(ped, pose.dict, pose.anim, 0.0)
+    for _ = 1, 5 do
+        Wait(0)
+    end
+    return true
+end
+
+-- Run by the draw thread every frame: puts a pose back that something stopped (the baselines are taken again)
+local function keepPose(ped)
+    local pose = frame.pose
+    if not pose then
+        -- No pose: clear the idle variations every frame (the frames can still differ a little)
+        ClearPedTasksImmediately(ped)
+        return
+    end
+    if IsEntityPlayingAnim(ped, pose.dict, pose.anim, 3) then
+        if frame.posePending then
+            SetEntityAnimCurrentTime(ped, pose.dict, pose.anim, pose.time)
+            SetEntityAnimSpeed(ped, pose.dict, pose.anim, 0.0)
+            frame.posePending = false
+            frame.reposed = frame.reposed + 1
+        end
+    elseif not frame.posePending then
+        TaskPlayAnim(ped, pose.dict, pose.anim, 1000.0, 1000.0, -1, 1, 0.0, false, false, false)
+        frame.posePending = true
+    end
 end
 
 -- Uploads. A run: { base, limit, inFlight = { upload }, retries = { piece }, shots, failed, consecutive, lastError,
--- aborted, isCancelled }. An upload: { done, ok, error, started, piece? }.
+-- aborted, isCancelled, empty = { "<piece> <reason>" }, failedPieces = { "<piece> <error>" }, reframeSteps }.
+-- An upload: { done, ok, error, retry ("edge" | "empty"), empty (reason), started, piece? }.
+-- A piece: { gender, slot, drawable, texture, step (framing pulled back this many times), attempt, retried }.
 
 ---Where frames go: the configured URL, else the HTTP endpoint of the server this client is connected to
 local function uploadBase(plan)
@@ -221,6 +362,9 @@ local function startUpload(run, fields)
         local ok, answer = pcall(json.decode, type(body) == "string" and body or "")
         upload.ok = ok and type(answer) == "table" and answer.ok == true
         upload.error = ok and type(answer) == "table" and answer.error or ("bad answer: " .. tostring(body):sub(1, 80))
+        if upload.ok then
+            upload.retry, upload.empty = answer.retry, answer.empty
+        end
         upload.done = true
     end)
     for _ = 1, CAPTURE_FRAMES do
@@ -245,21 +389,41 @@ local function noteFailure(run, upload)
     end
 end
 
--- Collects finished uploads: successes count, a piece's first failure is queued for one retry
+local function describe(piece)
+    return ("%s %s %d/%d_%d"):format(piece.gender, piece.slot.kind, piece.slot.id, piece.drawable, piece.texture)
+end
+
+-- Collects finished uploads: successes count; a piece the server wants again (it left the frame: one framing step
+-- farther; it showed nothing: once more after a longer wait) and a piece's first failure are queued for the slot's
+-- re-shoots; pieces recorded without an image are listed
 local function collect(run)
     local still = {}
     for _, upload in ipairs(run.inFlight) do
         if isFinished(upload) then
+            local piece = upload.piece
             if upload.ok then
-                run.shots = run.shots + 1
                 run.consecutive = 0
+                if piece and upload.retry == "edge" and piece.step < run.reframeSteps then
+                    piece.step = piece.step + 1
+                    run.retries[#run.retries + 1] = piece
+                elseif piece and upload.retry == "empty" and piece.attempt < 2 then
+                    piece.attempt = 2
+                    run.retries[#run.retries + 1] = piece
+                elseif upload.empty then
+                    run.empty[#run.empty + 1] = ("%s %s"):format(describe(piece), tostring(upload.empty))
+                else
+                    run.shots = run.shots + 1
+                end
             else
                 noteFailure(run, upload)
-                if upload.piece and not upload.piece.retried then
-                    upload.piece.retried = true
-                    run.retries[#run.retries + 1] = upload.piece
+                if piece and not piece.retried then
+                    piece.retried = true
+                    run.retries[#run.retries + 1] = piece
                 else
                     run.failed = run.failed + 1
+                    if piece then
+                        run.failedPieces[#run.failedPieces + 1] = ("%s %s"):format(describe(piece), tostring(upload.error))
+                    end
                 end
             end
         else
@@ -349,17 +513,21 @@ local function plannedSlots(scope)
     return slots
 end
 
-local function plannedGenders(scope)
+local function plannedGenders(scope, gender)
     if scope == "male" or scope == "female" then
         return { scope }
+    end
+    if gender == "male" or gender == "female" then
+        return { gender }
     end
     return { "male", "female" }
 end
 
+-- Has an image, or was found empty (pieces that never streamed in are tried again)
 local function isCaptured(index, kind, id, drawable, texture)
     local slot = index and index[kind] and index[kind][id]
     local entry = slot and slot.drawables[drawable]
-    return entry ~= nil and entry.hasTexture[texture] == true
+    return entry ~= nil and (entry.hasTexture[texture] == true or entry.empty[texture] == "empty")
 end
 
 local function isGarment(slot)
@@ -395,7 +563,11 @@ local function restore()
     end
     local state = studio
     studio = nil
+    frame.ped, frame.pose, frame.posePending = nil, nil, false
     lib.hideTextUI()
+    if state.pose then
+        RemoveAnimDict(state.pose.dict)
+    end
     if state.ped and DoesEntityExist(state.ped) then
         DeleteEntity(state.ped)
     end
@@ -438,20 +610,41 @@ local function preparePiece(run, ctx, piece)
         dress(ped, gender, ctx.body, baselineArms)
         Wait(SETTLE_MS)
         ctx.views[key] = ctx.views[key] or cameraFor(ped, kind, id)
-        applyCamera(ctx.cam, ctx.views[key])
-        if not ctx.baselines[key] then
+        local view = ctx.views[key]
+        -- A piece that left the frame: the same view from farther away, with its own baseline
+        if piece.step > 0 then
+            local zoomed = ("%s:z%d"):format(key, piece.step)
+            ctx.views[zoomed] = ctx.views[zoomed] or pulledBack(view, ctx.reframe.factor ^ piece.step)
+            key, view = zoomed, ctx.views[zoomed]
+        end
+        applyCamera(ctx.cam, view)
+        Wait(0)
+        if view.neck and view.neckY == nil then
             Wait(0)
+            view.neckY = neckOnScreen(view) or false
+        end
+        -- The pose had to be started again: every baseline is taken again
+        if ctx.reposed ~= frame.reposed then
+            ctx.reposed = frame.reposed
+            ctx.baselines = {}
+        end
+        -- A fresh baseline when the key is new and every settings.rebaselineEvery pieces (absorbs any drift)
+        local since = ctx.baselines[key]
+        if not since or (ctx.rebaselineEvery > 0 and since >= ctx.rebaselineEvery) then
             if not sendBaseline(run, { token = ctx.token, mode = "baseline", baselineKey = key }) then
                 return
             end
-            ctx.baselines[key] = true
+            since = 0
         end
+        ctx.baselines[key] = since + 1
         -- Gloves are the piece itself (streamed below); tops may bring their arms
         if shotArms and not (kind == "component" and id == 3) then
             SetPedComponentVariation(ped, 3, shotArms.drawable, shotArms.texture, 0)
         end
-        waitForStreaming(ped, kind, id, drawable, texture)
-        fields.mode, fields.baselineKey, fields.canvas = "garment", key, ctx.views[key].canvas
+        local loaded = waitForStreaming(ped, kind, id, drawable, texture, piece.attempt > 1)
+        fields.mode, fields.baselineKey, fields.canvas = "garment", key, view.canvas
+        fields.step, fields.attempt, fields.loaded = piece.step, piece.attempt, loaded and 1 or 0
+        fields.neck = view.neckY or nil
     else
         dress(ped, gender, "skin", nil)
         if kind == "overlay" then
@@ -499,6 +692,9 @@ local function capture(plan)
         failed = 0,
         consecutive = 0,
         isCancelled = isCancelled,
+        empty = {},
+        failedPieces = {},
+        reframeSteps = plan.reframe and plan.reframe.steps or 0,
     }
     frame.key = plan.keyColor
     local manifest = plan.scope == "missing" and Thumbnails.Decode(LoadResourceFile(GetCurrentResourceName(), Thumbnails.MANIFEST_FILE)) or nil
@@ -524,8 +720,7 @@ local function capture(plan)
             HideHudAndRadarThisFrame()
             drawBackdrop()
             if frame.ped and DoesEntityExist(frame.ped) then
-                -- No idle variations between a baseline and its pieces
-                ClearPedTasksImmediately(frame.ped)
+                keepPose(frame.ped)
             end
             if IsControlJustPressed(0, CANCEL_CONTROL) then
                 cancelled = true
@@ -534,24 +729,40 @@ local function capture(plan)
         end
     end)
 
+    local pose = poseSettings()
+    if pose and not loadAnimDict(pose.dict) then
+        print(("^3[illenium-appearance] Capture pose %s could not be loaded: the stand-in is not frozen (Config.Thumbnails.capture.pose).^0"):format(pose.dict))
+        pose = nil
+    end
+    studio.pose = pose
+
     local body = settings.body == "skin" and "skin" or "hidden"
-    for _, gender in ipairs(plannedGenders(plan.scope)) do
+    for _, gender in ipairs(plannedGenders(plan.scope, plan.gender)) do
         if cancelled then break end
         local model = joaat(MODELS[gender])
         lib.requestModel(model, 10000)
         local ped = CreatePed(4, model, STUDIO.x, STUDIO.y, STUDIO.z, STUDIO_HEADING, false, false)
-        studio.ped, frame.ped = ped, ped
+        studio.ped = ped
         SetModelAsNoLongerNeeded(model)
         FreezeEntityPosition(ped, true)
+        SetEntityHeading(ped, STUDIO_HEADING)
         SetEntityInvincible(ped, true)
-        SetBlockingOfNonTemporaryEvents(ped, true)
-        SetPedCanPlayAmbientAnims(ped, false)
-        SetPedCanPlayGestureAnims(ped, false)
+        stillPed(ped, gender)
         local skin = math.floor(tonumber(settings.skinTone) or 0)
         SetPedHeadBlendData(ped, 0, 0, 0, skin, skin, 0, 0.0, 1.0, 0.0, false)
+        if pose and not holdPose(ped, pose) then
+            print(("^3[illenium-appearance] Capture pose %s/%s did not start: the stand-in is not frozen.^0"):format(pose.dict, pose.anim))
+        end
+        frame.pose = pose and IsEntityPlayingAnim(ped, pose.dict, pose.anim, 3) and pose or nil
+        frame.posePending = false
+        frame.ped = ped
         local index = manifest and Thumbnails.Index(manifest, gender)
-        -- baselines: keys sent this run; views: the camera of each slot / baseline key
-        local ctx = { ped = ped, cam = cam, token = plan.token, body = body, baselines = {}, views = {} }
+        -- baselines: [key] = pieces shot since that baseline was sent; views: the camera of each slot / baseline key
+        local ctx = {
+            ped = ped, cam = cam, token = plan.token, body = body, baselines = {}, views = {}, reposed = frame.reposed,
+            reframe = plan.reframe or { factor = 1.35, steps = 0 },
+            rebaselineEvery = math.max(0, math.floor(tonumber(settings.rebaselineEvery) or 0)),
+        }
 
         for _, slot in ipairs(plannedSlots(plan.scope)) do
             if isStopped(run) then break end
@@ -564,24 +775,32 @@ local function capture(plan)
                     if isStopped(run) then break end
                     if not isCaptured(index, kind, id, drawable, texture) then
                         lib.showTextUI(string.format(_L("thumbnails.progress"), gender, kind, id, drawable, count - 1, run.shots))
-                        shootPiece(run, ctx, { gender = gender, slot = slot, drawable = drawable, texture = texture })
+                        shootPiece(run, ctx, { gender = gender, slot = slot, drawable = drawable, texture = texture, step = 0, attempt = 1 })
                     end
                 end
             end
-            -- The slot's failed pieces get one more try, while the slot's baselines are still on the server
+            -- The slot's re-shoots while its baselines are still on the server: failed uploads (once), pieces that left
+            -- the frame (one framing step farther each round) and pieces that showed nothing (once, after a longer wait)
             waitForSlot(run, 1)
-            local retries = run.retries
-            run.retries = {}
-            for _, piece in ipairs(retries) do
-                if isStopped(run) then break end
-                shootPiece(run, ctx, piece)
+            for _ = 1, run.reframeSteps + 2 do
+                if #run.retries == 0 or isStopped(run) then break end
+                local retries = run.retries
+                run.retries = {}
+                for _, piece in ipairs(retries) do
+                    if isStopped(run) then break end
+                    shootPiece(run, ctx, piece)
+                end
+                waitForSlot(run, 1)
             end
-            waitForSlot(run, 1)
+            for _, piece in ipairs(run.retries) do
+                run.failedPieces[#run.failedPieces + 1] = describe(piece) .. " not finished"
+            end
             run.failed = run.failed + #run.retries
             run.retries = {}
         end
+        frame.ped, frame.pose = nil, nil
         DeleteEntity(ped)
-        studio.ped, frame.ped = nil, nil
+        studio.ped = nil
     end
 
     -- Let the last uploads finish before the server closes the run
@@ -608,6 +827,14 @@ local function capture(plan)
     })
     if run.aborted then
         print(("^1[illenium-appearance] Thumbnail capture stopped after repeated upload failures (%s). Upload URL: %s^0"):format(tostring(run.aborted), run.base))
+    end
+    -- Run summary for review: pieces without an image (empty drawable / never streamed in) and pieces that failed
+    print(("[illenium-appearance] Thumbnail capture: %d images, %d pieces without an image, %d failed."):format(run.shots, #run.empty, run.failed))
+    for _, line in ipairs(run.empty) do
+        print("  no image: " .. line)
+    end
+    for _, line in ipairs(run.failedPieces) do
+        print("  failed: " .. line)
     end
 end
 

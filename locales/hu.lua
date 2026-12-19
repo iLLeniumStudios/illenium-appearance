@@ -971,7 +971,8 @@ Locales["hu"] = {
         title = "Thumbnails",
         command = {
             help = "Photograph every clothing piece for the menu thumbnails",
-            scope = "missing (default), all, male, female, component:<id> or prop:<id>"
+            scope = "missing (default), all, male, female, component:<id> or prop:<id>",
+            gender = "male or female: only that gender (optional, after a slot scope such as component:11)"
         },
         badScope = "Unknown scope: use missing, all, male, female, component:<id> or prop:<id>",
         running = "A capture is already running",

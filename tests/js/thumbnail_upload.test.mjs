@@ -82,6 +82,27 @@ describe("admit", () => {
         expect(Upload.admit(female.sessions, { method: "POST", path: query(garment(female.session.token)), headers: {} }, NOW)).toMatchObject({ error: "plan" });
     });
 
+    it("takes re-shots from farther away only with the baseline of their framing step, and reads the capture fields", () => {
+        const { sessions, session } = run("component:11");
+        const admit = (fields) => Upload.admit(sessions, { method: "POST", path: query(fields), headers: {} }, NOW);
+        expect(admit({ token: session.token, mode: "baseline", baselineKey: "male:component:11:none:z2" }).error).toBeUndefined();
+        expect(admit({ token: session.token, mode: "baseline", baselineKey: "male:component:11:none:zz" })).toMatchObject({ error: "plan" });
+        const reshot = admit(garment(session.token, { baselineKey: "male:component:11:none:z2", step: "2", attempt: "2", loaded: "0", neck: "0.21" }));
+        expect(reshot.error).toBeUndefined();
+        expect(reshot.shot).toMatchObject({ step: 2, attempt: 2, loaded: false, neck: 0.21, canvas: 0.8 });
+        expect(admit(garment(session.token, { baselineKey: "male:component:11:none:z2", step: "1" }))).toMatchObject({ error: "plan" });
+        expect(admit(garment(session.token, { step: "1" }))).toMatchObject({ error: "plan" });
+        expect(admit(garment(session.token)).shot).toMatchObject({ step: 0, attempt: 1, loaded: true, neck: undefined });
+    });
+
+    it("limits a slot scope to one gender when the command names it", () => {
+        const sessions = new Map();
+        const session = Upload.createSession(sessions, "7", { ...settings("component:11"), gender: "male" }, NOW);
+        expect([...session.plan.genders]).toEqual(["male"]);
+        const female = garment(session.token, { gender: "female", baselineKey: "female:component:11:none" });
+        expect(Upload.admit(sessions, { method: "POST", path: query(female), headers: {} }, NOW)).toMatchObject({ error: "plan" });
+    });
+
     it("refuses malformed shots, other routes and methods, and bodies declared too large", () => {
         const { sessions, session } = run();
         expect(Upload.admit(sessions, { method: "POST", path: query(garment(session.token, { drawable: "-1" })), headers: {} }, NOW)).toMatchObject({ status: 400 });

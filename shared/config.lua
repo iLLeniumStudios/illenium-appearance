@@ -40,8 +40,16 @@ Config.Thumbnails = { -- Clothing images in the menu (when the UI variant suppor
         routingBucket = 9000, -- Private routing bucket during the session (no other players or traffic); false keeps the player's
         maxPerSession = 20000, -- Shots one session may write
         -- Garments are cut out by difference matting: a frame without the piece against a frame with it. threshold: channel
-        -- difference that counts as the garment; open: px of specks and halos removed; feather: px of soft edge
-        matte = { threshold = 24, open = 1, feather = 1 },
+        -- difference that counts as the garment; open: px of specks and halos removed; feather: px of soft edge; minArea: a
+        -- piece covering at most this share of its slot's canvas counts as empty (shot again once after a longer wait, then
+        -- recorded without an image: the UI shows its number)
+        matte = { threshold = 24, open = 1, feather = 1, minArea = 0.002 },
+        -- A piece reaching the frame's border (long coats) is shot again with the camera `factor` times farther away, up to
+        -- `steps` times; its image keeps the slot's scale where it fits (the manifest notes a smaller scale)
+        reframe = { factor = 1.35, steps = 3 },
+        -- Pose of the stand-in, frozen at `time` (0-1) so every frame of a slot is identical outside the piece
+        pose = { dict = "mp_sleep", anim = "bind_pose_180", time = 0.0 },
+        rebaselineEvery = 40, -- Pieces after which the slot's frame without a piece is taken again (absorbs any drift)
         body = "hidden", -- Stand-in for garments: "hidden" (no body meshes, the inside of a garment shows) or "skin" (light-skinned body)
         skinTone = 0, -- Head blend skin of the stand-in where skin shows (hair / overlay shots, body = "skin"): pick a light one
         topArms = "none", -- Tops: "none" (no arms; sleeves show their inside) or "forced" (with the game's arms for the top)

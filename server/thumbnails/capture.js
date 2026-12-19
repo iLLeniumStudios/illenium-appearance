@@ -4,7 +4,10 @@
 //   POST /<resource>/thumbs/upload?token=…&mode=…&gender=…&kind=…&id=…&drawable=…&texture=…[&baselineKey&canvas&collection&localIndex]
 // (server/thumbnails/upload.js checks token, plan, size and type). Frames:
 //   mode "baseline": the slot's frame without the piece (same ped, pose, camera, light, arms), kept per key;
-//   mode "garment": a frame wearing the piece, difference-matted against its baseline, placed on the slot's canvas;
+//   mode "garment": a frame wearing the piece, difference-matted against its baseline, placed on the slot's canvas.
+//     A piece that shows nothing is answered { retry: "empty" } on its first attempt (the client waits longer and
+//     shoots again) and then recorded without an image ("empty" or "not_loaded"); a piece that reaches the frame's
+//     border is answered { retry: "edge" } (the client shoots it from farther away) until the last framing step;
 //   mode "ped": hair and head overlays, kept on the head (key colour removed).
 // Images go to thumbnails/<gender>/<kind>/<id>/<drawable>_<texture>.png and thumbnails/manifest.json lists them
 // (server/thumbnails/manifest.js), merged with earlier runs. Answers are JSON { ok, error? } with CORS for the NUI page.
@@ -73,8 +76,11 @@
         const session = findSession(src);
         if (!session) return;
         sessions.delete(session.token);
-        if (session.written > 0) writeManifest(session.settings.size);
-        console.log(`[illenium-appearance] Thumbnail capture by player ${src}: ${session.written} images written, ${session.failed} failed. Restart the resource so FiveM serves the new images.`);
+        if (session.written > 0 || session.empty.length > 0) writeManifest(session.settings.size);
+        console.log(`[illenium-appearance] Thumbnail capture by player ${src}: ${session.written} images written, ${session.empty.length} pieces without an image, ${session.failed} failed. Restart the resource so FiveM serves the new images.`);
+        if (session.empty.length > 0) {
+            console.log(`[illenium-appearance] Pieces recorded without an image (empty: the drawable shows nothing; not_loaded: it never streamed in):\n  ${session.empty.join("\n  ")}`);
+        }
     }
 
     on("illenium-appearance:thumbnails:sessionEnd", endSession);
@@ -95,20 +101,33 @@
         return image;
     }
 
-    function store(session, shot, output) {
-        const file = path.join(ROOT, Manifest.file(shot));
-        fs.mkdirSync(path.dirname(file), { recursive: true });
-        fs.writeFileSync(file, output);
-        Manifest.record(loadManifest(), shot);
-        session.seen.add(Upload.pieceKey(shot));
-        session.written++;
+    function noteWrite(session) {
         if (++session.sinceManifest >= MANIFEST_WRITE_EVERY) {
             session.sinceManifest = 0;
             writeManifest(session.settings.size);
         }
     }
 
-    // { status, ok, error? } for an admitted shot and its image
+    function store(session, shot, output, scale) {
+        const file = path.join(ROOT, Manifest.file(shot));
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, output);
+        Manifest.record(loadManifest(), shot, scale);
+        session.seen.add(Upload.pieceKey(shot));
+        session.written++;
+        noteWrite(session);
+    }
+
+    // A piece that shows nothing: no image (an earlier run's image of it is removed), listed in the manifest and summary
+    function storeEmpty(session, shot, reason) {
+        fs.rmSync(path.join(ROOT, Manifest.file(shot)), { force: true });
+        Manifest.recordEmpty(loadManifest(), shot, reason);
+        session.seen.add(Upload.pieceKey(shot));
+        session.empty.push(`${shot.gender} ${shot.kind} ${shot.id}/${shot.drawable}_${shot.texture} ${reason}`);
+        noteWrite(session);
+    }
+
+    // { status, error?, retry?, empty? } for an admitted shot and its image
     function processShot(session, shot, image, type) {
         if (type !== "png") return { status: 415, error: "png_only" };
         const { settings } = session;
@@ -121,20 +140,32 @@
             return { status: 200 };
         }
         if (session.seen.has(Upload.pieceKey(shot))) return { status: 409, error: "duplicate" };
-        let output;
         if (shot.mode === "garment") {
             const baseline = getBaseline(session, shot.baselineKey);
             if (!baseline) return { status: 409, error: "no_baseline" };
-            output = Image.processGarment(baseline, image, {
+            const maxSteps = settings.reframe.steps;
+            const result = Image.processGarment(baseline, image, {
                 size: settings.size,
-                canvas: shot.canvas >= 0.05 && shot.canvas <= 1 ? shot.canvas : 0.6,
+                canvas: shot.canvas ?? 0.6,
+                zoom: settings.reframe.factor ** Math.min(shot.step, maxSteps),
                 threshold: settings.threshold,
                 open: settings.open,
                 feather: settings.feather,
+                neck: shot.neck,
+                minArea: settings.minArea,
+                allowEdge: shot.step >= maxSteps,
             });
-        } else {
-            output = Image.processShot(image, { key: settings.keyColor, size: settings.size, tolerance: 90, softness: 60 });
+            if (result.status === "empty") {
+                if (shot.attempt < 2) return { status: 200, retry: "empty" };
+                const reason = shot.loaded ? "empty" : "not_loaded";
+                storeEmpty(session, shot, reason);
+                return { status: 200, empty: reason };
+            }
+            if (result.status === "edge") return { status: 200, retry: "edge" };
+            store(session, shot, result.png, result.scale);
+            return { status: 200 };
         }
+        const output = Image.processShot(image, { key: settings.keyColor, size: settings.size, tolerance: 90, softness: 60 });
         if (!output) return { status: 422, error: "empty" };
         store(session, shot, output);
         return { status: 200 };
@@ -143,9 +174,9 @@
     const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type, X-Illenium-Token" };
 
     SetHttpHandler((req, res) => {
-        const reply = (status, error) => {
+        const reply = (status, error, extra) => {
             res.writeHead(status, { ...CORS, "Content-Type": "application/json" });
-            res.send(JSON.stringify(error ? { ok: false, error } : { ok: true }));
+            res.send(JSON.stringify(error ? { ok: false, error } : { ok: true, ...extra }));
         };
         if (req.method === "OPTIONS") {
             res.writeHead(204, CORS);
@@ -168,7 +199,7 @@
                 result = { status: 500, error: "processing" };
             }
             if (result.error && shot.mode !== "baseline") session.failed++;
-            reply(result.status, result.error);
+            reply(result.status, result.error, result.retry ? { retry: result.retry } : result.empty ? { empty: result.empty } : undefined);
         }, "binary");
     });
 })();

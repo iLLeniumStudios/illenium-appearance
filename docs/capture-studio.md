@@ -37,8 +37,45 @@ baseline exceeds `matte.threshold`, removes specks and halos narrower than `matt
 by `matte.feather` px inward, and places the piece centred on the slot's canvas (`canvas`: share of the frame's shorter
 side; the same for every piece of a slot, so small and large pieces keep their real scale; a piece larger than the
 canvas grows it). Baselines are cached per session (as PNG, the last four decoded), so a slot costs one extra screenshot.
-The camera of a slot is computed once and reused, so baseline and pieces are pixel-aligned; the ped's tasks are cleared
-every frame and the clock is nearly stopped so the light does not drift.
+The camera of a slot is computed once and reused, so baseline and pieces are pixel-aligned, and the clock is nearly
+stopped so the light does not drift.
+
+**Front views.** The first capture showed the back of every garment: the camera stood on the side of the entity's
+forward vector, which is not where the stand-in's chest faced. The camera now takes the front from the skeleton (the
+clavicles, left to right, turned a quarter), so it faces the chest whatever the entity heading or the pose animation's
+root does; each slot's `angle` turns it from there. Front for masks, arms and gloves, legs, shoes (slightly turned),
+chains, undershirts, armour, decals, tops, glasses; bags and parachutes (5) from behind, where the bag is; hair and
+hats slightly turned; ears and wrists from the side.
+
+**A still stand-in.** Head and neck remnants came from frames that differed outside the garment. The stand-in now holds a
+pose frozen at one moment (`capture.pose`, default the game's `mp_sleep` / `bind_pose_180` arms-out pose at time 0 with
+animation speed 0) instead of having its tasks cleared every frame, with head, arm, leg and torso IK, ambient, gesture
+and viseme animations off, a neutral facial idle and no reactions. If something stops the pose, the draw thread starts
+it again at the same moment and every baseline is taken again. A slot's baseline is also taken again every
+`capture.rebaselineEvery` pieces (40) to absorb any drift left.
+
+**Remnant clean-up** (pieces worn below the head: components 3-11). Garment models carry some neck skin of their own and
+cast shadows on the head, so a little of the neck stays in the matte even with a still ped. Every such frame carries
+the neck's height on screen (`neck`, from the neck bone); above that line the server drops matte pixels the baseline
+explains: the colour of a baseline pixel up to 3 px away (within 40), or the skin's hue (measured on the baseline's head)
+at 0.35-1.6 times its brightness. Then every matte region lying entirely above the line, not joined to the piece below,
+is dropped (eyes, ears, specks). Hoods and high collars stay: they are joined to the piece. A skin-coloured collar above
+the neck line can lose pixels; the optional empty-head asset below avoids the clean-up's guesswork altogether.
+
+**Empty pieces.** A piece whose matte covers at most `matte.minArea` (0.2 %) of its slot's canvas shows nothing: the
+server answers `retry: "empty"`, the client shoots it once more after waiting up to 10 s for it to stream in and 1 s
+to settle, and if it is still empty the server records it without an image: `x["<texture>"] = "empty"` when the
+client saw it streamed in and valid (`HasPedPreloadVariationDataFinished`, `IsPedComponentVariationValid`, the drawable
+worn), `"not_loaded"` otherwise. An image of it from an earlier run is deleted. The UI shows the number for these;
+`missing` runs skip `empty` pieces and try `not_loaded` ones again. Both the client (F8) and the server console print the
+list at the end of the run for review (male top 15 is the bare torso: `empty` is right for it).
+
+**Pieces that leave the frame.** A piece whose matte reaches within 2 px of the frame's border (long coats at the
+bottom) is answered `retry: "edge"`: the client shoots it again with the camera `reframe.factor` (1.35) times farther
+away, with its own baseline (key suffix `:z<step>`), up to `reframe.steps` (3) times; at the last step it is kept as it
+is. The canvas shrinks by the same factor, so a piece that fits keeps the slot's standard scale; one bigger than the
+canvas grows it and the manifest notes its scale (`s`, below 1). Tops are framed for knee-length coats with a hood by
+default (`CAMERAS[11]`: 0.22 m below the chest, 1.95 m away, canvas 0.85), so only longer pieces need a second shot.
 
 What matting alone cannot do: where the garment is open (jacket fronts, sleeve ends, the inside of a hat) the body
 behind it is the same in both frames and is cut away, leaving holes; garments the colour of the skin lose those parts.
@@ -100,9 +137,13 @@ the client's latent event buffer and kicked the admin. Frames therefore go over 
 
 ## Manifest (version 2)
 
-`thumbnails/manifest.json`: `items[gender][kind][id][drawable] = { t = textures, k = "garment" | "ped", c, l }`, kinds
-`component`, `prop`, `overlay` (id = overlay index, drawable = style). Version 1 manifests (on-ped chroma shots) are
-ignored: run `/appearancethumbs all` once.
+`thumbnails/manifest.json`: `items[gender][kind][id][drawable] = { t = textures, k = "garment" | "ped", c, l, s, x }`,
+kinds `component`, `prop`, `overlay` (id = overlay index, drawable = style). `s`: the image's scale against its slot's
+standard (absent = 1); `x`: textures without an image, `{ "<texture>": "empty" | "not_loaded" }`. Version 1 manifests
+(on-ped chroma shots) are ignored: run `/appearancethumbs all` once.
+
+Re-running a scope overwrites its images: every scope but `missing` captures every piece again (an optional second
+argument limits a slot scope to one gender), e.g. `/appearancethumbs component:11 male` for the male tops.
 
 ## Item images (implemented)
 
@@ -148,7 +189,12 @@ Capture the same slots three ways and compare the item icons: `body = "hidden"` 
 
 - whether `-1` hides every body part on the current game build (greenscreener relies on it) and how tops, legs and shoes
   look without the body (open jackets, short sleeves, shoes from the side);
-- matte settings (`threshold`, `open`, `feather`) against idle sway at the head and garment edges, and dark garments;
+- matte settings (`threshold`, `open`, `feather`) at the garment edges and on dark garments;
+- that the camera now shows the front (clavicle-based facing) and that the frozen `capture.pose` holds the ped still
+  (`mp_sleep` / `bind_pose_180`: whether its arms-out pose suits tops; another pose can be set in the config);
+- the remnant clean-up on skin-coloured collars and the neck line (`neck`, from bone 39317) for tops, bags, legs;
+- that male tops 445-449, 452, 453 come out as images (they were stubs: probably not streamed in) or are listed as
+  `empty` / `not_loaded` in the run summary; that long coats (204, 187, 303, 212, 189, 185, 461) are re-shot whole;
 - the per-slot cameras and canvases (`CAMERAS` in `client/thumbstudio.lua`) for every slot, hair and overlays;
 - gloves with and without `Config.GloveArms` entries; watches and bracelets without arms;
 - speed: one baseline per slot, then one screenshot per piece (screenshot-basic and the upload dominate).

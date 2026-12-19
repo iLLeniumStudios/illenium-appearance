@@ -301,30 +301,37 @@
         return out;
     }
 
+    const maxDifference = (a, i, b, j) => Math.max(Math.abs(a[i] - b[j]), Math.abs(a[i + 1] - b[j + 1]), Math.abs(a[i + 2] - b[j + 2]));
+
     /**
-     * Difference matting: the pixels of `shot` (wearing the piece) that differ from `baseline` (same ped, pose, camera
-     * and light without it) by more than `threshold` (largest channel difference) stay, the rest becomes transparent.
-     * An opening of `open` px removes specks and thin halos (shadow and lighting noise, idle sway at edges), and a
-     * `feather` px blur softens the edge. Returns a new RGBA image with the shot's colours.
+     * The 0/1 mask of the pixels of `shot` (wearing the piece) that differ from `baseline` (same ped, pose, camera and
+     * light without it) by more than `threshold` (largest channel difference), after an opening of `open` px that
+     * removes specks and thin halos (shadow and lighting noise, edge flicker).
      */
-    function matteDifference(baseline, shot, { threshold = 24, open = 1, feather = 1 } = {}) {
+    function differenceMask(baseline, shot, threshold = 24, open = 1) {
         const { width, height } = shot;
         if (baseline.width !== width || baseline.height !== height) {
             throw new Error(`baseline is ${baseline.width}x${baseline.height}, shot is ${width}x${height}`);
         }
-        let mask = new Uint8Array(width * height);
+        const mask = new Uint8Array(width * height);
         const a = baseline.data;
         const b = shot.data;
         for (let p = 0, i = 0; p < mask.length; p++, i += 4) {
-            const difference = Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2]));
-            mask[p] = difference > threshold ? 1 : 0;
+            mask[p] = maxDifference(a, i, b, i) > threshold ? 1 : 0;
         }
-        mask = morph(morph(mask, width, height, open, true), width, height, open, false);
+        return morph(morph(mask, width, height, open, true), width, height, open, false);
+    }
+
+    /** RGBA image of `shot`'s colours where `mask` is set, with a `feather` px soft edge (inward only) */
+    function composeMatte(mask, shot, feather = 1) {
+        const { width, height } = shot;
+        const b = shot.data;
         const out = new Uint8Array(b.length);
         for (let y = 0; y < height; y++) {
             for (let x = 0; x < width; x++) {
                 const p = y * width + x;
-                let alpha = mask[p];
+                if (!mask[p]) continue;
+                let alpha = 1;
                 if (feather > 0) {
                     let sum = 0;
                     let count = 0;
@@ -336,8 +343,7 @@
                             if (sx >= 0 && sy >= 0 && sx < width && sy < height) sum += mask[sy * width + sx];
                         }
                     }
-                    // Feather only inward: pixels outside the mask stay transparent
-                    alpha = mask[p] ? sum / count : 0;
+                    alpha = sum / count;
                 }
                 const i = p * 4;
                 out[i] = b[i];
@@ -349,28 +355,158 @@
         return { width, height, data: out };
     }
 
+    /** Difference matting (`differenceMask`, then `composeMatte`): a new RGBA image with the shot's colours */
+    function matteDifference(baseline, shot, { threshold = 24, open = 1, feather = 1 } = {}) {
+        return composeMatte(differenceMask(baseline, shot, threshold, open), shot, feather);
+    }
+
     /**
-     * The square region of the output canvas for a slot: centred on the visible pixels, `canvas` (fraction of the
-     * frame's shorter side) wide, so every piece of a slot keeps the same scale; grown only when the piece is bigger.
+     * Clean-up of what the head and neck leave in the mask of a piece worn below them (tops, legs, bags, ...), only in
+     * the rows above `zoneBottom` (the neck on screen). There a masked pixel is dropped when the baseline explains it:
+     *   - its colour is within `tolerance` of a baseline pixel up to `radius` px away (the head moved a little), or
+     *   - it has the skin's hue (within `chroma`; the skin is measured on the baseline's non-backdrop pixels of the zone)
+     *     at 0.35-1.6 times the skin's brightness (neck skin that belongs to the garment's model, shadows on the head);
+     * then every masked region lying entirely in the zone (not joined to the piece below it) is dropped.
+     * Changes `mask` in place and returns it.
      */
-    function slotSquare(image, canvas) {
+    function removeRemnants(mask, baseline, shot, { zoneBottom, radius = 3, tolerance = 40, chroma = 0.045 } = {}) {
+        const { width, height } = shot;
+        const bottom = Math.max(0, Math.min(height, Math.round(zoneBottom ?? 0)));
+        if (bottom === 0) return mask;
+        const a = baseline.data;
+        const b = shot.data;
+        // Skin model: the baseline's pixels in the zone that differ from the backdrop (its corner pixel)
+        let skinR = 0;
+        let skinG = 0;
+        let skinLuma = 0;
+        let skinCount = 0;
+        for (let p = 0, end = bottom * width; p < end; p++) {
+            const i = p * 4;
+            if (maxDifference(a, i, a, 0) <= 24) continue;
+            const sum = a[i] + a[i + 1] + a[i + 2] || 1;
+            skinR += a[i] / sum;
+            skinG += a[i + 1] / sum;
+            skinLuma += sum;
+            skinCount++;
+        }
+        const hasSkin = skinCount >= 16;
+        if (hasSkin) {
+            skinR /= skinCount;
+            skinG /= skinCount;
+            skinLuma /= skinCount;
+        }
+        const explained = (x, y) => {
+            const i = (y * width + x) * 4;
+            if (hasSkin) {
+                const sum = b[i] + b[i + 1] + b[i + 2] || 1;
+                const luma = sum / skinLuma;
+                if (Math.abs(b[i] / sum - skinR) + Math.abs(b[i + 1] / sum - skinG) <= chroma && luma >= 0.35 && luma <= 1.6) return true;
+            }
+            for (let sy = Math.max(0, y - radius); sy <= Math.min(height - 1, y + radius); sy++) {
+                for (let sx = Math.max(0, x - radius); sx <= Math.min(width - 1, x + radius); sx++) {
+                    if (maxDifference(b, i, a, (sy * width + sx) * 4) <= tolerance) return true;
+                }
+            }
+            return false;
+        };
+        for (let y = 0; y < bottom; y++) {
+            for (let x = 0; x < width; x++) {
+                if (mask[y * width + x] && explained(x, y)) mask[y * width + x] = 0;
+            }
+        }
+        // Regions of the zone not joined to the piece below the zone (8-connected)
+        const visited = new Uint8Array(bottom * width);
+        const stack = [];
+        const region = [];
+        for (let start = 0; start < bottom * width; start++) {
+            if (!mask[start] || visited[start]) continue;
+            let anchored = false;
+            region.length = 0;
+            stack.push(start);
+            visited[start] = 1;
+            while (stack.length) {
+                const p = stack.pop();
+                region.push(p);
+                const x = p % width;
+                const y = (p - x) / width;
+                for (let dy = -1; dy <= 1; dy++) {
+                    const ny = y + dy;
+                    if (ny < 0 || ny >= height) continue;
+                    for (let dx = -1; dx <= 1; dx++) {
+                        const nx = x + dx;
+                        if (nx < 0 || nx >= width) continue;
+                        const q = ny * width + nx;
+                        if (!mask[q]) continue;
+                        if (ny >= bottom) {
+                            anchored = true;
+                        } else if (!visited[q]) {
+                            visited[q] = 1;
+                            stack.push(q);
+                        }
+                    }
+                }
+            }
+            if (!anchored) for (const p of region) mask[p] = 0;
+        }
+        return mask;
+    }
+
+    function countMask(mask) {
+        let count = 0;
+        for (let p = 0; p < mask.length; p++) count += mask[p];
+        return count;
+    }
+
+    /** Whether the mask reaches within `margin` px of the frame's border: the piece may go on outside the frame */
+    function touchesBorder(mask, width, height, margin = 2) {
+        const m = Math.max(1, margin);
+        for (let y = 0; y < height; y++) {
+            const row = y * width;
+            if (y < m || y >= height - m) {
+                for (let x = 0; x < width; x++) if (mask[row + x]) return true;
+                continue;
+            }
+            for (let x = 0; x < m; x++) if (mask[row + x] || mask[row + width - 1 - x]) return true;
+        }
+        return false;
+    }
+
+    /**
+     * The square region of the output canvas for a slot: centred on the visible pixels, `side` px wide, so every piece
+     * of a slot keeps the same scale; grown only when the piece is bigger.
+     */
+    function slotSquare(image, side) {
         const region = visibleSquare(image);
         if (!region) return null;
-        const side = Math.round(Math.max(0.05, Math.min(1, canvas)) * Math.min(image.width, image.height));
         if (region.side >= side) return region;
         return { x: Math.round(region.centerX - side / 2), y: Math.round(region.centerY - side / 2), side };
     }
 
     /**
      * A garment: difference matte of `shot` (PNG buffer) against the decoded `baseline`, placed on the slot's canvas and
-     * resampled to size x size.
-     * @returns {Buffer|null} null when the piece left no visible difference
+     * resampled to size x size. Options:
+     *   canvas: the slot's canvas as a share of the frame's shorter side at the standard framing (0.05-2);
+     *   zoom: how much farther the camera stood than at the standard framing (re-shoot of a piece that left the frame);
+     *     the canvas shrinks by it, so the piece keeps the standard scale where it fits;
+     *   neck: the neck's height on screen (0-1 from the top) for pieces worn below the head (removeRemnants);
+     *   minArea: at or below this share of the standard canvas the piece counts as empty;
+     *   allowEdge: keep a piece that touches the frame's border (else answer "edge": shoot it from farther away).
+     * @returns {{ status: "ok", png: Buffer, scale: number, edge: boolean } | { status: "empty", area: number } | { status: "edge" }}
+     *   scale: the image's scale against the slot's standard (1; smaller when the piece needed a bigger canvas)
      */
-    function processGarment(baseline, png, { size, canvas = 0.6, threshold, open, feather }) {
-        const image = matteDifference(baseline, decodePng(png), { threshold, open, feather });
-        const region = slotSquare(image, canvas);
-        if (!region) return null;
-        return encodePng(resampleSquare(image, region, size));
+    function processGarment(baseline, png, { size, canvas = 0.6, zoom = 1, threshold, open, feather, neck, minArea = 0.002, allowEdge = true, edgeMargin = 2 }) {
+        const shot = decodePng(png);
+        const { width, height } = shot;
+        const mask = differenceMask(baseline, shot, threshold, open);
+        if (neck > 0 && neck < 1) removeRemnants(mask, baseline, shot, { zoneBottom: neck * height });
+        const side = Math.max(8, Math.round((Math.max(0.05, Math.min(2, canvas)) * Math.min(width, height)) / Math.max(1, zoom)));
+        const area = countMask(mask) / (side * side);
+        if (area <= minArea) return { status: "empty", area };
+        const edge = touchesBorder(mask, width, height, edgeMargin);
+        if (edge && !allowEdge) return { status: "edge" };
+        const image = composeMatte(mask, shot, feather);
+        const region = slotSquare(image, side);
+        return { status: "ok", png: encodePng(resampleSquare(image, region, size)), scale: Math.min(1, side / region.side), edge };
     }
 
     /** The bytes of a `data:image/png;base64,...` URI, or null */
@@ -387,7 +523,11 @@
         visibleSquare,
         resampleSquare,
         processShot,
+        differenceMask,
+        composeMatte,
         matteDifference,
+        removeRemnants,
+        touchesBorder,
         slotSquare,
         processGarment,
         fromDataUri,

@@ -3,11 +3,14 @@
 --   thumbnails/<gender>/<kind>/<id>/<drawable>_<texture>.png
 -- and thumbnails/manifest.json:
 --   { version = 2, format = "png", size, updated, items = { [gender] = { [kind] = { ["<id>"] = { ["<drawable>"] =
---     { t = { textures }, k = "garment" | "ped", c = collection, l = index inside it } } } } } }
+--     { t = { textures }, k = "garment" | "ped", c = collection, l = index inside it, s = scale, x = { ["<texture>"] =
+--       "empty" | "not_loaded" } } } } } } }
 -- kind: "component" / "prop" (hair is component 2) or "overlay" (head overlay index, drawable = style). k "garment": the
 -- piece alone (item icons, shop tiles); "ped": shown on the head (hair, overlays; barber and creator grids).
 -- Drawable numbers are the global indices on the capturing client; c / l (addon and DLC pieces) let other clients find the
--- image of a piece after addon packs shifted the global indices. Pure: decoding, indexing and lookups
+-- image of a piece after addon packs shifted the global indices. s: the image's scale against its slot's standard when
+-- the piece needed a bigger canvas (absent = 1). x: textures captured without an image (the drawable shows nothing, or it
+-- never streamed in): the UI shows the number. Pure: decoding, indexing and lookups
 -- (server/thumbnails/manifest.js writes the same format).
 Thumbnails = {}
 
@@ -41,7 +44,8 @@ local function toNumberSet(list)
 end
 
 ---Lookup tables of one gender: { [kind] = { [id] = { drawables = { [drawable] = entry }, collections = { [name] = {
----[localIndex] = entry } } } } } with entry = { drawable, textures = sorted list, hasTexture = set, collection, localIndex }
+---[localIndex] = entry } } } } } with entry = { drawable, textures = sorted list, hasTexture = set, mode, scale,
+---empty = { [texture] = "empty" | "not_loaded" }, collection, localIndex }
 function Thumbnails.Index(manifest, gender)
     local index = { component = {}, prop = {}, overlay = {} }
     local byKind = type(manifest) == "table" and type(manifest.items) == "table" and manifest.items[gender]
@@ -55,7 +59,18 @@ function Thumbnails.Index(manifest, gender)
                         local drawable = tonumber(drawableKey)
                         if drawable and type(data) == "table" then
                             local hasTexture, textures = toNumberSet(data.t)
-                            local entry = { drawable = drawable, textures = textures, hasTexture = hasTexture, mode = data.k == "ped" and "ped" or "garment" }
+                            local empty = {}
+                            for textureKey, reason in pairs(type(data.x) == "table" and data.x or {}) do
+                                local texture = tonumber(textureKey)
+                                if texture and (reason == "empty" or reason == "not_loaded") then
+                                    empty[texture] = reason
+                                end
+                            end
+                            local scale = tonumber(data.s)
+                            local entry = {
+                                drawable = drawable, textures = textures, hasTexture = hasTexture, mode = data.k == "ped" and "ped" or "garment",
+                                scale = scale and scale > 0 and scale < 1 and scale or 1, empty = empty
+                            }
                             if type(data.c) == "string" and tonumber(data.l) then
                                 entry.collection, entry.localIndex = data.c, tonumber(data.l)
                                 slot.collections[data.c] = slot.collections[data.c] or {}

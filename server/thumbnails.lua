@@ -36,7 +36,10 @@ end
 if capture.command then
     lib.addCommand(capture.command, {
         help = _L("thumbnails.command.help"),
-        params = { { name = "scope", type = "string", help = _L("thumbnails.command.scope"), optional = true } },
+        params = {
+            { name = "scope", type = "string", help = _L("thumbnails.command.scope"), optional = true },
+            { name = "gender", type = "string", help = _L("thumbnails.command.gender"), optional = true }
+        },
         restricted = true
     }, function(source, args)
         if source <= 0 then
@@ -44,6 +47,10 @@ if capture.command then
             return
         end
         local scope = parseScope(args.scope)
+        local gender = args.gender
+        if gender ~= nil and gender ~= "male" and gender ~= "female" then
+            scope = nil
+        end
         if not scope then
             lib.notify(source, { title = _L("thumbnails.title"), description = _L("thumbnails.badScope"), type = "error", position = Config.NotifyOptions.position })
             return
@@ -57,8 +64,14 @@ if capture.command then
             return
         end
         local keyColor = capture.keyColor
+        local reframe = type(capture.reframe) == "table" and capture.reframe or {}
+        reframe = {
+            factor = math.max(1.1, math.min(2.0, tonumber(reframe.factor) or 1.35)),
+            steps = math.max(0, math.min(5, math.floor(tonumber(reframe.steps) or 3)))
+        }
         local token = exports[GetCurrentResourceName()]:createThumbnailSession(source, {
             scope = scope,
+            gender = gender,
             overlays = capture.overlays == true,
             size = math.max(64, math.min(1024, math.floor(tonumber(capture.size) or 256))),
             keyColor = { keyColor[1], keyColor[2], keyColor[3] },
@@ -66,7 +79,9 @@ if capture.command then
             maxUploadBytes = math.floor((tonumber(capture.maxUploadMB) or 48) * 1024 * 1024),
             threshold = capture.matte.threshold,
             open = capture.matte.open,
-            feather = capture.matte.feather
+            feather = capture.matte.feather,
+            minArea = tonumber(capture.matte.minArea) or 0.002,
+            reframe = reframe
         })
         local session = { token = token }
         if capture.routingBucket then
@@ -77,6 +92,8 @@ if capture.command then
         TriggerClientEvent("illenium-appearance:client:thumbnailStudio", source, {
             token = token,
             scope = scope,
+            gender = gender,
+            reframe = reframe,
             perTexture = capture.perTexture == true,
             keyColor = { keyColor[1], keyColor[2], keyColor[3] },
             -- nil: the client posts to http://<the server it is connected to>/<resource>/thumbs/upload

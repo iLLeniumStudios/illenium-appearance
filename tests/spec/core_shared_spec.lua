@@ -61,6 +61,8 @@ describe("Thumbnails", function()
                     ["11"] = {
                         ["5"] = { t = { 0, 2 }, k = "garment" },
                         ["400"] = { t = { 0 }, k = "garment", c = "addon_tops", l = 3 },
+                        ["15"] = { t = {}, k = "garment", x = { ["0"] = "empty", ["1"] = "not_loaded" } },
+                        ["204"] = { t = { 0 }, k = "garment", s = 0.74 },
                     },
                     ["2"] = { ["7"] = { t = { 0 }, k = "ped" } },
                 },
@@ -83,6 +85,15 @@ describe("Thumbnails", function()
         assert.are.equal(2, env.Thumbnails.Texture(entry, 2))
         assert.are.equal(0, env.Thumbnails.Texture(entry, 1))
         assert.are.equal("thumbnails/male/component/11/5_2.png", env.Thumbnails.Path("male", "component", 11, 5, 2))
+    end)
+
+    it("know pieces captured without an image and the scale of pieces that needed a bigger canvas", function()
+        local empty = env.Thumbnails.Find(index, "component", 11, 15)
+        assert.is_nil((env.Thumbnails.Texture(empty, 0)))
+        assert.are.equal("empty", empty.empty[0])
+        assert.are.equal("not_loaded", empty.empty[1])
+        assert.are.equal(0.74, env.Thumbnails.Find(index, "component", 11, 204).scale)
+        assert.are.equal(1, env.Thumbnails.Find(index, "component", 11, 5).scale)
     end)
 
     it("ignore manifests of another version", function()

@@ -16,6 +16,7 @@ All notable changes to illenium-appearance are documented here. The format follo
 
 - Clothing items show their garment image in ox_inventory (`metadata.imageurl`, `Config.ClothingItems.itemImages`);
   pieces without an image keep the item's icon.
+- `/appearancethumbs <slot scope> <male|female>` limits a slot scope to one gender.
 
 ### Fixed
 
@@ -23,6 +24,17 @@ All notable changes to illenium-appearance are documented here. The format follo
   server (screenshot-basic upload, run token, plan and size checks) instead of latent net events, with at most
   `capture.uploadsInFlight` uploads at once, one retry and a clear stop on repeated failures. The server's HTTP port must
   be reachable from the admin's PC (or set `Config.Thumbnails.capture.uploadUrl`).
+- Captured garments show their front (the camera finds the chest from the skeleton); bags and parachutes stay seen from
+  behind.
+- Head and neck remnants above captured garments: the stand-in holds a frozen pose (`capture.pose`) without IK, idle or
+  facial animations, baselines are taken again every `capture.rebaselineEvery` pieces, and the server cleans what the
+  head and neck still leave above the neck line.
+- Pieces that show nothing (bare torso, drawables that did not stream in) are shot once more after a longer wait and then
+  recorded without an image (`x` in the manifest: `empty` or `not_loaded`) instead of a neck stub; the run ends with a
+  list of them.
+- Long garments are no longer cut off: a piece reaching the frame's border is shot again from farther away
+  (`capture.reframe`) and keeps the slot's scale where it fits (`s` in the manifest otherwise); tops are framed for
+  knee-length coats.
 
 ## [7.0.0-beta.1]
 
