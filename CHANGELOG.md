@@ -5,6 +5,8 @@ All notable changes to illenium-appearance are documented here. The format follo
 
 ## [Unreleased]
 
+## [6.0.1] - 2026-12-19
+
 ### Fixed
 
 - Hair fades matched to the game's own barber data: male Short Brushed, Spikey, Caesar and Chopped (base and
@@ -118,6 +120,7 @@ xxcodplayer3xx-hue and Epixx1337/qbx_appearance. Game data from DurtyFree/gta-v-
 
 See the [v5.7.0 release](https://github.com/iLLeniumStudios/illenium-appearance/releases/tag/v5.7.0).
 
-[Unreleased]: https://github.com/iLLeniumStudios/illenium-appearance/compare/v6.0.0...HEAD
+[Unreleased]: https://github.com/iLLeniumStudios/illenium-appearance/compare/v6.0.1...HEAD
+[6.0.1]: https://github.com/iLLeniumStudios/illenium-appearance/compare/v6.0.0...v6.0.1
 [6.0.0]: https://github.com/iLLeniumStudios/illenium-appearance/compare/v5.7.0...v6.0.0
 [5.7.0]: https://github.com/iLLeniumStudios/illenium-appearance/releases/tag/v5.7.0
