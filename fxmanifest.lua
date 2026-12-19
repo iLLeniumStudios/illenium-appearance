@@ -8,6 +8,46 @@ version "6.0.1"
 
 lua54 "yes"
 
+-- Shared first: client and server scripts use Config, ArmsData, Layering, ox_lib (lib) at load time
+shared_scripts {
+  "shared/config.lua",
+  "shared/defaults.lua",
+  "shared/pricing.lua",
+  "shared/glovearms.lua",
+  "shared/armsdata.lua",
+  "shared/drafts.lua",
+  "shared/thumbnails.lua",
+  "shared/blacklist.lua",
+  "shared/whitelist.lua",
+  "shared/peds.lua",
+  "shared/tattoos.lua",
+  "shared/theme.lua",
+  "shared/framework/framework.lua",
+  "shared/framework/esx/util.lua",
+  "locales/locales.lua",
+  "locales/ar.lua",
+  "locales/bg.lua",
+  "locales/cs.lua",
+  "locales/de.lua",
+  "locales/en.lua",
+  "locales/es-ES.lua",
+  "locales/fr.lua",
+  "locales/hu.lua",
+  "locales/it.lua",
+  "locales/ja.lua",
+  "locales/nl.lua",
+  "locales/pt.lua",
+  "locales/pt-BR.lua",
+  "locales/ro-RO.lua",
+  "locales/id.lua",
+  "locales/zh-CN.lua",
+  "locales/zh-TW.lua",
+  "locales/pl.lua",
+  "locales/he.lua",
+  "locales/tr.lua",
+  "@ox_lib/init.lua"
+}
+
 client_scripts {
   "game/constants.lua",
   "game/util.lua",
@@ -97,46 +137,6 @@ server_scripts {
   "server/exports.lua",
   "server/framework/esx/compatibility.lua"
 }
-
-shared_scripts {
-  "shared/config.lua",
-  "shared/defaults.lua",
-  "shared/pricing.lua",
-  "shared/glovearms.lua",
-  "shared/armsdata.lua",
-  "shared/drafts.lua",
-  "shared/thumbnails.lua",
-  "shared/blacklist.lua",
-  "shared/whitelist.lua",
-  "shared/peds.lua",
-  "shared/tattoos.lua",
-  "shared/theme.lua",
-  "shared/framework/framework.lua",
-  "shared/framework/esx/util.lua",
-  "locales/locales.lua",
-  "locales/ar.lua",
-  "locales/bg.lua",
-  "locales/cs.lua",
-  "locales/de.lua",
-  "locales/en.lua",
-  "locales/es-ES.lua",
-  "locales/fr.lua",
-  "locales/hu.lua",
-  "locales/it.lua",
-  "locales/ja.lua",
-  "locales/nl.lua",
-  "locales/pt.lua",
-  "locales/pt-BR.lua",
-  "locales/ro-RO.lua",
-  "locales/id.lua",
-  "locales/zh-CN.lua",
-  "locales/zh-TW.lua",
-  "locales/pl.lua",
-  "locales/he.lua",
-  "locales/tr.lua",
-  "@ox_lib/init.lua"
-}
-
 files {
   -- The UI loader (web/dist/index.html) and every UI variant in web/dist/<variant>/ (Config.UI); one broad pattern, as a
   -- pattern matching no file prints a "could not find file" warning on every start
