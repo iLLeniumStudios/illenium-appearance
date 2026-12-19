@@ -982,6 +982,7 @@ Locales["pl"] = {
         badScope = "Unknown scope: use missing, all, male, female, component:<id> or prop:<id>",
         running = "A capture is already running",
         noScreenshot = "screenshot-basic is not started",
+        noPanel = "This UI has no capture studio panel: update the UI, or use /appearancethumbs",
         failedUploads = "Stopped after %d images: the uploads keep failing (%s). Check that the server's HTTP port is reachable or set Config.Thumbnails.capture.uploadUrl.",
         armsProgress = "Fitting arms: %s top %d (%d / %d) - X to stop",
         glovesProgress = "Glove table: %s arms %d / %d - X to stop",

@@ -1,9 +1,94 @@
-# Capture studio: garment-only thumbnails
+# Capture studio
 
-How `/appearancethumbs` makes images of clothing that show the garment alone (inventory item icons, shop tiles), and of
-hair and barber overlays on the head (barber and creator grids). Code: `client/thumbstudio.lua`,
-`server/thumbnails.lua`, `server/thumbnails/{image,manifest,capture}.js`, `shared/thumbnails.lua`. Settings:
-`Config.Thumbnails.capture`.
+The capture studio photographs clothing on a frozen stand-in and derives data from the frames:
+
+- **thumbnails** that show the garment alone (inventory item icons, shop tiles), and hair and barber overlays on the head
+  (barber and creator grids);
+- **arm fits** for tops without GTA's forced-component data (addon packs);
+- the **glove table** (`Config.GloveArms`: one arms drawable per glove style and arm shape);
+- **layering**: whether a top hides the undershirt, and which undershirts clip through it.
+
+Code: `client/thumbstudio.lua` (studio, uploads, thumbnails step), `client/studio.lua` (panel, arms / gloves / layering
+steps, review), `server/thumbnails.lua` (commands, sessions, data files, panel callbacks),
+`server/thumbnails/{image,manifest,upload,arms,capture}.js`, `shared/{thumbnails,armsdata,layering}.lua`. Settings:
+`Config.Thumbnails.capture`, `Config.Thumbnails.studio`, `Config.Layering`.
+
+## Running it
+
+`/appearancestudio` (ace `command.<Config.Thumbnails.studio.command>`) opens the staff panel:
+
+- **Run**: scope (`all`, `missing`, a slot such as `component:11`, `male` / `female`, with an optional gender), steps
+  (thumbnails, arms, gloves, layering; all by default), progress per slot, pause, resume, stop.
+- **Review**: one queue of everything a step was unsure of: arm fits below `studio.armsAccept` (the suggestion is
+  pre-selected on a live close-up of the shoulders; arrow keys step the arms drawable / texture, Enter accepts), glove
+  drawables below `studio.glovesReviewBelow` (join the suggested style, another one, a new one, or "not a glove"), tops
+  whose layering is unsure, and pieces recorded without an image (confirm "it shows nothing", or capture them again).
+  Thumbnails show beside the items.
+- **Results**: images, empty and not-loaded pieces per slot, enlarged and reduced images, arms / gloves / layering
+  counts, the last run's summary; capture the failures again; reprocess the existing images (no new frames).
+
+`/appearancethumbs <scope> [gender]` starts the thumbnails step alone (console or scripted use). A run's steps go in
+the order thumbnails → arms → gloves → layering. The data steps' results are written to `data/autoarms.json`,
+`data/glovearms.json` and `data/layering.json` (formats in `shared/armsdata.lua` and `shared/layering.lua`), merged over
+the config at start and sent to every client whenever they change. Staff decisions are never replaced by a later
+automatic run.
+
+### Arms step
+
+For every top GTA has no forced arms for (and no staff fit or config override; scope `missing`: no fit at all), three
+kinds of frames at a front close-up of the shoulders (body hidden, head kept): the stand-in without top and arms, the top
+without arms, and the top with every candidate arms drawable (`studio.armsCandidates`, else the bare shapes the glove
+step found, else 0-15). `server/thumbnails/arms.js scoreArms` compares them (as shares of the top's area): `clip`
+(pixels of the top the arms changed: skin through the fabric), `floating` (arm parts joined neither to the top nor the
+head), `gaps` (backdrop inside the top's outline per row: an open top without the torso behind it) and `seam` (arm
+pixels at the top's edge). score = 3 clip + 2 floating + gaps + 0.5 seam; the lowest wins. `ArmsData.Pick` gives the
+confidence: how clearly the best beats the runner-up, halved at a `clip + floating` score of 0.02. Fits of addon tops
+are stored with the collection of the top and of the arms and found by collection, so they survive packs shifting
+drawable numbers. Auto arms (`Config.AutoArms`) uses them first.
+
+### Gloves step
+
+Every arms drawable is photographed alone (texture 0) against the stand-in without arms. `groupGloves`: a drawable whose
+pixels are all of the skin's hue (measured on the head) is a **bare shape**; any other is a glove on the bare shape it
+overlaps most (IoU ≥ 0.75). The glove is what differs from that shape; drawables are grouped into styles by the glove's
+mean colour, coverage and height, at most one drawable per shape and style. Confidence: the shape's margin over the
+runner-up and the distance to the style; below `glovesReviewBelow` a drawable goes to review. Generated styles are named
+"Gloves N" (rename them in `data/glovearms.json`); the thumbnails of gloves are matted against their bare shape once the
+table exists.
+
+### Layering step
+
+Seeded from GTA's shop data: a top that forces an undershirt is `closed` when it forces the `none` undershirt, else
+`open` with that undershirt. Every other top is photographed without undershirt and over the two probe undershirts
+(`Config.Layering.probes`, contrasting colours): where the probes differ, the undershirt shows. Below `closedBelow` of
+the top's area the top is `closed`; above it `open`, and the top is tried with every undershirt of
+`Config.Layering.families`: one whose pixels change the top outside its opening (the probe area grown by 2 px) by more
+than `clipAbove` is recorded in `clipsWith`. Results below `Config.Layering.accept` go to review. What the wear rules
+do with the data: README "Clothing items".
+
+### Safety
+
+- The staff member's ped is never moved: it stays hidden, frozen and invincible where it stood (a vehicle it sits in is
+  frozen too) and only the game's streaming focus goes to the studio (`SetFocusPosAndVel`). Frameworks save the ped's
+  position, so a crash or shutdown mid-run cannot persist the studio spot. The server also keeps the spot (KVP
+  `studio:origin:<character>`) while a run lasts; a character that loads at the studio spot (saved by an earlier
+  version) is put back there, else at `studio.safeSpawn`, and leaves the capture bucket.
+- A frame not answered within `capture.pieceTimeout` (15 s) fails as `timeout` and the run moves on; five failures in a
+  row stop it. X (or the panel's stop) works during every wait.
+- A resource stop mid-run gives every staff member their routing bucket back; the client restores camera, focus, ped
+  and HUD.
+
+### Post-processing
+
+- **Head pieces** (masks, hats, glasses, ears): small regions the baseline explains (eyes and face beside a headset,
+  blinks) are dropped (`removeIslands`); parts of the piece (earrings, lenses) are not skin and stay.
+- **Tiny pieces** (badges, pins) spanning less than `matte.minExtent` (0.4) of the canvas are enlarged to it; the
+  manifest notes the scale (`s` above 1).
+- **"Nothing worn"** (drawable 0 of masks, bags, chains, armour, decals) is never photographed; images earlier versions
+  made of it are removed and recorded empty after every run and by the panel's reprocess (export `reprocessThumbnails`).
+- **Decals** (component 10) are left out of broad scopes (`capture.skip`): jobs apply them, they are no items.
+- Enlarging, the eye clean-up and the reframing need new frames: capture the slot again (`/appearancethumbs
+  component:7` for chains, `component:1` for masks, ...); a scope other than `missing` overwrites.
 
 ## Prior art: fivem-greenscreener (studied, nothing copied)
 
@@ -139,8 +224,9 @@ the client's latent event buffer and kicked the admin. Frames therefore go over 
 
 `thumbnails/manifest.json`: `items[gender][kind][id][drawable] = { t = textures, k = "garment" | "ped", c, l, s, x }`,
 kinds `component`, `prop`, `overlay` (id = overlay index, drawable = style). `s`: the image's scale against its slot's
-standard (absent = 1); `x`: textures without an image, `{ "<texture>": "empty" | "not_loaded" }`. Version 1 manifests
-(on-ped chroma shots) are ignored: run `/appearancethumbs all` once.
+standard (absent = 1; below 1: a bigger canvas, long coats; above 1: enlarged, tiny pieces); `x`: textures without an
+image, `{ "<texture>": "empty" | "not_loaded" | "confirmed" }` (confirmed: staff checked it shows nothing). Version 1
+manifests (on-ped chroma shots) are ignored: run `/appearancethumbs all` once.
 
 Re-running a scope overwrites its images: every scope but `missing` captures every piece again (an optional second
 argument limits a slot scope to one gender), e.g. `/appearancethumbs component:11 male` for the male tops.
@@ -200,3 +286,14 @@ Capture the same slots three ways and compare the item icons: `body = "hidden"` 
 - speed: one baseline per slot, then one screenshot per piece (screenshot-basic and the upload dominate).
 - uploads: that the NUI page posts to the server's `http://` endpoint (no CORS or mixed-content block) and that
   `CAPTURE_FRAMES` (3 frames) is enough for screenshot-basic to grab the frame before the next piece is put on.
+- that the stand-in renders and streams its clothes with only the streaming focus at the studio (the player ped stays
+  far away), and that a character saved at the studio spot is put back on load;
+- arms step: the shoulder close-up (`ARMS_VIEW` in `client/studio.lua`), the candidate list (0-15 may not be the bare
+  arms of every build), and whether the chosen fits match what players expect on addon tops;
+- gloves step: whether the bare-shape test (skin hue) holds for every bare arms drawable and how many drawables land
+  in review;
+- layering: the probe undershirts (`Config.Layering.probes`, default drawable 0 textures 0 / 1: their colours must
+  differ clearly), `closedBelow` / `clipAbove`, and the undershirt families (`Config.Layering.families` ships empty:
+  without them no clipping pairs are found); in play, that a closed top hides the undershirt, taking the top off brings
+  it back, and saves keep it;
+- head pieces after a slot re-run: no floating eyes beside headsets, earrings kept; chains' badges and pins enlarged.

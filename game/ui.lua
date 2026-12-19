@@ -28,6 +28,8 @@ local SERVER_FEATURES = {
     outfitManagement = function() return Config.OutfitsInEditor end,
     outfitSharing = function() return Config.OutfitsInEditor and Config.OutfitSharing.enabled end,
     issuedOutfits = function() return Config.OutfitsInEditor and Config.IssuedOutfits.enabled and client.hasItemInventory() end,
+    -- Capture studio panel (client/studio.lua, docs/capture-studio.md)
+    studio = function() return Config.Thumbnails.studio.command ~= false end,
 }
 
 local variant

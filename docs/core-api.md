@@ -100,7 +100,22 @@ New:
 - **Inventory exports** for the ox_inventory fork's paper doll (server):
   `getWornClothing(source)` → `{ { kind, id, label, metadata, state = "owned", condition } }`,
   `wearClothingItem(source, inventorySlot)` → boolean, `takeOffClothing(source, kind, id)` → boolean,
-  local event `illenium-appearance:clothingChanged` (source) after every change.
+  `getWornLayers(source)` → `{ top, worn, visual, hidden, swapped, refused }` (worn vs shown undershirt),
+  local event `illenium-appearance:clothingChanged` (source) after every change. Client: `getLayering()` →
+  `{ worn, visual, hidden, refused }` for the live ped.
+- **Layering** (`Config.Layering`, `shared/layering.lua`): top (11) and undershirt (8) are separate items, arms (3) are
+  derived, armour (9) is an item, decals (10) come from jobs. Per top (`data/layering.json`, written by the capture
+  studio's layering step): `closed` (the undershirt is rendered as the `none` drawable but stays worn), `open` (the worn
+  undershirt shows, else `defaultUndershirt`), `forcedUndershirt` (GTA's shop data), `clipsWith` (undershirts that
+  show through the fabric: swapped for the nearest non-clipping one of their family or refused, `onClip`). Unknown tops
+  behave as open. `Layering.Step(state, current, rule, options)` keeps the worn undershirt across hide / show:
+  while the ped renders the replacement, the worn one is the remembered one; the client reports it from
+  `getPedComponents`, so saves, outfits and items keep it. Applied after every appearance apply, top or undershirt
+  change in the editor and random outfits; the arms are picked again after the top changes.
+- **Arms and gloves data** (`shared/armsdata.lua`): `data/autoarms.json` (fits of tops without GTA's forced arms, by
+  collection for addon tops) is merged over `Config.AutoArmsOverrides`, `data/glovearms.json` (glove styles) over
+  `Config.GloveArms` (a style of the same name is replaced). Clients get the data from the server at start and on every
+  change (`illenium-appearance:client:armsData`).
 
 ## 3. Shops
 

@@ -17,6 +17,14 @@ All notable changes to illenium-appearance are documented here. The format follo
 - Clothing items show their garment image in ox_inventory (`metadata.imageurl`, `Config.ClothingItems.itemImages`);
   pieces without an image keep the item's icon.
 - `/appearancethumbs <slot scope> <male|female>` limits a slot scope to one gender.
+- Capture studio (`/appearancestudio`, staff): runs with progress, pause and stop through the thumbnails, arm fitting
+  (tops without GTA's arms data, `data/autoarms.json`), glove table (`data/glovearms.json`) and layering
+  (`data/layering.json`) steps, a review queue for unsure results and results per slot. The data files are merged over
+  `Config.AutoArmsOverrides` / `Config.GloveArms`. See [docs/capture-studio.md](docs/capture-studio.md).
+- Layering of tops and undershirts (`Config.Layering`): a closed top hides the undershirt (it stays worn and comes back
+  when the top comes off), an open top shows it (or `defaultUndershirt`), clipping undershirts are swapped or refused.
+  Exports `getLayering()` (client) and `getWornLayers(source)` (server) give paper dolls the worn and the shown
+  undershirt.
 
 ### Fixed
 
@@ -35,6 +43,13 @@ All notable changes to illenium-appearance are documented here. The format follo
 - Long garments are no longer cut off: a piece reaching the frame's border is shot again from farther away
   (`capture.reframe`) and keeps the slot's scale where it fits (`s` in the manifest otherwise); tops are framed for
   knee-length coats.
+- Captures: no floating eyes beside head pieces, tiny pieces (badges, pins) enlarged (`matte.minExtent`), no image for
+  the "nothing worn" drawable 0 of masks, bags, chains, armour and decals, decals left out of broad scopes
+  (`capture.skip`).
+- A capture run never hangs (`capture.pieceTimeout`: a frame not answered in time fails and the run moves on) and never
+  moves the staff member's character: a crash mid-run no longer saves it at the studio spot in the sky; characters saved
+  there by earlier versions are put back where they stood (or at `Config.Thumbnails.studio.safeSpawn`).
+- The shared scripts load before the client and server scripts (fxmanifest order).
 
 ## [7.0.0-beta.1]
 
