@@ -1,3 +1,18 @@
+# Upgrading to the rewrite core (unreleased)
+
+Nothing changes until you turn the new options on, except:
+
+- **Prices:** `Config.ClothingItems.prices` is now `Config.ClothingPrices.slots`. A config that still has the old key and
+  no `Config.ClothingPrices` keeps its prices; move them when you next edit the config.
+- **`/migrateskins`:** takes the source (`qb-clothing`, `fivem-appearance`, `skinchanger`) on every framework and only
+  previews; add `apply` to write. Back up first.
+- **Shops** open when any account in `Config.ShopPayment.accounts` (default `{ "cash" }`) can pay the store price.
+- **Character creation drafts** are on (`Config.CreatorDrafts`): a creation interrupted by a crash resumes where it
+  stopped. Set `enabled = false` to turn it off.
+- **New items** (only when their option is on): `illenium_uniform` (`Config.IssuedOutfits`), an outfit item
+  (`Config.ClothingItems.outfitItem`). Definitions: README "Issued outfits", "Clothing items".
+- **Thumbnails captured in game** need `screenshot-basic` and `add_ace group.admin command.appearancethumbs allow`.
+
 # Upgrading from 5.x to 6.0
 
 6.0.0 changes how saves and purchases are checked, adds database tables and columns and removes one server event.

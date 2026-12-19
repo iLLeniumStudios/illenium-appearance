@@ -1,0 +1,134 @@
+# NUI API 2
+
+The callbacks and messages the UI rewrite builds on. They extend the 6.x contract (illenium-appearance-source
+`docs/nui-contract.md`: loader, feature negotiation, appearance callbacks, `appearance_display` / `appearance_hide`),
+which stays valid. Lua side: `client/nuiapi.lua`; payload additions in `game/customization.lua`.
+
+## Rules
+
+- **Transport** as in 6.x: UI → Lua with `fetch('https://<resource>/<callback>', { method: 'POST', body })`, Lua → UI
+  with `{ type, payload }` window messages. Empty Lua tables arrive as `[]`.
+- **Every callback answers.** When its feature is off or the request is invalid, the answer is the empty shape shown
+  below (`{}`, `{ entries: [] }`, `{ success: false }`), never silence.
+- **Lua and the server decide.** Prices, ownership, permissions and distances are computed on the server; the UI only
+  shows them and sends intents. A UI must not compute a price, an owned state or who is "nearby" itself.
+- **Version.** `appearance_display.api` is `2` for this API. A payload without `api` comes from a 6.x resource: use only
+  the 6.x contract.
+- **Features.** Report the ones you implement in `appearance_ui_ready` (6.x negotiation); `appearance_display.features`
+  says which are on. Hide anything whose feature is `false`.
+
+| Feature | On when | Callbacks / payload |
+| --- | --- | --- |
+| `cart` | always | `appearance_get_cart` |
+| `paymentAccounts` | `Config.ShopPayment.accounts` has more than one account | `appearance_set_payment` |
+| `thumbnailApi` | `Config.Thumbnails.enabled` and `source = "capture"` | `appearance_get_thumbnails`, `appearance_get_thumbnail`, `appearance_get_thumbnail_preload` |
+| `drafts` | `Config.CreatorDrafts.enabled` | `appearance_display.draft`, `appearance_discard_draft` |
+| `outfitManagement` | `Config.OutfitsInEditor` | `appearance_outfit_code`, `appearance_import_outfit_code`, `appearance_rename_outfit`, `appearance_delete_outfit` |
+| `outfitSharing` | `Config.OutfitsInEditor` and `Config.OutfitSharing.enabled` | `appearance_get_nearby_players`, `appearance_share_outfit` |
+| `issuedOutfits` | `Config.OutfitsInEditor`, `Config.IssuedOutfits.enabled`, an inventory with item metadata | `appearance_issue_outfit` |
+
+## `appearance_display` additions
+
+```ts
+type DisplayPayload = {
+  api?: 2;
+  menu?: 'creation' | 'clothing' | 'barber' | 'tattoo' | 'surgeon' | 'pedMenu' | 'wardrobe' | string; // which editor
+  draft?: { savedAt: number }; // unix seconds; a draft of this editor was put back on the ped (feature drafts)
+  // 6.x: asynchronous, camera, features
+};
+```
+
+`menu` is absent for editors other resources open with their own config.
+
+## Cart and payment (`cart`, `paymentAccounts`)
+
+```ts
+// appearance_get_cart: {} -> Quote | {}  ({} outside a shop or when the server refuses the look)
+type Quote = {
+  base: number;                 // store price (Config.<Type>Cost or the store's cost)
+  total: number;                // what saving charges now: base + every line's price
+  account: string;              // the account the save charges ("cash", "bank", ...)
+  accounts: string[];           // accounts the server offers (Config.ShopPayment.accounts)
+  lines: CartLine[];            // clothing shops: one per changed slot; other shops: []
+};
+type CartLine = {
+  kind: 'component' | 'prop'; id: number; drawable: number; texture: number;
+  label: string;                // localised piece name ("Top #20 (1)")
+  price: number;
+  status: 'free' | 'owned' | 'buy' | 'missing' | 'blocked';
+};
+```
+
+- Ask again after each change (debounce ~250 ms). The quote is computed exactly like `appearance_save` will be:
+  per-piece prices (`Config.ClothingPrices`, the store's `prices`, runtime overrides), pieces already in the inventory
+  (`owned`, free), free pieces, and pieces the player may not buy (`blocked`, they revert on save).
+- `missing` only appears in wardrobes (clothing items, not owned: reverts on save).
+- Lines are the "tried on" state: everything changed since the editor opened and not saved yet.
+
+```ts
+// appearance_set_payment: { account: string } -> boolean   (false: not one of quote.accounts)
+```
+
+The choice lasts until the editor closes; `appearance_save` charges it.
+
+## Thumbnails (`thumbnailApi`)
+
+Images taken in game by the capture studio (`/appearancethumbs`, README "Clothing thumbnails"): PNG, square,
+transparent background, framed the same way for every drawable of a slot. Addon pieces are found by their clothing
+collection, so images stay right when addon packs shift drawable numbers (unlike the 6.x URL templates).
+
+```ts
+// Lazy loading: ask for the range the list shows, at most 200 drawables per call
+// appearance_get_thumbnails: { kind, id, from?: number, to?: number }
+//   -> { entries: { drawable: number, url: string, textures: number[] }[], count: number }
+// count = drawables of the slot on this ped; drawables without an image are left out of entries
+// textures = textures with their own image (others show texture 0's)
+
+// appearance_get_thumbnail: { kind, id, drawable, texture } -> { url?: string }
+
+// Preload: images around the worn drawable of every slot the editor shows; warm them with new Image().src
+// appearance_get_thumbnail_preload: { radius?: number (default 4, max 12) } -> { urls: string[] }
+```
+
+Call the preload after `appearance_get_data` and after a model change. A failed image load is normal (not every piece
+has one): fall back to the number view.
+
+## Drafts (`drafts`)
+
+Editors listed in `Config.CreatorDrafts.menus` (default: character creation) are crash-safe: the look on the ped is
+kept on the player's PC every few seconds and put back when the same character opens the same editor after a crash or
+disconnect. When that happened, `appearance_display.draft` is set: tell the player ("Your unsaved changes were
+restored") and offer to discard them.
+
+```ts
+// appearance_discard_draft: {} -> { appearanceSettings, appearanceData }   (replace both, like appearance_change_model)
+```
+
+## Outfit management (`outfitManagement`, `outfitSharing`, `issuedOutfits`)
+
+Ids are the opaque ids `appearance_get_outfits` (6.x) issued in this visit; player outfits are `source: 'player'`,
+work outfits `'job'` / `'gang'`.
+
+```ts
+// appearance_outfit_code: { id } -> { code?: string }          share code of a player outfit (created on first ask)
+// appearance_import_outfit_code: { name, code } -> { success }  adds the outfit behind a code; then refresh the list
+// appearance_rename_outfit: { id, name } -> { success, error?: 'exists' }
+// appearance_delete_outfit: { id } -> { success }
+// appearance_get_nearby_players: {} -> { players: { id: number, name: string, distance: number }[] }   nearest first
+// appearance_share_outfit: { id, target: number } -> { success }   the target gets a dialog; the server re-checks distance
+// appearance_issue_outfit: { id } -> { success, error?: string }  a job / gang outfit handed out as an item
+//   errors: 'invalid', 'notMember', 'notAllowed', 'gone', 'wrongPed', 'limit', 'full', 'cooldown', 'disabled'
+```
+
+After rename, delete or import, call `appearance_get_outfits` again. Saving and wearing outfits stay as in 6.x.
+
+## What the UI pass needs to build
+
+1. A cart panel in clothing shops from `appearance_get_cart` (lines with status badges, base, total) and an account
+   picker when `paymentAccounts` is on; the save confirmation shows `total`.
+2. A thumbnail grid per slot with lazy ranges (`appearance_get_thumbnails`), the preload on open, texture images from
+   `appearance_get_thumbnail`, number fallback.
+3. The draft notice with "discard" in character creation.
+4. Outfit management in the outfits panel: share code (copy), import by code, rename, delete, hand to a nearby player
+   (player picker), "take as item" on work outfits.
+5. Nothing visual is decided here: the components come from the framework design system once the owner picks it.

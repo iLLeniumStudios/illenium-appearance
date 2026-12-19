@@ -5,15 +5,50 @@ All notable changes to illenium-appearance are documented here. The format follo
 
 ## [Unreleased]
 
+Core of the rewrite (branch `rewrite/core`): read [MIGRATION.md](MIGRATION.md) "Upgrading to the rewrite core". Designs
+and APIs: [docs/core-api.md](docs/core-api.md), [docs/nui-api.md](docs/nui-api.md).
+
 ### Added
 
+- Clothing thumbnails captured in game with `/appearancethumbs` (needs screenshot-basic): every drawable and texture of
+  both freemode peds, add-on packs included, same framing per slot, transparent PNGs and a manifest in the resource
+  (`Config.Thumbnails.source = "capture"`, `Config.Thumbnails.capture`).
+- Per-piece clothing prices: item rules, per-store `prices`, runtime overrides (`setClothingPrice` / `getClothingPrice`
+  server exports); optional without clothing items (`Config.ClothingPrices.perPiece`).
+- Shop payment accounts (`Config.ShopPayment`: cash and / or bank; ox_core bank through the character's account) and a
+  server-side cart quote (`quotePurchase`) that prices a look exactly like the purchase.
+- Issued work outfits (`Config.IssuedOutfits`): job / gang outfits handed out as items only their holder can wear while
+  in the group at an allowed grade, locked in ox_inventory, taken back on leaving the group.
+- Clothing items: condition (wear and tear, `repairClothing`), outfit items (pack worn pieces into one item), stealing
+  from helpless players, put-on / take-off animations, inventory exports `getWornClothing` / `wearClothingItem` /
+  `takeOffClothing` and the local event `illenium-appearance:clothingChanged`.
+- Gloves keep their style when a top changes the arms (`Config.GloveArms`, with `Config.AutoArms`).
+- Crash-safe editors: character creation (and optionally the shops) keeps the look being made and puts it back after a
+  crash or disconnect (`Config.CreatorDrafts`).
+- NUI API 2 for the coming UI: cart, payment, thumbnails with lazy loading and preload, drafts, outfit codes, rename,
+  delete, hand-off to nearby players, issued outfits; `appearance_display` carries `api`, `menu` and `draft`.
+- Client export `getTriedOnClothing`, `openStealClothingMenu`.
+- `/migrateskins <source> [apply]`: qb-clothing, fivem-appearance and skinchanger skins converted on the server with a
+  preview first.
 - ox_core: boss-managed outfits in the boss menu of `Config.OxManagementResource` (default `illenium-jobs`, any
   resource with qbx_management's menu item exports), with a back button to that menu.
+
+### Changed
+
+- `Config.ClothingItems.prices` moved to `Config.ClothingPrices.slots` (old configs are carried over).
+- `/migrateskins` previews unless `apply` is given; the qb-clothing migration no longer loads every skin on the admin's
+  ped.
+- Opening a shop checks every account of `Config.ShopPayment` instead of cash only.
 
 ### Fixed
 
 - ox_core: a character loaded without a saved appearance (its creation was left before the editor saved) now gets the
   creation editor instead of the default ped.
+
+### Needs an in-game check
+
+- Capture studio: camera presets per slot, backdrop keying, throughput; put-on / take-off animation dictionaries;
+  stealing target option; ox_core bank payments; draft restore in character creation; glove tables for your build.
 
 ## [6.0.1] - 2026-12-19
 

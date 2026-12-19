@@ -110,7 +110,7 @@ provides { "esx_skin", "skinchanger" }
 - Improved code quality
 - Plastic Surgeons
 - qb-target Support
-- Skin migration support (qb-clothing / old fivem-appearance / esx_skin)
+- Skin migration from qb-clothing, fivem-appearance and esx_skin / skinchanger, converted on the server with a preview first (see [Migrating skins](#migrating-skins))
 - Player specific outfit locations (Restricted via CitizenID)
 - Makeup Secondary Color
 - Blacklist / Limit Components & Props to certain Jobs / Gangs (optionally from a minimum grade) / CitizenIDs / ACEs / Discord roles (Allows you to have VIP clothing on your Server)
@@ -123,7 +123,11 @@ provides { "esx_skin", "skinchanger" }
 - Clothing groups: extra menu sections that step only through configured drawables of a component / prop (`Config.ClothingGroups`)
 - Saved appearances and outfits remember the clothing collection of each drawable (on FiveM clients with ped collection natives), so they stay correct when addon clothing packs are added or removed
 - Editor camera extras (all opt-in): a soft key light on the ped (`Config.CameraLight`), poses (idle, arms out, hands up; `Config.CameraPoses`), right-drag to turn the ped (`Config.CameraTurnPed`) and an eased camera when the menu opens and closes (`Config.CameraEaseDuration`). Dragging tilts the orbit camera up and down; Shift + drag moves the view up and down
-- Optional clothing thumbnails in the menu (`Config.Thumbnails`, see [Clothing thumbnails](#clothing-thumbnails))
+- Optional clothing thumbnails in the menu (`Config.Thumbnails`, see [Clothing thumbnails](#clothing-thumbnails)), captured in game for every drawable, add-on packs included, with one command
+- Per-piece clothing prices with item rules, per-store prices and runtime overrides; the UI can show the cart and total before paying; cash or bank (`Config.ClothingPrices`, `Config.ShopPayment`, see [Clothing prices](#clothing-prices))
+- Work outfits handed out as locked items (`Config.IssuedOutfits`, see [Issued outfits](#issued-outfits))
+- Crash-safe character creation: the look being made is kept and put back after a crash or disconnect (`Config.CreatorDrafts`)
+- Gloves stay on when a top changes the arms (`Config.GloveArms`)
 - Editor extras (all opt-in, when the UI variant supports them):
   - Outfits inside the clothing editor (`Config.OutfitsInEditor`): wear a saved or job / gang outfit, save the current look as a new outfit or overwrite one (same checks and `Config.MaxOutfits` as the outfit menu)
   - Starter outfits offered during character creation (`Config.StarterOutfits`): members of `adminGroup` add their current look or delete entries with `/starteroutfits`; import `sql/starter_outfits.sql`
@@ -236,6 +240,8 @@ appearanceResource:startPlayerCustomization(function(appearance)
 end, { components = true, props = true, enableExit = true })
 appearanceResource:getGroupOutfits(groupName, groupType) -- outfits of a job / gang ("job" or "gang") the player belongs to, nil otherwise
 appearanceResource:openGroupOutfits(groupName, groupType) -- opens the work outfit menu of that group; returns whether it opened
+appearanceResource:getTriedOnClothing() -- pieces changed in the open editor and not saved yet: { { kind, id, drawable, texture } }
+appearanceResource:openStealClothingMenu(serverId) -- Config.ClothingItems.stealing: the "take clothing" menu for that player
 ```
 
 ### Server exports
@@ -271,6 +277,18 @@ appearanceResource:getRequiredAppearance(source) -- the forced pieces, or nil
 -- The player's next own save within `seconds` may change model, face, hair and tattoos (as the ped menu allows),
 -- e.g. for a resource that runs its own character creation.
 appearanceResource:allowAppearanceEdit(source, 60)
+
+-- Clothing prices (see "Clothing prices"): override one drawable (every texture unless `texture` is given; nil price
+-- removes the override), read what a store charges
+appearanceResource:setClothingPrice({ model = "mp_m_freemode_01", kind = "component", id = 11, drawable = 20 }, 250)
+appearanceResource:getClothingPrice({ model = "mp_m_freemode_01", kind = "component", id = 11, drawable = 20, texture = 0 }, storeIndex)
+
+-- Clothing items (see "Clothing items"): worn owned pieces, wear an inventory slot, take a piece off, repair condition
+appearanceResource:getWornClothing(source) -- { { kind, id, label, metadata, state = "owned", condition }, ... }
+appearanceResource:wearClothingItem(source, inventorySlot) -- true when worn
+appearanceResource:takeOffClothing(source, "component", 11) -- true when it went back to the inventory
+appearanceResource:repairClothing(source, "component", 11, 25) -- true when the condition changed (no amount: like new)
+-- AddEventHandler("illenium-appearance:clothingChanged", function(source) end) -- server-local, after every change
 ```
 
 While a required appearance is set:
@@ -366,7 +384,12 @@ With `Config.ClothingItems.enabled = true` every piece of clothing (one drawable
 
 - **One item for every piece.** `Config.ClothingItems.item` (default `illenium_clothing`) is the only item; its metadata, always written by the server, says which piece it is: `{ model, kind = "component" | "prop", slotId, drawable, texture, collection, localIndex, label, description }`. One generic item needs one definition per inventory instead of seventeen, and the label ("Top #20 (1)") and description ("Fits male characters") show in the inventory. Addon pieces keep their collection, so they survive addon packs being added or removed.
 - **Worn pieces are on the ped, not in the inventory.** The server records per character and ped model which worn pieces are owned items. Whatever replaces an owned piece (a purchase, another item, an outfit, the ped menu, another resource's save), the replaced piece goes back to the inventory; when the inventory is full it is kept and handed back on the next save or login.
-- **Clothing shops** charge the store price (`Config.ClothingCost` / the store's `cost`) once plus `Config.ClothingItems.prices` for every changed piece. Pieces already in the inventory are taken from it instead of being bought; free pieces cost nothing.
+- **Clothing shops** charge the store price (`Config.ClothingCost` / the store's `cost`) once plus the [clothing price](#clothing-prices) of every changed piece. Pieces already in the inventory are taken from it instead of being bought; free pieces cost nothing.
+- **Condition** (`wear`, off by default): owned pieces wear out while worn (`perHour` points of 100), shown as the item's durability; worn-out pieces are marked, and thrown away when taken off with `destroyWornOut`. Other resources repair them with the server export `repairClothing(source, kind, id, amount?)`.
+- **Outfit items** (`outfitItem`, e.g. `"illenium_outfit"`, off by default): `/clothing` → "Pack worn clothes" puts every owned piece you wear into one item; using it unpacks the pieces and puts them on. Define the item like `illenium_clothing` (ox_inventory: `consume = 0`, `stack = false`).
+- **Stealing** (`stealing`, off by default): an ox_target / qb-target option on players lists the owned pieces they wear in `components` / `props`; each takes `duration` ms. Only from players with a truthy state bag in `victimStates` (dead, cuffed, hands up; adapt the list to your resources) or, with `canSteal = function(thief, victim) ... end`, whom it allows.
+- **Animations** (`animations`): short put-on / take-off animations when an item changes a slot.
+- **Inventories with a paper doll** (server exports): `getWornClothing(source)` lists the owned worn pieces with their item metadata, `wearClothingItem(source, inventorySlot)` and `takeOffClothing(source, kind, id)` do what using an item and the take-off menu do; the local event `illenium-appearance:clothingChanged` (`source`) follows every change.
 - **Free pieces** (`Config.ClothingItems.freePieces`, per model): never need an item, e.g. the starter clothes (drawable 0) and "nothing worn" pieces; the arms (component 3) are free as a whole because they follow the top. The last listed drawable of a slot is what taking a piece off puts on; props come off to "none". Models without an entry (peds) have no clothing items.
 - **Using an item** puts it on (only for the model it was made for); the piece worn before goes back to the inventory. `/clothing` (`Config.ClothingItems.command`) lists the worn pieces to take off and opens the **wardrobe**: the clothing editor limited to owned and free pieces (also in the outfit menus).
 - **Outfits and every other free save** (outfit menu, outfit bag, `qb-clothing` / `esx_skin` menus of other resources) keep a changed piece only when it is free or in the inventory (it is then taken out); the rest stays as it was and the player is told which pieces are missing. Job and gang uniforms are never saved, so they need no items.
@@ -417,6 +440,41 @@ With `Config.Thumbnails.enabled = true`, the menu shows images of the drawables 
 
 illenium-appearance reads the folder and format through uz_AutoShot's `getShotsBaseURL` / `getPhotoFormat` exports and its file layout (`shots/<gender>/<component id>/<drawable>.png`, `shots/<gender>/prop_<prop id>/<drawable>.png`); uz_AutoShot must be started.
 
+**Captured in game** (`source = "capture"`, no other resource than [screenshot-basic](https://github.com/citizenfx/screenshot-basic)):
+
+1. `ensure screenshot-basic` before illenium-appearance and give admins the command: `add_ace group.admin command.appearancethumbs allow`.
+2. In game run `/appearancethumbs` (all missing images of both genders), or `/appearancethumbs component:11`, `prop:0`, `male`, `female`, `all` (again, overwriting). You are moved to a private routing bucket, a stand-in ped is photographed piece by piece with the same framing per slot, and the server writes transparent PNGs (`Config.Thumbnails.capture.size`) to `thumbnails/<gender>/<type>/<id>/<drawable>_<texture>.png` plus `thumbnails/manifest.json`. Add-on packs are included. X stops; running it again continues where it stopped.
+3. `restart illenium-appearance`, then set `Config.Thumbnails = { enabled = true, source = "capture" }`.
+
+The manifest records each add-on piece's clothing collection, so the new UI API finds the right image after add-on packs shift drawable numbers; `capture.perTexture = true` photographs every texture too (much longer).
+
+## Clothing prices
+
+Clothing shops can charge each changed piece on top of the store price (always with [clothing items](#clothing-items), otherwise with `Config.ClothingPrices.perPiece = true`). The price of a piece is, first match wins:
+
+1. a runtime override: `exports["illenium-appearance"]:setClothingPrice({ model = "mp_m_freemode_01", kind = "component", id = 11, drawable = 20 }, 250)` (every texture; add `texture` for one, `nil` as price removes it); kept across restarts. `getClothingPrice(piece, storeIndex)` reads the price a store charges.
+2. the store's own `prices = { items = { ... }, slots = { ... } }` in `Config.Stores`;
+3. `Config.ClothingPrices.items`: `{ component = 11, gender = "male", drawables = { 20, { 30, 40 } }, textures = { 0 }, price = 250 }` (`prop = id` for props, `model` instead of `gender`, `collection = "name"` to count drawables inside an add-on collection), times the store's `prices.multiplier`;
+4. `Config.ClothingPrices.slots`, times the store's `prices.multiplier`.
+
+`Config.ShopPayment.accounts` lists what shops may charge (`"cash"`, `"bank"`); the first is the default and a UI with the cart lets the player pick. On ox_core `bank` is the character's ox_core account.
+
+## Issued outfits
+
+With `Config.IssuedOutfits.enabled`, job and gang clothing rooms (and the outfits panel of UIs that support it) offer "Take as item" next to each work outfit: the outfit becomes an `illenium_uniform` item labelled "Group · Outfit". Only the character it was issued to can use it, only while still in the group at a grade the outfit allows, and it is worn like a uniform (not saved over the character's look). With `removeOnLeave` the items are taken back when the character leaves the group or loses the grade (checked at login, on framework job / gang changes and on use); `locked` keeps them in the holder's ox_inventory (no giving, dropping or stashing); `max` limits how many one character holds. Item definition (ox_inventory):
+
+```lua
+['illenium_uniform'] = { label = 'Uniform', weight = 500, stack = false, consume = 0, description = 'A work outfit' },
+```
+
+## Migrating skins
+
+`/migrateskins <source>` (server console or `group.admin`) converts skins of another appearance resource on the server and reports how many it can convert; add `apply` to write them: `/migrateskins qb-clothing apply`. Back up the database first.
+
+- `qb-clothing`: `playerskins` rows saved by qb-clothing (hashed model). A character is converted whole or not at all; rows of peds that `shared/peds.lua` does not list are reported and left alone.
+- `fivem-appearance`: qb-core / Qbox `players.skin` into `playerskins` for characters that have no `playerskins` row yet. On ESX nothing is needed: `users.skin` is read as it is.
+- `skinchanger`: ESX `users.skin` saved by skinchanger / esx_skin.
+
 ## New Preview (with Tattoos)
 
 https://streamable.com/qev2h7
@@ -435,12 +493,14 @@ https://streamable.com/qev2h7
 
 Read the docs here: https://docs.illenium.dev
 
+For script and UI authors: [docs/core-api.md](docs/core-api.md) (design and APIs of the core: thumbnails, clothing items, shops, outfits, drafts, migrations) and [docs/nui-api.md](docs/nui-api.md) (NUI API 2).
+
 ## Credits
 - Original Script: https://github.com/pedr0fontoura/fivem-appearance
 - Tattoo's Support: https://github.com/franfdezmorales/fivem-appearance
 - Last Maintained Fork for QB: https://github.com/mirrox1337/aj-fivem-appearance
 - Shop-scoped appearance saves: https://github.com/ma3iich/pure_appearance (MIT); save validation ideas and the Lua test environment approach: https://github.com/Heritage-RP/hrp-illenium-appearance (MIT, DrHurel)
 - Camera ideas (key light, tilt, ped turn, poses): https://github.com/B0STRA/bostra_appearance and https://github.com/WolfForce-azo/wf_appearance (MIT); camera ease: https://github.com/nexdonk/illenium-appearance (MIT)
-- Thumbnail capture: https://github.com/uz-scripts/uz_AutoShot (Apache-2.0, used as an optional separate resource)
+- Thumbnail capture: https://github.com/uz-scripts/uz_AutoShot (Apache-2.0, used as an optional separate resource); the built-in capture studio follows its approach (stand-in ped, key-colour backdrop, screenshot-basic, keying on the server), written anew
 - Random outfit: ported from https://github.com/Heritage-RP/hrp-illenium-appearance (621be2f, DrHurel, MIT); starter outfits idea: https://github.com/MasiahTech/Citgo-Appearance-V2; face code idea: https://github.com/sylvair/illenium-appearance-x-FiveMFaces (both reimplemented)
 - UI variants: `chase` ported from https://github.com/chase5m/illenium-appearance (MIT, see `web/dist/chase/LICENSE` and `NOTICE`); `murderface` ported from https://github.com/fruitmob/murderface-appearance (MIT, see `web/dist/murderface/LICENSE` and `NOTICE`)
