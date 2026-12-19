@@ -302,5 +302,60 @@
         return { shapes: shapes.map((shape) => shape.drawable), styles, review, skipped };
     }
 
-    globalThis.IlleniumArmsAnalysis = { downsample, scoreArms, groupGloves };
+    // Square max filter (dilation) of a 0/1 mask
+    function dilate(mask, width, height, radius) {
+        const out = new Uint8Array(mask.length);
+        for (let y = 0; y < height; y++) {
+            for (let x = 0; x < width; x++) {
+                if (!mask[y * width + x]) continue;
+                for (let dy = -radius; dy <= radius; dy++) {
+                    for (let dx = -radius; dx <= radius; dx++) {
+                        const nx = x + dx;
+                        const ny = y + dy;
+                        if (nx >= 0 && ny >= 0 && nx < width && ny < height) out[ny * width + nx] = 1;
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Whether a top hides the undershirt. Frames (same pose, camera, light): base: the stand-in without top and
+     * undershirt; none: the top without undershirt; a, b: the top over two undershirts of contrasting colour. Where a
+     * and b differ, the undershirt shows: below `closedBelow` of the top's area the top is "closed", else "open".
+     * confidence: how far the share is from the limit (0 at it, 1 at none or twice it). topMask / opening (where the
+     * undershirt shows, grown by 2 px) are kept for the clipping test.
+     */
+    function classifyLayering({ base, none, a, b }, { threshold = 24, closedBelow = 0.01 } = {}) {
+        const { width, height } = none;
+        const topMask = differs(none, base, threshold);
+        const topArea = count(topMask);
+        if (topArea === 0) return null;
+        const visible = differs(a, b, threshold);
+        const share = count(visible) / topArea;
+        const closed = share < closedBelow;
+        const confidence = closed ? 1 - share / closedBelow : Math.min(1, (share - closedBelow) / closedBelow);
+        return {
+            mode: closed ? "closed" : "open",
+            confidence: round3(confidence),
+            visible: round3(share),
+            topMask,
+            topArea,
+            opening: dilate(visible, width, height, 2),
+        };
+    }
+
+    /**
+     * How much an undershirt clips through an open top: the share of the top's area that changed between the top without
+     * undershirt (`none`) and with it (`pair`) outside the top's opening (classifyLayering), i.e. through the fabric.
+     */
+    function layeringClip({ none, pair, layer }, { threshold = 24 } = {}) {
+        const changed = differs(pair, none, threshold);
+        let through = 0;
+        for (let p = 0; p < changed.length; p++) if (changed[p] && layer.topMask[p] && !layer.opening[p]) through++;
+        return round3(through / layer.topArea);
+    }
+
+    globalThis.IlleniumArmsAnalysis = { downsample, scoreArms, groupGloves, classifyLayering, layeringClip };
 })();

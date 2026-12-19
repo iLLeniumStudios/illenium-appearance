@@ -47,6 +47,10 @@
         armscand: "arms", // the top with a candidate arms drawable
         glovebase: "gloves", // the stand-in without arms
         glove: "gloves", // an arms drawable
+        layerbase: "layering", // the stand-in without top and undershirt
+        layernone: "layering", // a top without undershirt
+        layerprobe: "layering", // the top over probe undershirt 1 or 2 (contrasting colours)
+        layerpair: "layering", // the top over an undershirt of a family (clipping test)
     };
 
     /** A new run for player `src`; returns the session (its `token` goes to that player only) */
@@ -70,6 +74,7 @@
             steps: settings.steps && typeof settings.steps === "object" ? settings.steps : { thumbnails: true },
             arms: { base: {}, top: null }, // arms step: [gender] = frame without top and arms; { gender, top, image }
             gloves: { base: {}, frames: {} }, // gloves step: [gender] = frame without arms; [gender] = Map(drawable -> frame)
+            layering: { base: {}, top: null }, // layering step: [gender] = frame without top and undershirt; the top's frames
             sinceManifest: 0,
             baselines: new Map(),
             decoded: new Map(),
@@ -123,7 +128,7 @@
         const gender = query.get("gender");
         if (!Object.hasOwn(TOOL_MODES, mode) || !isGender(gender)) return null;
         const shot = { mode, tool: TOOL_MODES[mode], gender };
-        if (mode === "armstop" || mode === "armscand") {
+        if (mode === "armstop" || mode === "armscand" || mode === "layernone" || mode === "layerprobe" || mode === "layerpair") {
             shot.top = toInt(query.get("top"));
             if (shot.top === undefined || shot.top > 9999) return null;
         }
@@ -131,6 +136,14 @@
             shot.arms = toInt(query.get("arms"));
             shot.texture = toInt(query.get("texture")) ?? 0;
             if (shot.arms === undefined || shot.arms > 9999 || shot.texture > 255) return null;
+        }
+        if (mode === "layerprobe") {
+            shot.probe = toInt(query.get("probe"));
+            if (shot.probe !== 1 && shot.probe !== 2) return null;
+        }
+        if (mode === "layerpair") {
+            shot.under = toInt(query.get("under"));
+            if (shot.under === undefined || shot.under > 9999) return null;
         }
         return shot;
     }

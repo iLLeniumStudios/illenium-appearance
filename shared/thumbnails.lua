@@ -18,6 +18,18 @@ Thumbnails = {}
 Thumbnails.MANIFEST_FILE = "thumbnails/manifest.json"
 Thumbnails.VERSION = 2
 Thumbnails.GENDERS = { mp_m_freemode_01 = "male", mp_f_freemode_01 = "female" }
+-- Where the capture studio films its stand-in: open sky over the sea. Earlier versions moved the staff member's ped
+-- there; a character saved near it (a crash mid-run) is moved back (server/thumbnails.lua studioRescue).
+Thumbnails.STUDIO = vector3(-1600.0, -3200.0, 900.0)
+
+---Whether coordinates are at the capture studio (within 300 m across, above 500 m)
+function Thumbnails.IsStudioSpot(coords)
+    if not coords then
+        return false
+    end
+    local dx, dy = coords.x - Thumbnails.STUDIO.x, coords.y - Thumbnails.STUDIO.y
+    return dx * dx + dy * dy < 300 * 300 and coords.z > 500
+end
 
 ---The manifest table, or nil when the text is not a manifest of this version
 function Thumbnails.Decode(text)

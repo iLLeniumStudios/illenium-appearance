@@ -216,8 +216,33 @@
     function processTool(session, shot, png, type) {
         if (type !== "png") return { status: 415, error: "png_only" };
         const image = Arms.downsample(Image.decodePng(png), TOOL_WIDTH);
-        const { arms, gloves } = session;
+        const { arms, gloves, layering } = session;
         switch (shot.mode) {
+            case "layerbase":
+                layering.base[shot.gender] = image;
+                return { status: 200 };
+            case "layernone":
+                layering.top = { gender: shot.gender, top: shot.top, none: image, probe: null, layer: null };
+                return { status: 200 };
+            case "layerprobe":
+            case "layerpair": {
+                const current = layering.top;
+                const base = layering.base[shot.gender];
+                if (!base || !current || current.gender !== shot.gender || current.top !== shot.top) return { status: 409, error: "no_baseline" };
+                if (shot.mode === "layerprobe") {
+                    if (shot.probe === 1) {
+                        current.probe = image;
+                        return { status: 200 };
+                    }
+                    if (!current.probe) return { status: 409, error: "no_baseline" };
+                    current.layer = Arms.classifyLayering({ base, none: current.none, a: current.probe, b: image }, { closedBelow: session.settings.closedBelow });
+                    if (!current.layer) return { status: 422, error: "no_top" };
+                    const { mode, confidence, visible } = current.layer;
+                    return { status: 200, layer: { mode, confidence, visible } };
+                }
+                if (!current.layer) return { status: 409, error: "no_baseline" };
+                return { status: 200, clip: Arms.layeringClip({ none: current.none, pair: image, layer: current.layer }) };
+            }
             case "armsbase":
                 arms.base[shot.gender] = image;
                 return { status: 200 };
@@ -287,7 +312,8 @@
                 result = { status: 500, error: "processing" };
             }
             if (result.error && shot.mode !== "baseline") session.failed++;
-            const extra = result.retry ? { retry: result.retry } : result.empty ? { empty: result.empty } : result.score ? { score: result.score } : undefined;
+            const extra = result.retry ? { retry: result.retry } : result.empty ? { empty: result.empty } : result.score ? { score: result.score }
+                : result.layer ? { layer: result.layer } : result.clip !== undefined ? { clip: result.clip } : undefined;
             reply(result.status, result.error, extra);
         }, "binary");
     });

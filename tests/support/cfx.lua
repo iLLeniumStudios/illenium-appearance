@@ -1258,6 +1258,7 @@ function Cfx.new(opts)
     env.GetPlayerPed = function(src) local p = playerOf(src) return p and p.ped or 0 end
     env.GetEntityCoords = function(ped) return H.peds[ped] and H.peds[ped].coords or vector3(0, 0, 0) end
     env.GetEntityModel = function(ped) return H.peds[ped] and joaat(H.peds[ped].model) or 0 end
+    env.GetEntityHeading = function(ped) return H.peds[ped] and H.peds[ped].heading or 0.0 end
     env.GetPlayerRoutingBucket = function(src) local p = playerOf(src) return p and p.bucket or 0 end
     env.SetPlayerRoutingBucket = function(src, bucket) playerOf(src).bucket = bucket end
     env.IsPlayerAceAllowed = function(src, ace) local p = playerOf(src) return p ~= nil and p.aces[ace] == true end

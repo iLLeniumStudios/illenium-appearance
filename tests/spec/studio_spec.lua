@@ -180,6 +180,31 @@ describe("Capture studio server", function()
         assert.are.equal(0, H.players[1].bucket)
     end)
 
+    it("remembers where the staff member stood for the run and forgets it when the run ends", function()
+        H.peds[H.players[1].ped].coords = env.vector3(100.0, 200.0, 30.0)
+        H.callback("illenium-appearance:server:studioRun", 1, { scope = "all", steps = { thumbnails = true } })
+        local origin = env.json.decode(H.kvp["studio:origin:CID1"])
+        assert.are.same({ 100.0, 200.0, 30.0, 0 }, { origin.x, origin.y, origin.z, origin.bucket })
+        H.emit("illenium-appearance:server:thumbnailStudioEnd", 1, "token1")
+        assert.is_nil(H.kvp["studio:origin:CID1"])
+    end)
+
+    it("puts a character saved at the studio spot back where it stood, else at the safe spawn", function()
+        -- A crash mid-run: the origin stays in the KVP, the character loads at the studio spot
+        H.kvp["studio:origin:CID1"] = env.json.encode({ x = 100.0, y = 200.0, z = 30.0, heading = 90.0, bucket = 0 })
+        H.peds[H.players[1].ped].coords = env.vector3(-1600.0, -3200.0, 880.0)
+        H.players[1].bucket = 9000
+        assert.are.same({ x = 100.0, y = 200.0, z = 30.0, heading = 90.0 }, H.callback("illenium-appearance:server:studioRescue", 1))
+        assert.are.equal(0, H.players[1].bucket)
+        assert.is_nil(H.kvp["studio:origin:CID1"])
+        -- Nothing remembered: the safe spawn
+        local safe = env.Config.Thumbnails.studio.safeSpawn
+        assert.are.same({ x = safe.x, y = safe.y, z = safe.z, heading = safe.heading }, H.callback("illenium-appearance:server:studioRescue", 1))
+        -- Not at the studio: nothing to do
+        H.peds[H.players[1].ped].coords = env.vector3(10.0, 10.0, 30.0)
+        assert.is_nil((H.callback("illenium-appearance:server:studioRescue", 1)))
+    end)
+
     it("ends the session and gives the player their routing bucket back", function()
         H.callback("illenium-appearance:server:studioRun", 1, { scope = "all", steps = { thumbnails = true } })
         H.emit("illenium-appearance:server:thumbnailStudioEnd", 1, "token1")

@@ -24,7 +24,10 @@ local defaults = {
             reframe = { factor = 1.35, steps = 3 }, pose = { dict = "mp_sleep", anim = "bind_pose_180", time = 0.0 }, rebaselineEvery = 40,
             uploadUrl = false, uploadsInFlight = 2, maxUploadMB = 48, skip = { "component:10" }, pieceTimeout = 15,
         },
-        studio = { command = "appearancestudio", armsCandidates = false, armsAccept = 0.6, glovesReviewBelow = 0.6, glovesStyleDistance = 0.12 },
+        studio = {
+            command = "appearancestudio", armsCandidates = false, armsAccept = 0.6, glovesReviewBelow = 0.6, glovesStyleDistance = 0.12,
+            safeSpawn = { x = 195.17, y = -933.77, z = 30.69, heading = 144.0 },
+        },
     },
     CreatorDrafts = { enabled = true, menus = { creation = true, clothing = false, barber = false, surgeon = false, tattoo = false }, interval = 5, maxAge = 86400 },
     MaxOutfits = 100,
@@ -63,6 +66,11 @@ local defaults = {
     ShopPayment = { accounts = { "cash" } },
     IssuedOutfits = { enabled = false, item = "illenium_uniform", locked = true, removeOnLeave = true, max = 3 },
     GloveArms = { male = {}, female = {} },
+    Layering = {
+        enabled = true, none = { male = 15, female = 14 }, defaultUndershirt = { male = false, female = false }, onClip = "swap",
+        families = { male = {}, female = {} }, accept = 0.6, closedBelow = 0.01, clipAbove = 0.005,
+        probes = { male = { { drawable = 0, texture = 0 }, { drawable = 0, texture = 1 } }, female = { { drawable = 0, texture = 0 }, { drawable = 0, texture = 1 } } },
+    },
     PedMenuEditWindow = 600,
     OxManagementResource = "illenium-jobs",
     EnablePedsInClothingShops = false,
@@ -87,6 +95,7 @@ end
 local settingsTables = {
     RandomOutfit = true,
     Thumbnails = true,
+    Layering = true,
     StarterOutfits = true,
     OutfitSharing = true,
     OutfitMenuIconColors = true,

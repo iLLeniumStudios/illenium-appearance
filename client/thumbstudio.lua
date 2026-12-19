@@ -11,7 +11,7 @@
 local client = client
 local settings = Config.Thumbnails.capture
 
-local STUDIO = vector3(-1600.0, -3200.0, 900.0) -- open sky over the sea, away from map geometry
+local STUDIO = Thumbnails.STUDIO -- open sky over the sea, away from map geometry
 local STUDIO_HEADING = 180.0
 local SETTLE_MS = 150 -- after streaming finished, before the shot (cloth physics, LOD)
 local STREAM_MS = 3000 -- longest wait for a drawable to stream in
@@ -609,9 +609,16 @@ local function restore()
     NetworkClearClockTimeOverride()
     NetworkOverrideClockMillisecondsPerGameMinute(DEFAULT_MS_PER_GAME_MINUTE)
     ClearWeatherTypePersist()
+    ClearFocus()
+    if state.vehicle and DoesEntityExist(state.vehicle) then
+        FreezeEntityPosition(state.vehicle, false)
+    end
     FreezeEntityPosition(state.playerPed, false)
-    SetEntityCoordsNoOffset(state.playerPed, state.coords.x, state.coords.y, state.coords.z, false, false, false)
-    SetEntityHeading(state.playerPed, state.heading)
+    -- The ped stayed where it was; only put it back when something moved it
+    if not state.vehicle and #(GetEntityCoords(state.playerPed) - state.coords) > 2.0 then
+        SetEntityCoordsNoOffset(state.playerPed, state.coords.x, state.coords.y, state.coords.z, false, false, false)
+        SetEntityHeading(state.playerPed, state.heading)
+    end
     SetEntityVisible(state.playerPed, true, false)
     SetEntityInvincible(state.playerPed, false)
 end
@@ -752,16 +759,25 @@ local function newRun(plan)
     return run
 end
 
--- Opens the studio: the player hidden below it, noon and clear weather with the clock (almost) stopped, the scripted
--- camera, the draw thread (backdrop, pose, X to stop) and the stand-in's pose animation
+-- Opens the studio: the player hidden and frozen where they stand (never moved: frameworks save the ped's position, a
+-- crash mid-run must not leave the character in the sky), the game's streaming focus on the studio, noon and clear
+-- weather with the clock (almost) stopped, the scripted camera, the draw thread (backdrop, pose, X to stop) and the
+-- stand-in's pose animation
 local function openStudio(run)
     frame.key = run.plan.keyColor or settings.keyColor
     local playerPed = cache.ped
-    studio = { playerPed = playerPed, coords = GetEntityCoords(playerPed), heading = GetEntityHeading(playerPed) }
+    local vehicle = GetVehiclePedIsIn(playerPed, false)
+    studio = {
+        playerPed = playerPed, coords = GetEntityCoords(playerPed), heading = GetEntityHeading(playerPed),
+        vehicle = vehicle ~= 0 and vehicle or nil,
+    }
     SetEntityVisible(playerPed, false, false)
     SetEntityInvincible(playerPed, true)
-    SetEntityCoordsNoOffset(playerPed, STUDIO.x, STUDIO.y, STUDIO.z - 20.0, false, false, false)
     FreezeEntityPosition(playerPed, true)
+    if studio.vehicle then
+        FreezeEntityPosition(studio.vehicle, true)
+    end
+    SetFocusPosAndVel(STUDIO.x, STUDIO.y, STUDIO.z, 0.0, 0.0, 0.0)
     -- Baselines and pieces must be lit the same: noon, clear, the clock (almost) stopped
     NetworkOverrideClockTime(12, 0, 0)
     NetworkOverrideClockMillisecondsPerGameMinute(1000000)

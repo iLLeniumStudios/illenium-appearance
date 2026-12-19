@@ -32,6 +32,41 @@ RegisterNetEvent("illenium-appearance:client:armsData", function(autoarms, glove
     end
 end)
 
+-- A character found at the studio spot (saved there by a crash mid-run with an earlier version, which moved the ped):
+-- the server says where it belongs (its spot before the run, else a safe default); unfrozen, visible, camera back
+local function rescueFromStudio()
+    local ped = cache.ped
+    if S.isRunning() or not Thumbnails.IsStudioSpot(GetEntityCoords(ped)) then
+        return
+    end
+    local ok, spot = pcall(lib.callback.await, "illenium-appearance:server:studioRescue", false)
+    if not ok or type(spot) ~= "table" then
+        return
+    end
+    RenderScriptCams(false, false, 0, true, true)
+    ClearFocus()
+    FreezeEntityPosition(ped, false)
+    SetEntityCoords(ped, spot.x + 0.0, spot.y + 0.0, spot.z + 0.0, false, false, false, false)
+    SetEntityHeading(ped, spot.heading + 0.0)
+    SetEntityVisible(ped, true, false)
+    SetEntityInvincible(ped, false)
+    print(("[illenium-appearance] Moved the character from the capture studio spot back to %.1f, %.1f, %.1f."):format(spot.x, spot.y, spot.z))
+end
+
+AddEventHandler("illenium-appearance:client:appearanceApplied", function(_, source)
+    if source == "load" then
+        rescueFromStudio()
+    end
+end)
+
+CreateThread(function()
+    while not NetworkIsPlayerActive(PlayerId()) do
+        Wait(1000)
+    end
+    Wait(5000)
+    rescueFromStudio()
+end)
+
 -- Which steps a scope covers: arms with the tops (component 11), gloves with the arms (component 3)
 local function coversSlot(plan, id)
     if plan.pieces then

@@ -46,12 +46,37 @@ local function notify(src, key, kind)
     lib.notify(src, { title = _L("thumbnails.title"), description = _L(key), type = kind or "error", position = Config.NotifyOptions.position })
 end
 
+-- Where a staff member stood when a run started, kept in the resource KVP until the run ends, so a character the
+-- server saved at the studio spot (a crash or shutdown mid-run with an older client that moved the ped there) is put
+-- back (studioRescue). Keyed by character (or license without one).
+local function originKey(src)
+    local id = Framework.GetPlayerID(src) or GetPlayerIdentifierByType(src, "license")
+    return id and ("studio:origin:" .. tostring(id)) or nil
+end
+
+local function rememberOrigin(src)
+    local key = originKey(src)
+    local ped = GetPlayerPed(src)
+    if not key or not ped or ped == 0 then
+        return
+    end
+    local coords = GetEntityCoords(ped)
+    if Thumbnails.IsStudioSpot(coords) then
+        return
+    end
+    SetResourceKvp(key, json.encode({ x = coords.x, y = coords.y, z = coords.z, heading = GetEntityHeading(ped), bucket = GetPlayerRoutingBucket(src) }))
+end
+
 local function endSession(src)
     local session = sessions[src]
     if not session then
         return
     end
     sessions[src] = nil
+    local key = session.originKey
+    if key then
+        DeleteResourceKvp(key)
+    end
     if session.bucket and DoesPlayerExist(src) then
         SetPlayerRoutingBucket(src, session.bucket)
     end
@@ -129,7 +154,8 @@ local function openRun(src, request)
         reframe = reframe,
         skip = type(capture.skip) == "table" and capture.skip or {}
     })
-    local session = { token = token, steps = steps }
+    rememberOrigin(src)
+    local session = { token = token, steps = steps, originKey = originKey(src) }
     if capture.routingBucket then
         session.bucket = GetPlayerRoutingBucket(src)
         SetPlayerRoutingBucket(src, capture.routingBucket)
@@ -430,6 +456,30 @@ lib.callback.register("illenium-appearance:server:studioReprocess", function(sou
         return
     end
     return exports[RESOURCE]:reprocessThumbnails()
+end)
+
+-- A character at the studio spot (client/studio.lua checks on load): where to put it, { x, y, z, heading } — the
+-- remembered spot of its last run, else Config.Thumbnails.studio.safeSpawn. nil when the player is not at the studio
+-- (the server checks the ped's position) or is in a run.
+lib.callback.register("illenium-appearance:server:studioRescue", function(source)
+    local ped = GetPlayerPed(source)
+    if sessions[source] or not ped or ped == 0 or not Thumbnails.IsStudioSpot(GetEntityCoords(ped)) then
+        return
+    end
+    local key = originKey(source)
+    local text = key and GetResourceKvpString(key)
+    local ok, origin = pcall(json.decode, text or "")
+    if key then
+        DeleteResourceKvp(key)
+    end
+    if capture.routingBucket and GetPlayerRoutingBucket(source) == capture.routingBucket then
+        SetPlayerRoutingBucket(source, ok and type(origin) == "table" and tonumber(origin.bucket) or 0)
+    end
+    if ok and type(origin) == "table" and tonumber(origin.x) and tonumber(origin.y) and tonumber(origin.z) then
+        return { x = origin.x, y = origin.y, z = origin.z, heading = tonumber(origin.heading) or 0.0 }
+    end
+    local safe = studio.safeSpawn
+    return { x = safe.x, y = safe.y, z = safe.z, heading = safe.heading or 0.0 }
 end)
 
 -- The client finished or cancelled

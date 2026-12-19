@@ -77,6 +77,8 @@ Config.Thumbnails = { -- Clothing images in the menu (when the UI variant suppor
         -- different two gloves of one style may look (colour, coverage, height)
         glovesReviewBelow = 0.6,
         glovesStyleDistance = 0.12,
+        -- Where a character found at the studio spot after a crash goes when its last position before the run is unknown
+        safeSpawn = { x = 195.17, y = -933.77, z = 30.69, heading = 144.0 },
     },
 }
 -- Crash-safe editors: the look being edited is kept on the player's PC (resource KVP) every `interval` seconds and offered
@@ -162,6 +164,28 @@ Config.GloveArms = {
         -- { name = "Leather gloves", arms = { [0] = 100, [1] = 101, [2] = 102, [4] = 103 } },
     },
     female = {},
+}
+
+-- Tops and undershirts as separate pieces (README "Clothing as items"): what shows of the undershirt follows the top. The
+-- capture studio's layering step finds out per top (data/layering.json): a closed top hides the undershirt (it stays worn
+-- and shows again when the top comes off), an open top shows it; tops it does not know behave as open.
+Config.Layering = {
+    enabled = true,
+    none = { male = 15, female = 14 }, -- The undershirt drawable that shows nothing
+    -- Under an open top without an undershirt: { drawable, texture } per gender, or false for none
+    defaultUndershirt = { male = false, female = false },
+    -- An undershirt that clips through an open top: "swap" for the nearest one of its family that does not, else not shown;
+    -- "refuse": not shown, with a message
+    onClip = "swap",
+    -- Undershirt families for the clipping test and the swap, per gender: { { name = "T-shirts", drawables = { 0, 1, 2 } } }
+    families = { male = {}, female = {} },
+    -- Capture studio layering step: two undershirts of contrasting colour put under every top (nothing of them shows under a
+    -- closed top), the share of the top's area that may still change for a closed top, the share of undershirt pixels
+    -- through the fabric that makes a pair clip, and the confidence a result needs to be saved without review
+    probes = { male = { { drawable = 0, texture = 0 }, { drawable = 0, texture = 1 } }, female = { { drawable = 0, texture = 0 }, { drawable = 0, texture = 1 } } },
+    closedBelow = 0.01,
+    clipAbove = 0.005,
+    accept = 0.6,
 }
 
 Config.UseRadialMenu = false
