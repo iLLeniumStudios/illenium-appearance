@@ -86,6 +86,15 @@ local function slotFromPiece(piece)
     }
 end
 
+-- Wear and tear (Config.ClothingItems.wear): 100 = new, 0 = worn out; nil reads as new
+local function toCondition(value)
+    value = tonumber(value)
+    if not value or value ~= value then
+        return
+    end
+    return math.max(0, math.min(100, math.floor(value * 10 + 0.5) / 10))
+end
+
 -- Item metadata, also the stored form of worn / pending pieces. Never taken from a client.
 local function pieceFromMetadata(metadata)
     if type(metadata) ~= "table" or type(metadata.model) ~= "string" or #metadata.model > MAX_NAME_LENGTH then
@@ -102,6 +111,11 @@ local function pieceFromMetadata(metadata)
         localIndex = metadata.localIndex,
         collectionDrawable = metadata.drawable
     })
+    if piece then
+        -- `durability` is what ox_inventory draws as a condition bar; stored records use the same key
+        local condition = toCondition(metadata.durability)
+        piece.condition = condition ~= 100 and condition or nil
+    end
     return piece and piece.drawable >= 0 and piece or nil
 end
 
@@ -113,7 +127,8 @@ local function encodePiece(piece)
         drawable = piece.drawable,
         texture = piece.texture,
         collection = piece.collection,
-        localIndex = piece.localIndex
+        localIndex = piece.localIndex,
+        durability = piece.condition
     }
 end
 
@@ -134,14 +149,18 @@ end
 local function getPieceLabel(piece)
     local name = _L(("clothingItems.slots.%s_%d"):format(piece.kind, piece.id))
     local number = piece.collection and piece.localIndex or piece.drawable
-    if piece.texture > 0 then
-        return ("%s #%d (%d)"):format(name, number, piece.texture)
+    local label = piece.texture > 0 and ("%s #%d (%d)"):format(name, number, piece.texture) or ("%s #%d"):format(name, number)
+    if piece.condition == 0 then
+        label = string.format(_L("clothingItems.wornOut"), label)
     end
-    return ("%s #%d"):format(name, number)
+    return label
 end
 
 local function toItemMetadata(piece)
     local metadata = encodePiece(piece)
+    if metadata.durability then
+        metadata.durability = math.floor(metadata.durability)
+    end
     metadata.label = getPieceLabel(piece)
     if piece.model == "mp_m_freemode_01" then
         metadata.description = _L("clothingItems.fitsMale")
@@ -436,10 +455,8 @@ local function claimStack(stacks, claimed, piece, preferredRef)
     return found
 end
 
-local function getPrice(piece)
-    local prices = settings.prices[LIST_KEYS[piece.kind]]
-    local price = prices and tonumber(prices[piece.id]) or 0
-    return math.max(price, 0)
+local function getPrice(piece, storeIndex)
+    return Pricing.GetPiecePrice(piece, storeIndex and Config.Stores[storeIndex], Prices.GetOverrides())
 end
 
 -- Plans
@@ -504,7 +521,7 @@ function ClothingItems.Resolve(src, citizenID, stored, appearance, mode, opts)
                     setSlot(result, change.kind, change.id, slotFromPiece(stack.piece))
                 elseif mode == "shop" then
                     if isPieceAllowed(src, after, opts.storeIndex) then
-                        entry.source, entry.price = "buy", getPrice(after)
+                        entry.source, entry.price = "buy", getPrice(after, opts.storeIndex)
                         plan.price = plan.price + entry.price
                     else
                         entry.blocked = true
@@ -554,7 +571,8 @@ function ClothingItems.Commit(src, plan, appearance)
         end
         if entry.source ~= "take" or took then
             entry.taken = took or nil
-            if entry.returned then
+            -- Worn-out pieces are thrown away instead of returned when the server is set to (Config.ClothingItems.wear)
+            if entry.returned and not (settings.wear.destroyWornOut and entry.returned.condition == 0) then
                 state.pending[#state.pending + 1] = entry.returned
             end
             local owned = entry.source == "take" or entry.source == "buy" or entry.source == "grant"
@@ -622,12 +640,49 @@ end
 ---off because they are not owned
 function ClothingItems.Finish(src, plan)
     deliver(src, plan.citizenID)
+    if #plan.changes > 0 then
+        -- Server-local: inventories with a paper doll refresh the worn pieces
+        TriggerEvent("illenium-appearance:clothingChanged", src)
+    end
     if #plan.missing > 0 then
         notify(src, "missing", "error", getMissingLabels(plan.missing))
     end
     if #plan.blocked > 0 then
         notify(src, "blocked", "error", getMissingLabels(plan.blocked))
     end
+end
+
+---Whether a piece never needs an item: "slot", "drawable" or false (Config.ClothingItems.freePieces; props off)
+ClothingItems.IsFreePiece = isFree
+ClothingItems.PieceFromSlot = pieceFromSlot
+ClothingItems.GetPieceLabel = getPieceLabel
+
+---Cart lines of a resolved (not committed) shop plan: { kind, id, drawable, texture, label, price, status } with status
+---"free", "owned" (taken from the inventory), "buy", "missing" (wardrobe: not owned) or "blocked" (not sold to the player)
+function ClothingItems.Lines(plan)
+    local lines = {}
+    local function add(piece, kind, id, status, price)
+        lines[#lines + 1] = {
+            kind = kind,
+            id = id,
+            drawable = piece and piece.drawable or -1,
+            texture = piece and piece.texture or 0,
+            label = piece and piece.drawable >= 0 and getPieceLabel(piece) or _L(("clothingItems.slots.%s_%d"):format(kind, id)),
+            price = price or 0,
+            status = status
+        }
+    end
+    local statuses = { free = "free", take = "owned", buy = "buy", grant = "free", unowned = "free" }
+    for _, entry in ipairs(plan.changes) do
+        add(entry.piece, entry.kind, entry.id, statuses[entry.source], entry.price)
+    end
+    for _, piece in ipairs(plan.missing) do
+        add(piece, piece.kind, piece.id, "missing")
+    end
+    for _, piece in ipairs(plan.blocked) do
+        add(piece, piece.kind, piece.id, "blocked")
+    end
+    return lines
 end
 
 ---Item metadata of what a committed plan bought, took from the inventory and gave back (shopPurchased)
@@ -675,7 +730,63 @@ lib.callback.register("illenium-appearance:server:getClothingItems", function(so
     end)
 end)
 
-if not inventory then return end
+-- The character's active model, set whenever its stored look is read for a clothing change (wear and tear only ages the
+-- pieces of the look the character wears)
+local activeModels = {} -- [citizenID] = model
+
+AddEventHandler("playerDropped", function()
+    local citizenID = citizenBySource[source]
+    if citizenID then
+        activeModels[citizenID] = nil
+    end
+end)
+
+local function sortPieces(list)
+    table.sort(list, function(a, b)
+        if a.kind ~= b.kind then
+            return a.kind < b.kind
+        end
+        return a.id < b.id
+    end)
+    return list
+end
+
+---Server export getWornClothing(source): the owned pieces the character wears on its active model, for inventories
+---(paper doll) and other resources: { { kind, id, label, metadata = item metadata, state = "owned", condition }, ... }.
+---Empty while clothing items are off, without a character or for a model without clothing items. Blocking.
+exports("getWornClothing", function(src)
+    local citizenID = inventory and Framework.GetPlayerID(src)
+    if not citizenID then
+        return {}
+    end
+    return Validation.RunInOrder(citizenID, function()
+        local stored = Framework.GetAppearance(citizenID)
+        if Validation.IsNewCharacter(stored) or not ClothingItems.IsActive(stored.model) then
+            return {}
+        end
+        activeModels[citizenID] = stored.model
+        local state = loadState(src, citizenID, stored.model, stored)
+        local list = {}
+        for _, piece in pairs(state.worn) do
+            list[#list + 1] = {
+                kind = piece.kind,
+                id = piece.id,
+                label = getPieceLabel(piece),
+                metadata = toItemMetadata(piece),
+                state = "owned",
+                condition = piece.condition or 100
+            }
+        end
+        return sortPieces(list)
+    end)
+end)
+
+if not inventory then
+    exports("wearClothingItem", function() return false end)
+    exports("takeOffClothing", function() return false end)
+    exports("repairClothing", function() return false end)
+    return
+end
 
 -- Single-slot changes: wearing an item, taking a piece off
 
@@ -693,20 +804,30 @@ local function getActiveAppearance(src, citizenID)
     if Validation.IsNewCharacter(stored) or not ClothingItems.IsActive(stored.model) then
         return
     end
+    activeModels[citizenID] = stored.model
     return stored
 end
 
--- Stores `piece` in its slot of the stored appearance with the wardrobe rules and puts it on the player's ped.
--- Returns the committed plan, or nil when nothing changed.
-local function changeSlot(src, citizenID, stored, piece, preferredRef)
+-- Stores `pieces` in their slots of the stored appearance with the wardrobe rules and puts them on the player's ped.
+-- Returns the committed plan and the stored look, or nil when nothing changed.
+local function changeSlots(src, citizenID, stored, pieces, preferredRef)
     local wanted = copyAppearance(stored)
-    setSlot(wanted, piece.kind, piece.id, slotFromPiece(piece))
+    for i = 1, #pieces do
+        setSlot(wanted, pieces[i].kind, pieces[i].id, slotFromPiece(pieces[i]))
+    end
     local result, plan = ClothingItems.Resolve(src, citizenID, stored, wanted, "wardrobe", { preferredRef = preferredRef })
     if #plan.changes == 0 then
         ClothingItems.Finish(src, plan)
         return
     end
-    if ClothingItems.Commit(src, plan, result) then
+    local reverted = ClothingItems.Commit(src, plan, result)
+    local applied = 0
+    for _, entry in ipairs(plan.changes) do
+        if not entry.failed then
+            applied = applied + 1
+        end
+    end
+    if applied == 0 then
         ClothingItems.Finish(src, plan)
         return
     end
@@ -722,63 +843,91 @@ local function changeSlot(src, citizenID, stored, piece, preferredRef)
         return
     end
     ClothingItems.Finish(src, plan)
-    TriggerClientEvent("illenium-appearance:client:clothingItemsApply", src, piece.kind, findSlot(result, piece.kind, piece.id))
-    return plan
+    if #pieces == 1 and not reverted then
+        TriggerClientEvent("illenium-appearance:client:clothingItemsApply", src, pieces[1].kind, findSlot(result, pieces[1].kind, pieces[1].id))
+    else
+        TriggerClientEvent("illenium-appearance:client:setPlayerAppearance", src, result)
+    end
+    return plan, result
 end
 
--- Items need `consume = 0` on ox_inventory: the item is taken out here, only when the piece was put on
-inventory.RegisterUsableItem(settings.item, function(src, item)
+-- Puts on the piece of an item ({ slot, metadata }); true when it was put on
+local function wearItem(src, item)
     local citizenID = Framework.GetPlayerID(src)
-    local piece = pieceFromMetadata(item.metadata)
+    local piece = type(item) == "table" and pieceFromMetadata(item.metadata)
     if not citizenID or not piece then
-        return
+        return false
     end
-    Validation.RunInOrder(citizenID, function()
+    return Validation.RunInOrder(citizenID, function()
         local stored = getActiveAppearance(src, citizenID)
         if not stored then
-            return
+            return false
         end
         if stored.model ~= piece.model then
             notify(src, "wrongModel", "error")
-            return
+            return false
         end
         if samePiece(piece, pieceFromSlot(stored.model, piece.kind, piece.id, findSlot(stored, piece.kind, piece.id))) then
             notify(src, "alreadyWorn", "inform")
-            return
+            return false
         end
-        if changeSlot(src, citizenID, stored, piece, item.slot) then
+        if changeSlots(src, citizenID, stored, { piece }, item.slot) then
             notify(src, "worn", "success", getPieceLabel(piece))
+            return true
         end
-    end)
+        return false
+    end) == true
+end
+
+-- Items need `consume = 0` on ox_inventory: the item is taken out here, only when the piece was put on
+inventory.RegisterUsableItem(settings.item, wearItem)
+
+---Server export wearClothingItem(source, inventorySlot): like using the clothing item in that slot; true when worn
+exports("wearClothingItem", function(src, slot)
+    for _, stack in ipairs(inventory.GetItems(src, settings.item) or {}) do
+        if stack.ref == slot and (toInteger(stack.count) or 0) > 0 then
+            return wearItem(src, { slot = stack.ref, metadata = stack.metadata })
+        end
+    end
+    return false
 end)
 
-RegisterNetEvent("illenium-appearance:server:clothingItemsTakeOff", function(kind, id)
-    local src = source
+-- Takes the owned piece of a slot off into the inventory; true when it went back
+local function takeOff(src, kind, id)
     local citizenID = Framework.GetPlayerID(src)
     id = toInteger(id)
     if not citizenID or not ID_KEYS[kind] or not id then
-        return
+        return false
     end
-    Validation.RunInOrder(citizenID, function()
+    return Validation.RunInOrder(citizenID, function()
         local stored = getActiveAppearance(src, citizenID)
         if not stored or not isClothingSlot(stored.model, kind, id) then
-            return
+            return false
         end
         local state = loadState(src, citizenID, stored.model, stored)
         local worn = state.worn[slotKey(kind, id)]
         if not worn then
-            return
+            return false
         end
         local off = getTakeOffPiece(stored.model, kind, id)
         if not off then
             notify(src, "cannotTakeOff", "error", getPieceLabel(worn))
-            return
+            return false
         end
-        if changeSlot(src, citizenID, stored, off) then
+        if changeSlots(src, citizenID, stored, { off }) then
             notify(src, "takenOff", "success", getPieceLabel(worn))
+            return true
         end
-    end)
+        return false
+    end) == true
+end
+
+RegisterNetEvent("illenium-appearance:server:clothingItemsTakeOff", function(kind, id)
+    takeOff(source, kind, id)
 end)
+
+---Server export takeOffClothing(source, kind, id): like the clothing menu's take off; true when the piece went back
+exports("takeOffClothing", takeOff)
 
 -- Arms the client picked for a top worn from an item (Config.AutoArms); only a free arms piece is stored
 RegisterNetEvent("illenium-appearance:server:clothingItemsArms", function(drawable, texture)
@@ -811,6 +960,7 @@ RegisterNetEvent("illenium-appearance:server:clothingItemsLoaded", function()
     Validation.RunInOrder(citizenID, function()
         local stored = Framework.GetAppearance(citizenID)
         if not Validation.IsNewCharacter(stored) and ClothingItems.IsActive(stored.model) then
+            activeModels[citizenID] = stored.model
             loadState(src, citizenID, stored.model, stored)
         end
         local rows = Database.WornClothing.GetAllPending(citizenID)
@@ -827,28 +977,329 @@ if settings.command then
     end)
 end
 
--- What the editor and the clothing menu show: the owned pieces of the active model, worn and in the inventory, as
--- appearance slots ({ kind, slot, label, count, worn }); nil when the model has no clothing items
-lib.callback.register("illenium-appearance:server:getClothingItems", function(source, model)
-    local citizenID = Framework.GetPlayerID(source)
-    if not citizenID or not ClothingItems.IsActive(model) then
-        return
-    end
-    return Validation.RunInOrder(citizenID, function()
-        local stored = Framework.GetAppearance(citizenID, model)
-        if type(stored) ~= "table" or stored.model ~= model then
-            stored = nil
+-- Outfit items (Config.ClothingItems.outfitItem): every owned worn piece in one item. The item's metadata holds the pieces
+-- (written by the server); using it hands the pieces back as clothing items and wears them with the wardrobe rules.
+
+local bundleItem = settings.outfitItem
+local MAX_BUNDLE_NAME_LENGTH = 50
+
+if bundleItem then
+    local lastBundleId = 0
+
+    RegisterNetEvent("illenium-appearance:server:clothingItemsPack", function(name)
+        local src = source
+        local citizenID = Framework.GetPlayerID(src)
+        if not citizenID then
+            return
         end
-        local state = loadState(source, citizenID, model, stored)
-        local owned = {}
-        for _, piece in pairs(state.worn) do
-            owned[#owned + 1] = { kind = piece.kind, slot = slotFromPiece(piece), label = getPieceLabel(piece), count = 0, worn = true }
+        name = type(name) == "string" and SanitizeDisplayText(name, MAX_BUNDLE_NAME_LENGTH) or ""
+        if name == "" then
+            name = _L("clothingItems.bundle.defaultName")
         end
-        for _, stack in ipairs(getStacks(source)) do
-            if stack.piece.model == model then
-                owned[#owned + 1] = { kind = stack.piece.kind, slot = slotFromPiece(stack.piece), label = getPieceLabel(stack.piece), count = stack.count, worn = false }
+        Validation.RunInOrder(citizenID, function()
+            local stored = getActiveAppearance(src, citizenID)
+            if not stored then
+                return
+            end
+            local state = loadState(src, citizenID, stored.model, stored)
+            local wanted, pieces = copyAppearance(stored), {}
+            for _, piece in pairs(state.worn) do
+                local off = getTakeOffPiece(stored.model, piece.kind, piece.id)
+                if off then
+                    setSlot(wanted, piece.kind, piece.id, slotFromPiece(off))
+                    pieces[#pieces + 1] = piece
+                end
+            end
+            if #pieces == 0 then
+                notify(src, "bundle.empty", "error")
+                return
+            end
+            sortPieces(pieces)
+            local encoded = {}
+            for i = 1, #pieces do
+                encoded[i] = encodePiece(pieces[i])
+            end
+            lastBundleId = lastBundleId + 1
+            local bundleId = ("%d-%d"):format(os.time(), lastBundleId)
+            local metadata = {
+                label = name,
+                description = string.format(_L("clothingItems.bundle.description"), #pieces),
+                model = stored.model,
+                pieces = encoded,
+                bundleId = bundleId
+            }
+            if not inventory.AddItem(src, bundleItem, 1, metadata) then
+                notify(src, "bundle.full", "error")
+                return
+            end
+            local worn = {}
+            for key, piece in pairs(state.worn) do
+                worn[key] = piece
+            end
+            for i = 1, #pieces do
+                state.worn[slotKey(pieces[i].kind, pieces[i].id)] = nil
+            end
+            writeState(citizenID, stored.model, state)
+            if not Framework.SaveAppearance(wanted, citizenID) then
+                state.worn = worn
+                writeState(citizenID, stored.model, state)
+                for _, stack in ipairs(inventory.GetItems(src, bundleItem) or {}) do
+                    if type(stack.metadata) == "table" and stack.metadata.bundleId == bundleId then
+                        inventory.RemoveItem(src, bundleItem, 1, stack.ref)
+                        break
+                    end
+                end
+                notify(src, "bundle.failed", "error")
+                return
+            end
+            TriggerClientEvent("illenium-appearance:client:setPlayerAppearance", src, wanted)
+            TriggerEvent("illenium-appearance:clothingChanged", src)
+            notify(src, "bundle.packed", "success", name)
+        end)
+    end)
+
+    inventory.RegisterUsableItem(bundleItem, function(src, item)
+        local citizenID = Framework.GetPlayerID(src)
+        local encoded = type(item.metadata) == "table" and item.metadata.pieces
+        if not citizenID or type(encoded) ~= "table" then
+            return
+        end
+        local pieces = {}
+        for _, data in ipairs(encoded) do
+            local piece = pieceFromMetadata(data)
+            if piece then
+                pieces[#pieces + 1] = piece
             end
         end
-        return owned
+        if #pieces == 0 then
+            return
+        end
+        Validation.RunInOrder(citizenID, function()
+            local stored = getActiveAppearance(src, citizenID)
+            if not stored then
+                return
+            end
+            for i = 1, #pieces do
+                if pieces[i].model ~= stored.model then
+                    notify(src, "wrongModel", "error")
+                    return
+                end
+            end
+            if not inventory.RemoveItem(src, bundleItem, 1, item.slot) then
+                return
+            end
+            -- The pieces become clothing items again (what does not fit is handed out later), then the wardrobe wears them
+            local state = loadState(src, citizenID, stored.model, stored)
+            local pendingAdded = false
+            for i = 1, #pieces do
+                if not inventory.AddItem(src, settings.item, 1, toItemMetadata(pieces[i])) then
+                    state.pending[#state.pending + 1] = pieces[i]
+                    pendingAdded = true
+                end
+            end
+            if pendingAdded then
+                writeState(citizenID, stored.model, state)
+            end
+            changeSlots(src, citizenID, stored, pieces)
+        end)
     end)
+end
+
+-- Stealing (Config.ClothingItems.stealing): owned worn pieces of a nearby player who is dead, cuffed or has hands up.
+-- getStealableClothing opens a session with the victim; each piece needs `duration` ms of that session (the client shows a
+-- progress bar meanwhile), so a forged request cannot strip a player instantly.
+
+local stealing = settings.stealing
+if stealing.enabled then
+    local stealSessions = {} -- [thief] = { victim, started = GetGameTimer() }
+    local SESSION_TIMEOUT_MS = 60000
+
+    local function isStealableSlot(kind, id)
+        local list = kind == "prop" and stealing.props or stealing.components
+        for i = 1, #(list or {}) do
+            if list[i] == id then
+                return true
+            end
+        end
+        return false
+    end
+
+    local function victimAllows(thief, victim)
+        if type(stealing.canSteal) == "function" then
+            return stealing.canSteal(thief, victim) == true
+        end
+        local state = Player(victim).state
+        for _, key in ipairs(stealing.victimStates or {}) do
+            if state[key] then
+                return true
+            end
+        end
+        return false
+    end
+
+    local function areNear(a, b)
+        local pedA, pedB = GetPlayerPed(a), GetPlayerPed(b)
+        if pedA == 0 or pedB == 0 or GetPlayerRoutingBucket(a) ~= GetPlayerRoutingBucket(b) then
+            return false
+        end
+        return #(GetEntityCoords(pedA) - GetEntityCoords(pedB)) <= stealing.distance
+    end
+
+    local function canStealFrom(thief, victim)
+        return victim ~= thief and Framework.GetPlayerID(thief) ~= nil and areNear(thief, victim) and victimAllows(thief, victim)
+    end
+
+    AddEventHandler("playerDropped", function()
+        stealSessions[source] = nil
+    end)
+
+    -- { { kind, id, label }, ... } of the victim, or false when the player may not take anything from them
+    lib.callback.register("illenium-appearance:server:getStealableClothing", function(source, victim)
+        victim = toInteger(victim)
+        local victimCitizenID = victim and Framework.GetPlayerID(victim)
+        if not victimCitizenID or not canStealFrom(source, victim) then
+            return false
+        end
+        local list = Validation.RunInOrder(victimCitizenID, function()
+            local stored = Framework.GetAppearance(victimCitizenID)
+            if IsAppearanceRequired(victim) or Validation.IsNewCharacter(stored) or not ClothingItems.IsActive(stored.model) then
+                return {}
+            end
+            local state = loadState(victim, victimCitizenID, stored.model, stored)
+            local pieces = {}
+            for _, piece in pairs(state.worn) do
+                if isStealableSlot(piece.kind, piece.id) and getTakeOffPiece(stored.model, piece.kind, piece.id) then
+                    pieces[#pieces + 1] = { kind = piece.kind, id = piece.id, label = getPieceLabel(piece) }
+                end
+            end
+            return sortPieces(pieces)
+        end)
+        stealSessions[source] = { victim = victim, started = GetGameTimer() }
+        return list
+    end)
+
+    -- true when the piece moved to the thief's inventory
+    lib.callback.register("illenium-appearance:server:stealClothing", function(source, victim, kind, id)
+        victim, id = toInteger(victim), toInteger(id)
+        local session = stealSessions[source]
+        local now = GetGameTimer()
+        if not session or session.victim ~= victim or not ID_KEYS[kind] or not id or not isStealableSlot(kind, id)
+            or now - session.started < stealing.duration - 250 or now - session.started > stealing.duration + SESSION_TIMEOUT_MS then
+            return false
+        end
+        local victimCitizenID = Framework.GetPlayerID(victim)
+        if not victimCitizenID or not canStealFrom(source, victim) then
+            stealSessions[source] = nil
+            return false
+        end
+        -- The next piece needs a full duration again
+        session.started = now
+        return Validation.RunInOrder(victimCitizenID, function()
+            local stored = Framework.GetAppearance(victimCitizenID)
+            if IsAppearanceRequired(victim) or Validation.IsNewCharacter(stored) or not ClothingItems.IsActive(stored.model) then
+                return false
+            end
+            local state = loadState(victim, victimCitizenID, stored.model, stored)
+            local key = slotKey(kind, id)
+            local piece = state.worn[key]
+            local off = piece and getTakeOffPiece(stored.model, kind, id)
+            if not off then
+                return false
+            end
+            if not inventory.AddItem(source, settings.item, 1, toItemMetadata(piece)) then
+                notify(source, "inventoryFull", "error", 1)
+                return false
+            end
+            local wanted = copyAppearance(stored)
+            setSlot(wanted, kind, id, slotFromPiece(off))
+            state.worn[key] = nil
+            writeState(victimCitizenID, stored.model, state)
+            if not Framework.SaveAppearance(wanted, victimCitizenID) then
+                state.worn[key] = piece
+                writeState(victimCitizenID, stored.model, state)
+                for _, stack in ipairs(getStacks(source)) do
+                    if stack.piece.model == piece.model and samePiece(stack.piece, piece) then
+                        inventory.RemoveItem(source, settings.item, 1, stack.ref)
+                        break
+                    end
+                end
+                return false
+            end
+            TriggerClientEvent("illenium-appearance:client:clothingItemsApply", victim, kind, findSlot(wanted, kind, id))
+            TriggerEvent("illenium-appearance:clothingChanged", victim)
+            notify(victim, "stolen", "error", getPieceLabel(piece))
+            notify(source, "stole", "success", getPieceLabel(piece))
+            return true
+        end) == true
+    end)
+end
+
+-- Wear and tear (Config.ClothingItems.wear): every `interval` minutes the owned pieces of each online character's active
+-- look lose perHour * interval / 60 condition points
+
+local wear = settings.wear
+
+---Server export repairClothing(source, kind, id, amount?): restores condition of an owned worn piece (all of it without
+---amount); true when it changed
+exports("repairClothing", function(src, kind, id, amount)
+    local citizenID = Framework.GetPlayerID(src)
+    id, amount = toInteger(id), tonumber(amount)
+    if not citizenID or not ID_KEYS[kind] or not id then
+        return false
+    end
+    return Validation.RunInOrder(citizenID, function()
+        local stored = Framework.GetAppearance(citizenID)
+        if Validation.IsNewCharacter(stored) or not ClothingItems.IsActive(stored.model) then
+            return false
+        end
+        local state = loadState(src, citizenID, stored.model, stored)
+        local piece = state.worn[slotKey(kind, id)]
+        if not piece or not piece.condition then
+            return false
+        end
+        local condition = amount and toCondition(piece.condition + amount) or 100
+        piece.condition = condition < 100 and condition or nil
+        writeState(citizenID, stored.model, state)
+        TriggerEvent("illenium-appearance:clothingChanged", src)
+        return true
+    end) == true
 end)
+
+if wear.enabled and tonumber(wear.perHour) and wear.perHour > 0 then
+    local intervalMs = math.max(1, tonumber(wear.interval) or 10) * 60000
+    local amount = wear.perHour * intervalMs / 3600000
+
+    local function age()
+        local online = {}
+        for src, citizenID in pairs(citizenBySource) do
+            online[#online + 1] = { src = src, citizenID = citizenID }
+        end
+        for i = 1, #online do
+            local src, citizenID = online[i].src, online[i].citizenID
+            local model = activeModels[citizenID]
+            if model and citizenBySource[src] == citizenID then
+                Validation.RunInOrder(citizenID, function()
+                    local state = states[citizenID] and states[citizenID][model]
+                    if not state then
+                        return
+                    end
+                    local changed = false
+                    for _, piece in pairs(state.worn) do
+                        local condition = piece.condition or 100
+                        if condition > 0 then
+                            piece.condition = toCondition(condition - amount)
+                            changed = true
+                        end
+                    end
+                    if changed then
+                        writeState(citizenID, model, state)
+                        TriggerEvent("illenium-appearance:clothingChanged", src)
+                    end
+                end)
+            end
+        end
+        SetTimeout(intervalMs, age)
+    end
+
+    SetTimeout(intervalMs, age)
+end

@@ -106,6 +106,7 @@ local function getNewCharacterConfig()
     config.tattoos      = not Config.RCoreTattoosCompatibility and Config.NewCharacterSections.Tattoos
     config.starterOutfits = Config.StarterOutfits.enabled and config.components
     config.clothingItemsMode = "free" -- Config.ClothingItems: creation never needs owned pieces
+    config.menu = "creation"
 
     return config
 end
@@ -159,6 +160,9 @@ function OpenShop(config, isPedMenu, shopType, storeIndex)
     config.storeIndex = storeIndex
     -- Config.ClothingItems: the clothing shop sells pieces; the ped menu is free
     config.clothingItemsMode = isPedMenu and "free" or "shop"
+    -- Which editor this is (NUI appearance_display.menu, Config.CreatorDrafts, cart quotes)
+    config.menu = isPedMenu and "pedMenu" or shopType
+    config.shopType = not isPedMenu and shopType or nil
 
     lib.callback("illenium-appearance:server:hasMoney", false, function(hasMoney, money, reason)
         -- Config.PurchaseRequiresStore: refuse up front instead of after the player edited everything
@@ -188,7 +192,7 @@ function OpenShop(config, isPedMenu, shopType, storeIndex)
             if appearance then
                 if isPedMenu then
                     TriggerServerEvent("illenium-appearance:server:saveAppearance", appearance)
-                elseif lib.callback.await("illenium-appearance:server:purchaseAppearance", false, appearance, shopType, storeIndex) then
+                elseif lib.callback.await("illenium-appearance:server:purchaseAppearance", false, appearance, shopType, storeIndex, client.takePaymentAccount()) then
                     TriggerEvent("illenium-appearance:client:shopPurchased", {
                         shopType = shopType,
                         storeIndex = storeIndex,
@@ -707,6 +711,7 @@ local function RegisterWorkOutfitsListMenu(id, parent, menuData)
     if Config.BossManagedOutfits then
         event = "illenium-appearance:client:changeOutfit"
     end
+    local canIssue = Config.IssuedOutfits.enabled and client.hasItemInventory()
     if menuData then
         for _, v in pairs(menuData) do
             menu.options[#menu.options + 1] = WithOutfitIcon({
@@ -714,9 +719,28 @@ local function RegisterWorkOutfitsListMenu(id, parent, menuData)
                 event = event,
                 args = v
             }, "work")
+            -- Config.IssuedOutfits: the same outfit as an item the player can put on later (the server checks everything)
+            if canIssue then
+                menu.options[#menu.options + 1] = WithOutfitIcon({
+                    title = string.format(_L("issuedOutfits.take"), v.name),
+                    onSelect = function()
+                        client.issueOutfit(v)
+                    end
+                }, "pack")
+            end
         end
     end
     lib.registerContext(menu)
+end
+
+-- Asks the server to hand out a work outfit (an entry of GetPlayerJobOutfits) as an issued item; true when it did
+function client.issueOutfit(outfit)
+    return lib.callback.await("illenium-appearance:server:issueOutfit", false, {
+        group = outfit.groupName or outfit.jobName,
+        groupType = outfit.groupType,
+        outfitId = outfit.id,
+        outfitName = outfit.id == nil and outfit.name or nil
+    }) == true
 end
 
 -- storeIndex: the clothing store (Config.Stores index) the "default" menu was opened at, if any
