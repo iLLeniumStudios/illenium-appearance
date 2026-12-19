@@ -43,17 +43,37 @@ function Framework.GetPlayerID(playerId)
     end
 end
 
-function Framework.HasMoney(playerId, type, amount)
-    return exports.ox_inventory:GetItemCount(playerId, moneyItems[type] or type) >= amount
+-- "bank" is the character's ox_core account (Config.ShopPayment); every other type is an ox_inventory item
+local function getBankAccount(playerId)
+    local player = getActivePlayer(playerId)
+    return player and Ox.GetCharacterAccount(player.charId) or nil
+end
+
+function Framework.HasMoney(playerId, moneyType, amount)
+    if moneyType == "bank" then
+        local account = getBankAccount(playerId)
+        return account ~= nil and (tonumber(account.balance) or 0) >= amount
+    end
+    return exports.ox_inventory:GetItemCount(playerId, moneyItems[moneyType] or moneyType) >= amount
 end
 
 -- ox_inventory's RemoveItem takes no reason; it logs the invoking resource instead
-function Framework.RemoveMoney(playerId, type, amount)
-    return (exports.ox_inventory:RemoveItem(playerId, moneyItems[type] or type, amount))
+function Framework.RemoveMoney(playerId, moneyType, amount)
+    if moneyType == "bank" then
+        local account = getBankAccount(playerId)
+        local result = account and account.removeBalance({ amount = amount, message = "illenium-appearance" })
+        return type(result) == "table" and result.success == true
+    end
+    return (exports.ox_inventory:RemoveItem(playerId, moneyItems[moneyType] or moneyType, amount))
 end
 
-function Framework.AddMoney(playerId, type, amount)
-    return (exports.ox_inventory:AddItem(playerId, moneyItems[type] or type, amount))
+function Framework.AddMoney(playerId, moneyType, amount)
+    if moneyType == "bank" then
+        local account = getBankAccount(playerId)
+        local result = account and account.addBalance({ amount = amount, message = "illenium-appearance" })
+        return type(result) == "table" and result.success == true
+    end
+    return (exports.ox_inventory:AddItem(playerId, moneyItems[moneyType] or moneyType, amount))
 end
 
 function Framework.GetJob(playerId)

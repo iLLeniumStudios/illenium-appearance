@@ -187,11 +187,51 @@ local function getMoneyForShop(shopType, storeIndex)
     return getShopTypeCost(shopType, storeIndex)
 end
 
-local function chargePlayer(src, money)
+local function chargePlayer(src, money, account)
     if money <= 0 then
         return true
     end
-    return Framework.RemoveMoney(src, "cash", money)
+    return Framework.RemoveMoney(src, account or "cash", money)
+end
+
+-- Config.ShopPayment.accounts: nil picks the first (default) account; an account outside the list is refused (nil)
+local function getPaymentAccount(account)
+    local accounts = Config.ShopPayment.accounts or {}
+    if account == nil then
+        return accounts[1] or "cash"
+    end
+    for i = 1, #accounts do
+        if accounts[i] == account then
+            return account
+        end
+    end
+end
+
+-- Config.ClothingPrices.perPiece without clothing items: the changed pieces of a clothing purchase, priced like the
+-- clothing items shop prices them (free pieces and removed props cost nothing). Returns the cart lines and their total.
+local function priceChangedPieces(stored, merged, storeIndex)
+    local lines, total = {}, 0
+    local store = storeIndex and Config.Stores[storeIndex]
+    for _, change in ipairs(Validation.GetChangedPieces(stored, merged)) do
+        local piece = ClothingItems.PieceFromSlot(merged.model, change.kind, change.id, change.current)
+        local free = not piece or piece.drawable < 0 or ClothingItems.IsFreePiece(piece) ~= false
+        local price = free and 0 or Pricing.GetPiecePrice(piece, store, Prices.GetOverrides())
+        lines[#lines + 1] = {
+            kind = change.kind,
+            id = change.id,
+            drawable = piece and piece.drawable or -1,
+            texture = piece and piece.texture or 0,
+            label = piece and piece.drawable >= 0 and ClothingItems.GetPieceLabel(piece) or _L(("clothingItems.slots.%s_%d"):format(change.kind, change.id)),
+            price = price,
+            status = free and "free" or "buy"
+        }
+        total = total + price
+    end
+    return lines, total
+end
+
+local function isPricedPerPiece(shopType, stored, clothingPlan)
+    return shopType == "clothing" and not clothingPlan and Config.ClothingPrices.perPiece == true and not Validation.IsNewCharacter(stored)
 end
 
 local getTattooKey, getAppearanceTattooKeys, getConfigTattoo = Validation.GetTattooKey, Validation.GetOwnedTattoos, Validation.GetConfigTattoo
@@ -444,7 +484,13 @@ lib.callback.register("illenium-appearance:server:hasMoney", function(source, sh
     if SHOP_COST_KEYS[shopType] and not storeIndex and Config.PurchaseRequiresStore and canLocatePlayer(source) then
         return false, money, "notAtStore"
     end
-    return Framework.HasMoney(source, "cash", money), money
+    -- Any account the shop may charge (Config.ShopPayment)
+    for _, account in ipairs(Config.ShopPayment.accounts or {}) do
+        if Framework.HasMoney(source, account, money) then
+            return true, money
+        end
+    end
+    return false, money
 end)
 
 lib.callback.register("illenium-appearance:server:payForTattoo", function(source, tattoo, storeIndex)
@@ -692,12 +738,14 @@ end)
 
 -- Charges the shop price and saves the stored appearance with only the sections this shop type sells
 -- (Validation.ResolvePurchase); nothing is charged when the purchase is rejected
-lib.callback.register("illenium-appearance:server:purchaseAppearance", function(source, appearance, shopType, storeIndex)
+-- account: one of Config.ShopPayment.accounts (nil = the first)
+lib.callback.register("illenium-appearance:server:purchaseAppearance", function(source, appearance, shopType, storeIndex, account)
     local src = source
     -- The client restores the look from before the shop on failure, so nothing paid in the visit is kept then
     local ledger = takeTattooLedger(src)
     local citizenID = Framework.GetPlayerID(src)
-    if not citizenID or not SHOP_COST_KEYS[shopType] or isAppearanceLocked(src) then
+    account = getPaymentAccount(account)
+    if not citizenID or not SHOP_COST_KEYS[shopType] or not account or isAppearanceLocked(src) then
         settleLedger(src, ledger)
         return false
     end
@@ -722,9 +770,15 @@ lib.callback.register("illenium-appearance:server:purchaseAppearance", function(
             return false
         end
 
-        -- Config.ClothingItems: every new piece is charged on top of the store price
-        local money = getMoneyForShop(shopType, storeIndex) + (clothingPlan and clothingPlan.price or 0)
-        if not chargePlayer(src, money) then
+        -- Config.ClothingItems / Config.ClothingPrices.perPiece: every new piece is charged on top of the store price
+        local pieceLines, piecesPrice
+        if clothingPlan then
+            pieceLines, piecesPrice = ClothingItems.Lines(clothingPlan), clothingPlan.price
+        elseif isPricedPerPiece(shopType, previousAppearance, clothingPlan) then
+            pieceLines, piecesPrice = priceChangedPieces(previousAppearance, merged, storeIndex)
+        end
+        local money = getMoneyForShop(shopType, storeIndex) + (piecesPrice or 0)
+        if not chargePlayer(src, money, account) then
             settleLedger(src, ledger)
             notifyError(src, "purchase.store.failure")
             return false
@@ -739,7 +793,7 @@ lib.callback.register("illenium-appearance:server:purchaseAppearance", function(
             if clothingPlan then
                 ClothingItems.Rollback(src, clothingPlan)
             end
-            if money > 0 and not Framework.AddMoney(src, "cash", money) then
+            if money > 0 and not Framework.AddMoney(src, account, money) then
                 print(("^1[illenium-appearance] Failed to refund $%s of a failed purchase to player %s^0"):format(money, src))
             end
             settleLedger(src, ledger)
@@ -767,6 +821,9 @@ lib.callback.register("illenium-appearance:server:purchaseAppearance", function(
             shopType = shopType,
             storeIndex = storeIndex,
             price = money,
+            account = account,
+            -- Clothing shops priced per piece: { kind, id, drawable, texture, label, price, status } of every changed slot
+            pieces = pieceLines,
             previousAppearance = previousAppearance,
             appearance = merged,
             changedPieces = Validation.GetChangedPieces(previousAppearance, merged),
@@ -774,6 +831,38 @@ lib.callback.register("illenium-appearance:server:purchaseAppearance", function(
             clothingItems = clothingPlan and ClothingItems.Summary(clothingPlan) or nil
         })
         return true
+    end)
+end)
+
+-- What saving `appearance` in this shop would cost, computed like purchaseAppearance without charging or storing
+-- anything: { base, total, account, accounts, lines = { { kind, id, drawable, texture, label, price, status } } }.
+-- Clothing shops list every changed piece (status "free", "owned", "buy", "missing", "blocked"); other shops only the base.
+-- nil when the request is invalid (no character, unknown shop, appearance refused).
+lib.callback.register("illenium-appearance:server:quotePurchase", function(source, appearance, shopType, storeIndex)
+    local citizenID = Framework.GetPlayerID(source)
+    if not citizenID or not SHOP_COST_KEYS[shopType] or type(appearance) ~= "table" then
+        return
+    end
+    storeIndex = getValidStoreIndex(source, storeIndex, shopType)
+    return Validation.RunInOrder(citizenID, function()
+        local stored = Framework.GetAppearance(citizenID)
+        local quote = { base = getMoneyForShop(shopType, storeIndex), lines = {}, account = getPaymentAccount(nil), accounts = Config.ShopPayment.accounts }
+        if Validation.IsNewCharacter(stored) or shopType ~= "clothing" then
+            quote.total = quote.base
+            return quote
+        end
+        local merged, _, _, clothingPlan = Validation.ResolvePurchase(source, appearance, shopType, stored, nil, storeIndex)
+        if not merged then
+            return
+        end
+        local total = 0
+        if clothingPlan then
+            quote.lines, total = ClothingItems.Lines(clothingPlan), clothingPlan.price
+        elseif isPricedPerPiece(shopType, stored, clothingPlan) then
+            quote.lines, total = priceChangedPieces(stored, merged, storeIndex)
+        end
+        quote.total = quote.base + total
+        return quote
     end)
 end)
 

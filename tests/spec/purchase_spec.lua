@@ -138,7 +138,7 @@ describe("purchaseAppearance", function()
         -- the barber does not sell clothes: the top change is dropped but it is outside the barber's sections
         local submitted = newTop(H, 20)
         submitted.hair.style = 12
-        assert.is_true(H.callback(PURCHASE, 1, submitted, "barber", storeIndex(H, "barber")))
+        assert.is_true(H.callback(PURCHASE, 1, submitted, "barber", (storeIndex(H, "barber"))))
         assert.are.equal(5, storedTop(H))
         assert.are.equal(12, H.getAppearance("CID1").hair.style)
         assert.are.same({}, H.clientEventsFor(1, CORRECTION))
