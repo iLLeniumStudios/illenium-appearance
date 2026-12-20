@@ -11,7 +11,6 @@
 --   the studio's arms and gloves data from the server, applied over the config (shared/armsdata.lua).
 local client = client
 local S = CaptureStudio
-local studioSettings = Config.Thumbnails.studio
 
 -- Cameras of the steps and the review (presets like CAMERAS in client/thumbstudio.lua)
 local ARMS_VIEW = { bone = "spine", up = 0.08, distance = 1.25, fov = 38.0, angle = 0.0 } -- shoulders and upper arms
@@ -301,8 +300,8 @@ S.steps.layering = function(run, cam)
                             S.waitForStreaming(ped, "component", 8, math.tointeger(probes[1].drawable), math.tointeger(probes[1].texture or 0))
                             if S.sendBaseline(run, { token = plan.token, mode = "layerprobe", gender = gender, top = top, probe = 1 }) then
                                 S.waitForStreaming(ped, "component", 8, math.tointeger(probes[2].drawable), math.tointeger(probes[2].texture or 0))
-                                local ok, upload = S.sendBaseline(run, { token = plan.token, mode = "layerprobe", gender = gender, top = top, probe = 2 })
-                                layer = ok and upload.layer or nil
+                                local sent, upload = S.sendBaseline(run, { token = plan.token, mode = "layerprobe", gender = gender, top = top, probe = 2 })
+                                layer = sent and upload.layer or nil
                             end
                         end
                         if type(layer) == "table" then
@@ -328,8 +327,8 @@ S.steps.layering = function(run, cam)
                     end
                     if result and not S.isStopped(run) then
                         result.c, result.l = collection, localIndex
-                        local ok, outcome = pcall(lib.callback.await, "illenium-appearance:server:studioLayering", false, plan.token, gender, top, result, fromData == true)
-                        outcome = ok and outcome or "failed"
+                        local called, outcome = pcall(lib.callback.await, "illenium-appearance:server:studioLayering", false, plan.token, gender, top, result, fromData == true)
+                        outcome = called and outcome or "failed"
                         results[outcome] = (results[outcome] or 0) + 1
                         if fromData then
                             results.data = results.data + 1
