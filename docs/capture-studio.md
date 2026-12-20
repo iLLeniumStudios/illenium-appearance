@@ -10,8 +10,8 @@ The capture studio photographs clothing on a frozen stand-in and derives data fr
 
 Code: `client/thumbstudio.lua` (studio, uploads, thumbnails step), `client/studio.lua` (panel, arms / gloves / layering
 steps, review), `server/thumbnails.lua` (commands, sessions, data files, panel callbacks),
-`server/thumbnails/{image,manifest,upload,arms,capture}.js`, `shared/{thumbnails,armsdata,layering}.lua`. Settings:
-`Config.Thumbnails.capture`, `Config.Thumbnails.studio`, `Config.Layering`.
+`server/thumbnails/{image,manifest,upload,publish,arms,capture}.js`, `shared/{thumbnails,armsdata,layering}.lua`. Settings:
+`Config.Thumbnails.capture`, `Config.Thumbnails.studio`, `Config.Thumbnails.publish`, `Config.Layering`.
 
 ## Running it
 
@@ -25,7 +25,9 @@ steps, review), `server/thumbnails.lua` (commands, sessions, data files, panel c
   whose layering is unsure, and pieces recorded without an image (confirm "it shows nothing", or capture them again).
   Thumbnails show beside the items.
 - **Results**: images, empty and not-loaded pieces per slot, enlarged and reduced images, arms / gloves / layering
-  counts, the last run's summary; capture the failures again; reprocess the existing images (no new frames).
+  counts, the last run's summary; capture the failures again; reprocess the existing images (no new frames). With
+  `Config.Thumbnails.publish.mode = "http"`: how many images are published, and **Publish images** (uploads the images
+  on disk, like `/appearancethumbs publish`).
 
 `/appearancethumbs <scope> [gender]` starts the thumbnails step alone (console or scripted use). A run's steps go in
 the order thumbnails → arms → gloves → layering. The data steps' results are written to `data/autoarms.json`,
@@ -267,6 +269,44 @@ ox_inventory (checked against communityox/ox_inventory):
 - Items that existed before (no `imageurl`) do not stack with new identical pieces (metadata differs).
 - Our fork (iLLeniumRP/ox_inventory): keep `imageurl` rendering and the `nui://` branch of the validation as upstream.
   If the fork's UI restricts image sources (CSP or an allowlist), it must allow `nui://illenium-appearance/thumbnails/`.
+
+## Publishing to a media host
+
+`Config.Thumbnails.publish` (`server/thumbnails/publish.js`, `shared/thumbnails.lua` `PublishTarget` / `PackUrls`).
+`mode = "resource"` (default): nothing is uploaded, the images are served from the resource. `mode = "http"`:
+
+- **Target**: `preset` (`darkroom`, `fivemanage`, or false) fills every field the config leaves nil, then the defaults:
+  `url`, `method` (`POST`), `authHeader` (`Authorization`), `authPrefix` (`Bearer ` for Darkroom, empty for Fivemanage),
+  `authConvar` (`illenium-appearance:thumbnailsKey`; false: no key), `fileField` (`file`), `fileName`
+  (`{drawable}_{texture}.png`), `fields` (both presets: `path = "clothing/{gender}/{kind}/{id}"`,
+  `filename = "{drawable}_{texture}.png"`), `responseUrl` (`url` for Darkroom, `data.url` for Fivemanage). An incomplete
+  target is reported at start and nothing is published.
+- **Key**: read by the server from the convar when a batch starts; it is sent only in the auth header to `url` and never
+  logged, sent to clients or written to a file. Set it with `set` in server.cfg (`setr` / `sets` would replicate it).
+- **When**: every image a capture run writes is queued for upload as soon as it is processed (the run does not wait for
+  it); `/appearancethumbs publish` (console, or players with the command ace) and the studio's Results action (staff)
+  queue every image of `thumbnails/manifest.json` found on disk. One such batch at a time.
+- **Uploads**: `concurrency` (4, 1-8) at once, each with a `timeout` (30 s). A 5xx, 408, 429, timeout or network error
+  is retried `retries` (3) times after 1 s, 2 s, 4 s, … (30 s at most); other statuses, an answer that is not JSON or has
+  no http(s) URL at `responseUrl` fail at once. A failed image keeps loading from the resource.
+- **`data/thumbnails.json`** (version 1): `{ target = upload url, updated, items[gender][kind][id]["<drawable>_<texture>"]
+  = { url, hash } }`, hash = SHA-256 of the PNG. An image whose hash is recorded is not uploaded again; another `url`
+  (moving hosts) drops every hash, so the next batch uploads everything again (the old URLs serve until replaced). A
+  piece captured again while its upload runs records only its newest image. A piece recorded empty (and the "nothing
+  worn" images reprocessing removes) loses its entry; the host keeps the file.
+- **`keepLocal = false`**: an image is deleted from `thumbnails/` once its upload is confirmed (or found unchanged).
+  Undershirt images (component 8, texture 0) stay: the layering step analyses them from disk. UIs without the thumbnail
+  API (URL template only) and a switch back to `mode = "resource"` need the local copies.
+- **Clients**: each player asks once (`illenium-appearance:server:thumbnailUrls`) and gets the URLs as one latent event,
+  packed (`Thumbnails.PackUrls`: the prefix and suffix every URL shares are sent once); after every batch that published
+  something all players get the new set. `client.getThumbnailUrl` (grid pages, single pieces, the preload list) returns
+  the published URL of the image it picked, else the resource's `https://cfx-nui-<resource>/thumbnails/...` URL, so
+  preloading and fallbacks work as before. The studio's review list carries `imageUrl` beside `image`.
+- **Item images**: `metadata.imageurl` is the published URL when there is one (read again after every batch), else the
+  `nui://` URL. ox_inventory with `inventory:webhook` validates `https://` URLs against its `validhosts`.
+- **Log**: the server console names who started a batch (name, server id, license; or the console), the host, and when
+  it ends how many images were uploaded, unchanged, failed and missing on disk, plus one line per failed image. The
+  staff member who started it is notified.
 
 ## Assets we would make (not needed for the defaults)
 

@@ -157,8 +157,11 @@ local function getPieceLabel(piece)
 end
 
 -- Garment images for items (Config.ClothingItems.itemImages): the capture manifest as it was at resource start, because
--- FiveM serves (nui://) only the files that existed then
+-- FiveM serves (nui://) only the files that existed then. With Config.Thumbnails.publish mode "http" an image published
+-- to the media host is used by its URL (data/thumbnails.json, read again after every publish batch).
 local imageIndexes, imageFormat
+local publishedUrls -- Thumbnails.PackUrls; nil = not read yet, false = none
+local publishing = Thumbnails.PublishTarget(Config.Thumbnails.publish) ~= nil
 if settings.itemImages then
     local manifest = Thumbnails.Decode(LoadResourceFile(GetCurrentResourceName(), Thumbnails.MANIFEST_FILE))
     if manifest then
@@ -167,10 +170,20 @@ if settings.itemImages then
     end
 end
 
--- nui:// URL of the piece's garment image (ox_inventory shows metadata.imageurl instead of the item's icon), or nil
+-- URL of the piece's garment image, published or nui:// (ox_inventory shows metadata.imageurl instead of the item's icon), or nil
 local function getPieceImage(piece)
-    return imageIndexes and Thumbnails.GarmentUrl(GetCurrentResourceName(), imageIndexes, imageFormat, piece) or nil
+    if not imageIndexes then
+        return
+    end
+    if publishing and publishedUrls == nil then
+        publishedUrls = Thumbnails.PackUrls(Thumbnails.DecodePublished(LoadResourceFile(GetCurrentResourceName(), Thumbnails.PUBLISHED_FILE))) or false
+    end
+    return Thumbnails.GarmentUrl(GetCurrentResourceName(), imageIndexes, imageFormat, piece, publishedUrls or nil)
 end
+
+AddEventHandler("illenium-appearance:thumbnails:published", function()
+    publishedUrls = nil
+end)
 
 local function toItemMetadata(piece)
     local metadata = encodePiece(piece)

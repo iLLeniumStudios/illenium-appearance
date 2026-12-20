@@ -13,6 +13,9 @@
 //   mode "ped": hair and head overlays, kept on the head (key colour removed).
 // Images go to thumbnails/<gender>/<kind>/<id>/<drawable>_<texture>.png and thumbnails/manifest.json lists them
 // (server/thumbnails/manifest.js), merged with earlier runs. Answers are JSON { ok, error? } with CORS for the NUI page.
+// Config.Thumbnails.publish mode "http": every image written is also uploaded to the media host by the server
+// (server/thumbnails/publish.js) and its URL recorded in data/thumbnails.json; publishThumbnails uploads the images
+// already on disk. A finished batch raises illenium-appearance:thumbnails:published for server/thumbnails.lua.
 "use strict";
 
 (() => {
@@ -32,12 +35,14 @@
     const Manifest = lazy("IlleniumThumbnailManifest");
     const Upload = lazy("IlleniumThumbnailUpload");
     const Arms = lazy("IlleniumArmsAnalysis");
+    const Publish = lazy("IlleniumThumbnailPublish");
     const TOOL_WIDTH = 480; // arms and gloves frames are analysed at this width
     const MAX_GLOVE_FRAMES = 1024;
 
     const RESOURCE = GetCurrentResourceName();
     const ROOT = GetResourcePath(RESOURCE);
     const MANIFEST = path.join(ROOT, "thumbnails", "manifest.json");
+    const PUBLISHED = path.join(ROOT, "data", "thumbnails.json");
     const MANIFEST_WRITE_EVERY = 25;
     const MAX_BASELINES = 512; // baseline frames kept per run as PNG (mostly backdrop: small)
     const DECODED_BASELINES = 4; // of which decoded (~25 MB each at 3840x1600)
@@ -45,6 +50,9 @@
 
     const sessions = new Map(); // [token] = session (upload.js createSession)
     let manifest = null;
+    let published = null; // data/thumbnails.json (publish.js)
+    let publisher = null; // { signature, instance } of the target last used
+    let publishRun = null; // the running publishThumbnails batch
 
     function loadManifest() {
         if (!manifest) {
@@ -67,6 +75,108 @@
         fs.writeFileSync(MANIFEST, JSON.stringify(data));
     }
 
+    function loadPublished() {
+        if (!published) {
+            let text = "";
+            try {
+                text = fs.readFileSync(PUBLISHED, "utf8");
+            } catch {
+                // nothing published yet
+            }
+            published = Publish.parse(text);
+        }
+        return published;
+    }
+
+    function savePublished(data) {
+        fs.mkdirSync(path.dirname(PUBLISHED), { recursive: true });
+        fs.writeFileSync(PUBLISHED, JSON.stringify(data));
+    }
+
+    // The layering step reads the undershirt images (texture 0) from disk (analyseUndershirts): kept with keepLocal false
+    const keepLocalFor = (shot) => shot.kind === "component" && shot.id === 8 && shot.texture === 0;
+
+    /**
+     * The publisher of `publish` = { target, keepLocal } (server/thumbnails.lua; target: Thumbnails.PublishTarget), or
+     * { error: "no_key" } when the target needs a key and its convar is empty. The key is read from the server convar
+     * here and never leaves this file.
+     */
+    function publisherFor(publish) {
+        const { target } = publish;
+        const key = target.authConvar ? GetConvar(target.authConvar, "") : "";
+        if (target.authConvar && !key) return { error: "no_key" };
+        const signature = JSON.stringify(publish);
+        if (publisher && publisher.signature === signature && publisher.key === key) return publisher;
+        const instance = Publish.createPublisher({
+            target,
+            key,
+            keepLocal: publish.keepLocal !== false,
+            keepLocalFor,
+            manifest: loadPublished(),
+            fetch: (url, init) => fetch(url, init),
+            sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+            read: (shot) => fs.promises.readFile(path.join(ROOT, Manifest.file(shot))).catch(() => null),
+            removeLocal: (shot) => fs.rmSync(path.join(ROOT, Manifest.file(shot)), { force: true }),
+            save: savePublished,
+            log: (message) => console.log(`[illenium-appearance] ${message}`),
+        });
+        publisher = { signature, key, instance };
+        return publisher;
+    }
+
+    // A piece whose image is gone: no published URL either (the host keeps the file)
+    function forgetPublished(shot) {
+        if (publisher) {
+            publisher.instance.forget(shot);
+        } else if (Publish.remove(loadPublished(), shot)) {
+            savePublished(loadPublished());
+        }
+    }
+
+    const hostOf = (target) => {
+        try {
+            return new URL(target.url).origin;
+        } catch {
+            return "?";
+        }
+    };
+
+    function reportPublished(src, target, results, what) {
+        const summary = Publish.summarize(results);
+        console.log(`[illenium-appearance] Thumbnail publish to ${hostOf(target)} (${what}, player ${src}): ${summary.published} published, ${summary.unchanged} unchanged, ${summary.failed} failed${summary.missing ? `, ${summary.missing} not on disk` : ""}.`);
+        emit("illenium-appearance:thumbnails:published", Number(src) || 0, summary);
+        return summary;
+    }
+
+    /**
+     * Uploads every image of thumbnails/manifest.json found on disk (called by server/thumbnails.lua for the studio's
+     * Results action and `/appearancethumbs publish`): unchanged ones are skipped by hash. Returns { images } at once and
+     * reports the outcome with illenium-appearance:thumbnails:published; { error: "running" | "no_key" } otherwise.
+     */
+    exports("publishThumbnails", (src, publish) => {
+        if (publishRun) return { error: "running" };
+        const current = publisherFor(publish);
+        if (current.error) return current;
+        const shots = [];
+        for (const [gender, byKind] of Object.entries(loadManifest().items)) {
+            for (const [kind, byId] of Object.entries(byKind ?? {})) {
+                for (const [id, byDrawable] of Object.entries(byId ?? {})) {
+                    for (const [drawable, entry] of Object.entries(byDrawable ?? {})) {
+                        for (const texture of entry.t ?? []) shots.push({ gender, kind, id: Number(id), drawable: Number(drawable), texture });
+                    }
+                }
+            }
+        }
+        publishRun = Promise.all(shots.map((shot) => current.instance.publish(shot)))
+            .then((results) => reportPublished(src, publish.target, results, "existing images"))
+            .finally(() => {
+                publishRun = null;
+            });
+        return { images: shots.length };
+    });
+
+    exports("isPublishingThumbnails", () => publishRun !== null || (publisher?.instance.busy() ?? false));
+
     function findSession(src) {
         for (const session of sessions.values()) {
             if (session.src === String(src)) return session;
@@ -75,7 +185,17 @@
 
     // A run for player `src` (called by server/thumbnails.lua); returns the token only that player gets
     exports("createThumbnailSession", (src, settings) => {
-        return Upload.createSession(sessions, String(src), settings, Date.now()).token;
+        const session = Upload.createSession(sessions, String(src), settings, Date.now());
+        if (settings.publish && settings.steps?.thumbnails) {
+            const current = publisherFor(settings.publish);
+            if (current.error) {
+                console.log(`[illenium-appearance] Config.Thumbnails.publish: the convar ${settings.publish.target.authConvar} is empty (set it in server.cfg with \`set\`); this run's images stay in the resource only.`);
+            } else {
+                session.publisher = current.instance;
+                session.publishing = [];
+            }
+        }
+        return session.token;
     });
 
     /**
@@ -90,6 +210,7 @@
         for (const shot of shots) {
             fs.rmSync(path.join(ROOT, Manifest.file(shot)), { force: true });
             Manifest.recordEmpty(data, shot, "empty");
+            forgetPublished(shot);
         }
         if (shots.length > 0) writeManifest(size ?? data.size);
         return shots.length;
@@ -118,6 +239,10 @@
         console.log(`[illenium-appearance] Thumbnail capture by player ${src}: ${session.written} images written, ${session.empty.length} pieces without an image, ${session.failed} failed. Restart the resource so FiveM serves the new images.`);
         if (session.empty.length > 0) {
             console.log(`[illenium-appearance] Pieces recorded without an image (empty: the drawable shows nothing; not_loaded: it never streamed in):\n  ${session.empty.join("\n  ")}`);
+        }
+        if (session.publisher && session.publishing.length > 0) {
+            const target = session.publisher.target;
+            Promise.all(session.publishing).then((results) => reportPublished(src, target, results, "captured images"));
         }
     }
 
@@ -151,6 +276,7 @@
         fs.mkdirSync(path.dirname(file), { recursive: true });
         fs.writeFileSync(file, output);
         Manifest.record(loadManifest(), shot, scale);
+        session.publishing?.push(session.publisher.publish(shot, output));
         session.seen.add(Upload.pieceKey(shot));
         session.written++;
         noteWrite(session);
@@ -160,6 +286,7 @@
     function storeEmpty(session, shot, reason) {
         fs.rmSync(path.join(ROOT, Manifest.file(shot)), { force: true });
         Manifest.recordEmpty(loadManifest(), shot, reason);
+        forgetPublished(shot);
         session.seen.add(Upload.pieceKey(shot));
         session.empty.push(`${shot.gender} ${shot.kind} ${shot.id}/${shot.drawable}_${shot.texture} ${reason}`);
         noteWrite(session);

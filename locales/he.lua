@@ -975,7 +975,7 @@ Locales["he"] = {
         title = "Thumbnails",
         command = {
             help = "Photograph every clothing piece for the menu thumbnails",
-            scope = "missing (default), all, male, female, component:<id> or prop:<id>",
+            scope = "missing (default), all, male, female, component:<id>, prop:<id>, or publish (upload the captured images to the media host)",
             gender = "male or female: only that gender (optional, after a slot scope such as component:11)",
             studio = "Open the capture studio panel: thumbnails, arm fitting, glove table, review"
         },
@@ -989,6 +989,13 @@ Locales["he"] = {
         layeringProgress = "Layering: %s top %d (%d / %d) - X to stop",
         progress = "Capturing %s %s %d: %d / %d (%d sent) - X to stop",
         done = "%d images captured (%d failed). Restart the resource to use them.",
-        cancelled = "Stopped after %d images (%d failed). Run it again with \"missing\" to continue."
+        cancelled = "Stopped after %d images (%d failed). Run it again with \"missing\" to continue.",
+        publish = {
+            off = "Publishing is off: set Config.Thumbnails.publish.mode to \"http\" with a complete upload target",
+            noKey = "The media host key is missing: set the server convar named in Config.Thumbnails.publish.authConvar",
+            running = "A publish is already running",
+            started = "Publishing %d images to the media host (unchanged ones are skipped)",
+            done = "Thumbnails published: %d uploaded, %d unchanged, %d failed"
+        }
     }
 }

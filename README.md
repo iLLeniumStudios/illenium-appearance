@@ -474,6 +474,23 @@ illenium-appearance reads the folder and format through uz_AutoShot's `getShotsB
 
 The manifest records each add-on piece's clothing collection, so the new UI API finds the right image after add-on packs shift drawable numbers; `capture.perTexture = true` photographs every texture too (much longer). With [clothing items](#clothing-items), items get the garment image as their inventory icon (`Config.ClothingItems.itemImages`, ox_inventory `metadata.imageurl`); pieces without an image keep the item's icon.
 
+**Publishing to a media host** (optional, `Config.Thumbnails.publish`). By default (`mode = "resource"`) the captured images are served from this resource. With `mode = "http"` the server also uploads every image it captures to a media host and records its public URL in `data/thumbnails.json`; the menu, the studio's review and item images (`metadata.imageurl`) load it from there (cached by the host's CDN, no resource restart needed for new images), pieces without a URL still load from the resource. Uploads are made by the server only, never by players, so the key stays on the server: put it in a server convar with `set` in server.cfg (never `setr` or `sets`, never in a config file). Images captured before are uploaded with `/appearancethumbs publish` (console or staff) or the studio's Results tab; images whose content did not change since their last upload are skipped. With `keepLocal = false` an image is removed from `thumbnails/` once its upload is confirmed (undershirts stay: the layering step reads them; UIs without the thumbnail API need the local copies). Any host that takes a multipart upload and answers JSON works; `preset` fills the rest:
+
+- [Darkroom](https://github.com/iLLeniumStudios/darkroom) (self-hosted): a key with `media:write` and a public path for `clothing`:
+
+  ```lua
+  publish = { mode = "http", preset = "darkroom", url = "https://media.example.com/v1/files", authConvar = "illenium-appearance:thumbnailsKey", keepLocal = true, concurrency = 4, retries = 3, timeout = 30 },
+  ```
+
+  ```
+  set illenium-appearance:thumbnailsKey "<darkroom key>"
+  ```
+
+- Fivemanage (API v3): `preset = "fivemanage"` (no `url` needed; the key goes in the convar as is).
+- Any other endpoint: `preset = false` plus `url`, `method` (`POST` / `PUT`), `authHeader`, `authPrefix` (e.g. `"Bearer "`), `fileField`, `fileName`, `fields` (extra form fields; templates `{gender}` `{kind}` `{id}` `{drawable}` `{texture}`) and `responseUrl`, the dotted path of the public URL in the JSON answer (`url`, `data.url`, `files.0.url`). `authConvar = false` for a host without a key.
+
+Failed uploads (5xx, 408, 429, timeouts, network errors) are tried again `retries` times, 1 s, 2 s, 4 s, … apart; other answers fail at once and the image keeps loading from the resource. Every publish is logged in the server console (who started it, the host, how many images were uploaded, unchanged and failed). With ox_inventory's `inventory:webhook` convar set, item image URLs are validated: add the media host to its `validhosts`. Details: [docs/capture-studio.md](docs/capture-studio.md#publishing-to-a-media-host).
+
 ## Clothing prices
 
 Clothing shops can charge each changed piece on top of the store price (always with [clothing items](#clothing-items), otherwise with `Config.ClothingPrices.perPiece = true`). The price of a piece is, first match wins:

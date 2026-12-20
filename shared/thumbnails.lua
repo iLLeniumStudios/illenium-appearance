@@ -13,9 +13,15 @@
 -- without an image (the drawable shows nothing, or it
 -- never streamed in): the UI shows the number. Pure: decoding, indexing and lookups
 -- (server/thumbnails/manifest.js writes the same format).
+-- Published images (Config.Thumbnails.publish mode "http"): data/thumbnails.json, written by server/thumbnails/publish.js:
+--   { version = 1, target = upload url, updated, items = { [gender] = { [kind] = { ["<id>"] = { ["<drawable>_<texture>"] =
+--     { url, hash } } } } } }
+-- Clients get its URLs once (Thumbnails.PackUrls) and load those images from the media host instead of the resource.
 Thumbnails = {}
 
 Thumbnails.MANIFEST_FILE = "thumbnails/manifest.json"
+Thumbnails.PUBLISHED_FILE = "data/thumbnails.json"
+Thumbnails.PUBLISHED_VERSION = 1
 Thumbnails.VERSION = 2
 Thumbnails.GENDERS = { mp_m_freemode_01 = "male", mp_f_freemode_01 = "female" }
 -- Where the capture studio films its stand-in: open sky over the sea. Earlier versions moved the staff member's ped
@@ -159,9 +165,197 @@ function Thumbnails.UploadUrl(base, fields)
     return base .. (base:find("?", 1, true) and "&" or "?") .. table.concat(parts, "&")
 end
 
----nui:// URL of the garment image of a piece ({ model, kind, id, drawable, texture, collection?, localIndex? }) for
----inventory item metadata (ox_inventory `imageurl`), or nil when there is none. indexes: { [gender] = Thumbnails.Index }.
-function Thumbnails.GarmentUrl(resource, indexes, format, piece)
+-- Publishing (Config.Thumbnails.publish): presets of known hosts. Fields left nil in the config come from the preset,
+-- then from PUBLISH_DEFAULTS. Templates ({gender} {kind} {id} {drawable} {texture}) are filled per image.
+Thumbnails.PUBLISH_PRESETS = {
+    -- Darkroom (self-hosted): POST <server.publicUrl>/v1/files with "Authorization: Bearer <key>"; a key with media:write
+    -- and a public path prefix (clothing/...). The answer's `url` is the public URL
+    darkroom = {
+        authPrefix = "Bearer ",
+        fields = { path = "clothing/{gender}/{kind}/{id}", filename = "{drawable}_{texture}.png" },
+        responseUrl = "url",
+    },
+    -- Fivemanage / Arkser API v3: "Authorization: <key>"; the answer is { data = { url } }
+    fivemanage = {
+        url = "https://api.fivemanage.com/api/v3/file",
+        authPrefix = "",
+        fields = { path = "clothing/{gender}/{kind}/{id}", filename = "{drawable}_{texture}.png" },
+        responseUrl = "data.url",
+    },
+}
+
+Thumbnails.PUBLISH_DEFAULTS = {
+    method = "POST",
+    authHeader = "Authorization",
+    authPrefix = "",
+    authConvar = "illenium-appearance:thumbnailsKey",
+    fileField = "file",
+    fileName = "{drawable}_{texture}.png",
+    fields = {},
+    responseUrl = "url",
+    concurrency = 4,
+    retries = 3,
+    timeout = 30,
+}
+
+local function clampInteger(value, min, max, default)
+    local number = math.tointeger(tonumber(value))
+    if not number then
+        return default
+    end
+    return math.max(min, math.min(max, number))
+end
+
+---The upload target of Config.Thumbnails.publish for server/thumbnails/publish.js: { url, method, authHeader, authPrefix,
+---authConvar (false: no key), fileField, fileName, fields, responseUrl, concurrency, retries, timeout }. nil and the
+---problem when mode is not "http" or the config is incomplete.
+function Thumbnails.PublishTarget(publish)
+    if type(publish) ~= "table" or publish.mode ~= "http" then
+        return nil, "mode"
+    end
+    local preset = {}
+    if publish.preset then
+        preset = Thumbnails.PUBLISH_PRESETS[publish.preset]
+        if not preset then
+            return nil, ("unknown preset %q"):format(tostring(publish.preset))
+        end
+    end
+    local function pick(name)
+        local value = publish[name]
+        if value == nil then
+            value = preset[name]
+        end
+        if value == nil then
+            value = Thumbnails.PUBLISH_DEFAULTS[name]
+        end
+        return value
+    end
+    local target = {
+        url = pick("url"),
+        method = type(pick("method")) == "string" and pick("method"):upper() or nil,
+        authHeader = pick("authHeader"),
+        authPrefix = pick("authPrefix"),
+        authConvar = pick("authConvar"),
+        fileField = pick("fileField"),
+        fileName = pick("fileName"),
+        fields = pick("fields"),
+        responseUrl = pick("responseUrl"),
+        concurrency = clampInteger(pick("concurrency"), 1, 8, 4),
+        retries = clampInteger(pick("retries"), 0, 10, 3),
+        timeout = clampInteger(pick("timeout"), 5, 300, 30),
+    }
+    if type(target.url) ~= "string" or not target.url:match("^https?://[^%s]+$") then
+        return nil, "url"
+    end
+    if target.method ~= "POST" and target.method ~= "PUT" then
+        return nil, "method"
+    end
+    if target.authConvar ~= false and (type(target.authConvar) ~= "string" or target.authConvar == "") then
+        return nil, "authConvar"
+    end
+    if target.authConvar and (type(target.authHeader) ~= "string" or target.authHeader == "" or type(target.authPrefix) ~= "string") then
+        return nil, "authHeader"
+    end
+    if type(target.fileField) ~= "string" or target.fileField == "" or type(target.fileName) ~= "string" or target.fileName == "" then
+        return nil, "fileField"
+    end
+    if type(target.fields) ~= "table" then
+        return nil, "fields"
+    end
+    for name, value in pairs(target.fields) do
+        if type(name) ~= "string" or (type(value) ~= "string" and type(value) ~= "number") then
+            return nil, "fields"
+        end
+    end
+    if type(target.responseUrl) ~= "string" or not target.responseUrl:match("^[%w_%-]+[%w_%.%-]*$") then
+        return nil, "responseUrl"
+    end
+    return target
+end
+
+---data/thumbnails.json as a table, or nil when the text is not one of this version
+function Thumbnails.DecodePublished(text)
+    if type(text) ~= "string" or text == "" then
+        return
+    end
+    local ok, published = pcall(json.decode, text)
+    if not ok or type(published) ~= "table" or published.version ~= Thumbnails.PUBLISHED_VERSION or type(published.items) ~= "table" then
+        return
+    end
+    return published
+end
+
+local function commonAffixes(urls)
+    local prefix, suffix = urls[1], urls[1]
+    local shortest = #urls[1]
+    for i = 2, #urls do
+        local url = urls[i]
+        shortest = math.min(shortest, #url)
+        while url:sub(1, #prefix) ~= prefix do
+            prefix = prefix:sub(1, -2)
+        end
+        while #suffix > 0 and url:sub(-#suffix) ~= suffix do
+            suffix = suffix:sub(2)
+        end
+    end
+    -- The part of every URL left between prefix and suffix may be empty but they never overlap
+    local overlap = #prefix + #suffix - shortest
+    if overlap > 0 then
+        suffix = suffix:sub(overlap + 1)
+    end
+    return prefix, suffix
+end
+
+---The published URLs as clients get them, without hashes and with the parts every URL shares factored out:
+---{ prefix, suffix, items = { [gender] = { [kind] = { ["<id>"] = { ["<drawable>_<texture>"] = middle } } } } }, or nil
+---when nothing is published
+function Thumbnails.PackUrls(published)
+    local urls = {}
+    for _, byKind in pairs(published and published.items or {}) do
+        for _, byId in pairs(byKind) do
+            for _, slot in pairs(byId) do
+                for _, entry in pairs(slot) do
+                    if type(entry) == "table" and type(entry.url) == "string" then
+                        urls[#urls + 1] = entry.url
+                    end
+                end
+            end
+        end
+    end
+    if #urls == 0 then
+        return
+    end
+    local prefix, suffix = commonAffixes(urls)
+    local items = {}
+    for gender, byKind in pairs(published.items) do
+        for kind, byId in pairs(byKind) do
+            for id, slot in pairs(byId) do
+                for key, entry in pairs(slot) do
+                    if type(entry) == "table" and type(entry.url) == "string" then
+                        items[gender] = items[gender] or {}
+                        items[gender][kind] = items[gender][kind] or {}
+                        items[gender][kind][id] = items[gender][kind][id] or {}
+                        items[gender][kind][id][key] = entry.url:sub(#prefix + 1, #entry.url - #suffix)
+                    end
+                end
+            end
+        end
+    end
+    return { prefix = prefix, suffix = suffix, items = items }
+end
+
+---The published URL of one image (Thumbnails.PackUrls), or nil
+function Thumbnails.PublishedUrl(packed, gender, kind, id, drawable, texture)
+    local byKind = packed and packed.items[gender]
+    local slot = byKind and byKind[kind] and byKind[kind][tostring(id)]
+    local middle = slot and slot[("%d_%d"):format(drawable, texture)]
+    return middle and (packed.prefix .. middle .. packed.suffix) or nil
+end
+
+---Image URL of the garment of a piece ({ model, kind, id, drawable, texture, collection?, localIndex? }) for inventory
+---item metadata (ox_inventory `imageurl`): its published URL (urls: Thumbnails.PackUrls) when there is one, else nui://.
+---nil when there is no image. indexes: { [gender] = Thumbnails.Index }.
+function Thumbnails.GarmentUrl(resource, indexes, format, piece, urls)
     local gender = Thumbnails.GENDERS[piece.model]
     local index = gender and indexes and indexes[gender]
     local entry = index and Thumbnails.Find(index, piece.kind, piece.id, piece.drawable, piece.collection, piece.localIndex)
@@ -172,5 +366,6 @@ function Thumbnails.GarmentUrl(resource, indexes, format, piece)
     if not texture then
         return
     end
-    return ("nui://%s/%s"):format(resource, Thumbnails.Path(gender, piece.kind, piece.id, entry.drawable, texture, format))
+    return Thumbnails.PublishedUrl(urls, gender, piece.kind, piece.id, entry.drawable, texture)
+        or ("nui://%s/%s"):format(resource, Thumbnails.Path(gender, piece.kind, piece.id, entry.drawable, texture, format))
 end

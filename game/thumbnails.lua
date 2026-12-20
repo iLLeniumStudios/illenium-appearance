@@ -61,6 +61,17 @@ local function captureBaseUrl()
     return ("https://cfx-nui-%s/"):format(GetCurrentResourceName())
 end
 
+-- Published images (Config.Thumbnails.publish mode "http"): their URLs on the media host (Thumbnails.PackUrls), asked
+-- for once; the server sends them again after every publish. Until they arrive, and for pieces not published, the
+-- resource's own copy is used.
+local publishedUrls
+if Config.Thumbnails.enabled and Config.Thumbnails.source == CAPTURE and Config.Thumbnails.publish.mode == "http" then
+    RegisterNetEvent("illenium-appearance:client:thumbnailUrls", function(packed)
+        publishedUrls = packed
+    end)
+    TriggerServerEvent("illenium-appearance:server:thumbnailUrls")
+end
+
 ---URL of the captured image of a piece the ped can wear, or nil (no image, other source, not a freemode ped). Addon
 ---pieces are matched by their collection, so images survive addon packs shifting drawable numbers.
 function client.getThumbnailUrl(ped, kind, id, drawable, texture)
@@ -81,7 +92,9 @@ function client.getThumbnailUrl(ped, kind, id, drawable, texture)
     if not imageTexture then
         return
     end
-    return captureBaseUrl() .. Thumbnails.Path(gender, kind, id, entry.drawable, imageTexture, captureFormat), entry
+    local url = Thumbnails.PublishedUrl(publishedUrls, gender, kind, id, entry.drawable, imageTexture)
+        or captureBaseUrl() .. Thumbnails.Path(gender, kind, id, entry.drawable, imageTexture, captureFormat)
+    return url, entry
 end
 
 -- `appearanceSettings.thumbnails` for the ped, or nil (feature off, or a ped without an image set: only freemode peds)

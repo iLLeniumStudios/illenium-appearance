@@ -212,3 +212,123 @@ describe("Capture studio server", function()
         assert.is_not_nil(H.callback("illenium-appearance:server:studioRun", 1, { scope = "all", steps = {} }).plan)
     end)
 end)
+
+describe("Capture studio publishing", function()
+    local H, env, publishCalls, sessions
+    local STAFF = { ["command.appearancestudio"] = true }
+    local PUBLISHED = {
+        version = 1,
+        target = "http://127.0.0.1:8090/v1/files",
+        items = { male = { component = { ["11"] = {
+            ["5_0"] = { url = "http://127.0.0.1:8090/m/aaaa/original", hash = "h1" },
+            ["6_0"] = { url = "http://127.0.0.1:8090/m/bbbb/original", hash = "h2" },
+        } } } },
+    }
+
+    local function start(mode, answer)
+        publishCalls, sessions = {}, {}
+        H = Cfx.new({
+            resources = { "screenshot-basic" },
+            config = function(Config)
+                Config.Thumbnails.publish.mode = mode
+                Config.Thumbnails.publish.url = "http://127.0.0.1:8090/v1/files"
+            end,
+            before = function(h)
+                h.resourceFiles["data/thumbnails.json"] = Cfx.json.encode(PUBLISHED)
+                h.resourceFiles["thumbnails/manifest.json"] = Cfx.json.encode({ version = 2, format = "png", items = { male = { component = {
+                    ["11"] = { ["5"] = { t = { 0 }, k = "garment" }, ["7"] = { t = { 0 }, k = "garment" } },
+                } } } })
+                h.resourceFiles["data/autoarms.json"] = Cfx.json.encode({ version = 1, male = { tops = {}, review = {
+                    ["5"] = { drawable = 3, confidence = 0.2 }, ["7"] = { drawable = 4, confidence = 0.3 },
+                } }, female = {} })
+                h.resourceExports["illenium-appearance"] = {
+                    createThumbnailSession = function(_, src, settings)
+                        sessions[#sessions + 1] = settings
+                        return "token" .. #sessions
+                    end,
+                    publishThumbnails = function(_, src, settings)
+                        publishCalls[#publishCalls + 1] = { src = src, settings = settings }
+                        return answer or { images = 12 }
+                    end,
+                    isPublishingThumbnails = function() return false end,
+                }
+            end,
+        })
+        env = H.env
+        H.addPlayer(1, { aces = STAFF })
+        H.addPlayer(2)
+    end
+
+    local function printed(text)
+        for _, line in ipairs(H.prints) do
+            if line:find(text, 1, true) then
+                return line
+            end
+        end
+    end
+
+    it("starts a publish from the panel for staff only, with the resolved target, and logs who started it", function()
+        start("http")
+        assert.are.same({ error = "denied" }, H.callback("illenium-appearance:server:studioPublish", 2))
+        assert.are.equal(0, #publishCalls)
+        assert.are.same({ images = 12 }, H.callback("illenium-appearance:server:studioPublish", 1))
+        local call = publishCalls[1]
+        assert.are.equal(1, call.src)
+        assert.are.equal("http://127.0.0.1:8090/v1/files", call.settings.target.url)
+        assert.are.equal("Bearer ", call.settings.target.authPrefix)
+        assert.is_true(call.settings.keepLocal)
+        assert.truthy(printed("Thumbnail publish of 12 images to http://127.0.0.1:8090 started by Player1 (id 1,"))
+    end)
+
+    it("publishes from the console with `appearancethumbs publish` and says why it cannot", function()
+        start("http", { error = "no_key" })
+        H.command("appearancethumbs", 0, { scope = "publish" })
+        assert.are.equal(0, publishCalls[1].src)
+        assert.truthy(printed(env._L("thumbnails.publish.noKey")))
+        H.command("appearancethumbs", 1, { scope = "publish" })
+        assert.are.equal(env._L("thumbnails.publish.noKey"), H.notified(1, "error")[1].description)
+    end)
+
+    it("refuses to publish in mode resource and sends no URLs", function()
+        start("resource")
+        assert.are.same({ error = "thumbnails.publish.off" }, H.callback("illenium-appearance:server:studioPublish", 1))
+        assert.are.equal(0, #publishCalls)
+        H.emitNet("illenium-appearance:server:thumbnailUrls", 2)
+        assert.are.equal(0, #H.clientEventsFor(2, "illenium-appearance:client:thumbnailUrls"))
+        assert.are.same({ mode = "resource" }, H.callback("illenium-appearance:server:studioResults", 1).publish)
+        H.callback("illenium-appearance:server:studioRun", 1, { scope = "all", steps = { thumbnails = true } })
+        assert.is_nil(sessions[1].publish)
+    end)
+
+    it("sends each player the packed URLs once, and every player the new ones after a publish batch", function()
+        start("http")
+        H.emitNet("illenium-appearance:server:thumbnailUrls", 2)
+        H.emitNet("illenium-appearance:server:thumbnailUrls", 2)
+        local sent = H.clientEventsFor(2, "illenium-appearance:client:thumbnailUrls")
+        assert.are.equal(1, #sent)
+        assert.are.equal("http://127.0.0.1:8090/m/aaaa/original", env.Thumbnails.PublishedUrl(sent[1][1], "male", "component", 11, 5, 0))
+
+        H.resourceFiles["data/thumbnails.json"] = Cfx.json.encode({ version = 1, items = { male = { component = { ["11"] = {
+            ["5_0"] = { url = "http://127.0.0.1:8090/m/cccc/original", hash = "h3" },
+        } } } } })
+        H.emit("illenium-appearance:thumbnails:published", "", 1, { published = 1, unchanged = 4, failed = 0 })
+        local all = H.clientEventsFor(-1, "illenium-appearance:client:thumbnailUrls")
+        assert.are.equal("http://127.0.0.1:8090/m/cccc/original", env.Thumbnails.PublishedUrl(all[1][1], "male", "component", 11, 5, 0))
+        assert.are.equal(env._L("thumbnails.publish.done"):format(1, 4, 0), H.notified(1, "success")[1].description)
+    end)
+
+    it("passes the target to capture runs and reports published counts and URLs in results and review", function()
+        start("http")
+        H.callback("illenium-appearance:server:studioRun", 1, { scope = "all", steps = { thumbnails = true } })
+        assert.are.equal("url", sessions[1].publish.target.responseUrl)
+        assert.are.same({ mode = "http", published = 2, running = false }, H.callback("illenium-appearance:server:studioResults", 1).publish)
+        local review = {}
+        for _, item in ipairs(H.callback("illenium-appearance:server:studioReviewList", 1)) do
+            review[item.top] = item
+        end
+        assert.are.equal("thumbnails/male/component/11/5_0.png", review[5].image)
+        assert.are.equal("http://127.0.0.1:8090/m/aaaa/original", review[5].imageUrl)
+        assert.are.equal("thumbnails/male/component/11/7_0.png", review[7].image)
+        assert.is_nil(review[7].imageUrl)
+    end)
+end)

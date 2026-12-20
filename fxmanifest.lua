@@ -131,6 +131,7 @@ server_scripts {
   "server/thumbnails/image.js",
   "server/thumbnails/manifest.js",
   "server/thumbnails/upload.js",
+  "server/thumbnails/publish.js",
   "server/thumbnails/arms.js",
   "server/thumbnails/capture.js",
   "server/discord.lua",

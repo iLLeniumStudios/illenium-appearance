@@ -445,6 +445,11 @@ RegisterNUICallback("studio_reprocess", function(_, cb)
     cb({ changed = callback("illenium-appearance:server:studioReprocess") or 0 })
 end)
 
+-- Results: upload the captured images to the media host (Config.Thumbnails.publish) -> { images } or { error }
+RegisterNUICallback("studio_publish", function(_, cb)
+    cb(callback("illenium-appearance:server:studioPublish") or { error = "callback" })
+end)
+
 -- Review: the live stand-in -----------------------------------------------------------------------------------------
 
 function closeReview()

@@ -84,6 +84,28 @@ Config.Thumbnails = { -- Clothing images in the menu (when the UI variant suppor
         -- Where a character found at the studio spot after a crash goes when its last position before the run is unknown
         safeSpawn = { x = 195.17, y = -933.77, z = 30.69, heading = 144.0 },
     },
+    -- Where captured images are served from (README "Clothing thumbnails", docs/capture-studio.md). "resource": from this
+    -- resource (restart it after a capture). "http": the server also uploads every captured image to a media host (never
+    -- the clients: the key stays on the server), records its URL in data/thumbnails.json and the menu, the studio and item
+    -- images load it from there; images captured before are uploaded with `/appearancethumbs publish` or the studio's Results
+    publish = {
+        mode = "resource",
+        preset = "darkroom", -- Fills the fields below left nil: "darkroom", "fivemanage" or false (set them all)
+        -- Upload endpoint (Darkroom: "<server.publicUrl>/v1/files"); the fivemanage preset has its own
+        -- url = "https://media.example.com/v1/files",
+        -- Server convar holding the key, set in server.cfg with `set` (never `setr` / `sets`, never in a config file):
+        --   set illenium-appearance:thumbnailsKey "<key>"
+        -- false: the host needs no key
+        authConvar = "illenium-appearance:thumbnailsKey",
+        keepLocal = true, -- false: a published image is removed from thumbnails/ (undershirts stay: the layering step reads them)
+        -- From the preset unless set here: method ("POST"), authHeader ("Authorization"), authPrefix ("Bearer " for
+        -- darkroom), fileField ("file"), fileName ("{drawable}_{texture}.png"), fields (extra form fields, e.g.
+        -- { path = "clothing/{gender}/{kind}/{id}" }), responseUrl (dotted path of the public URL in the JSON answer:
+        -- "url" for darkroom, "data.url" for fivemanage). Templates: {gender} {kind} {id} {drawable} {texture}
+        concurrency = 4, -- Uploads at once (1-8)
+        retries = 3, -- Further attempts after a 5xx, 408, 429, timeout or network error (1 s, 2 s, 4 s, ... apart)
+        timeout = 30, -- Seconds per upload
+    },
 }
 -- Crash-safe editors: the look being edited is kept on the player's PC (resource KVP) every `interval` seconds and offered
 -- back when the same character opens that editor again after a crash or disconnect (drafts older than maxAge are dropped)

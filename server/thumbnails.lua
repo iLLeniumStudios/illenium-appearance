@@ -8,9 +8,37 @@
 -- screenshot-basic posts every frame over HTTP to capture.js (never over the game connection), which checks the run's
 -- token and plan. This file owns the commands, the routing bucket, the data files (shared/armsdata.lua) and the panel's
 -- server callbacks (results, review queue, review decisions).
+-- Config.Thumbnails.publish mode "http": capture.js uploads every image it writes to the media host (publish.js) and
+-- `/appearancethumbs publish` or the panel's Results action uploads the images already captured; clients get the
+-- published URLs once (latent event) and again after every finished batch.
 local capture = Config.Thumbnails.capture
 local studio = Config.Thumbnails.studio
 local RESOURCE = GetCurrentResourceName()
+local URLS_BYTES_PER_SECOND = 100000
+
+-- The upload target (shared/thumbnails.lua Thumbnails.PublishTarget), nil in mode "resource" or when incomplete
+local publishTarget, publishProblem = Thumbnails.PublishTarget(Config.Thumbnails.publish)
+if Config.Thumbnails.publish.mode == "http" then
+    if not publishTarget then
+        print(("^3[illenium-appearance] Config.Thumbnails.publish is incomplete (%s): images are served from the resource.^0"):format(publishProblem))
+    elseif publishTarget.authConvar and GetConvar(publishTarget.authConvar, "") == "" then
+        print(("^3[illenium-appearance] Config.Thumbnails.publish: set the media host key in server.cfg with `set %s \"<key>\"`; nothing is published until then.^0"):format(publishTarget.authConvar))
+    end
+end
+
+local function publishSettings()
+    return publishTarget and { target = publishTarget, keepLocal = Config.Thumbnails.publish.keepLocal ~= false } or nil
+end
+
+local packedUrls -- Thumbnails.PackUrls of data/thumbnails.json; nil = not read yet, false = nothing published
+local urlsSent = {} -- [src] = true once the player was sent the published URLs
+
+local function getPackedUrls()
+    if packedUrls == nil then
+        packedUrls = Thumbnails.PackUrls(Thumbnails.DecodePublished(LoadResourceFile(RESOURCE, Thumbnails.PUBLISHED_FILE))) or false
+    end
+    return packedUrls or nil
+end
 
 local sessions = {} -- [src] = { token, steps, bucket = routing bucket before the session }
 
@@ -45,6 +73,28 @@ end
 
 local function notify(src, key, kind)
     lib.notify(src, { title = _L("thumbnails.title"), description = _L(key), type = kind or "error", position = Config.NotifyOptions.position })
+end
+
+-- Who started a publish, for the console log
+local function describe(src)
+    if src <= 0 then
+        return "the server console"
+    end
+    return ("%s (id %d, %s)"):format(GetPlayerName(src) or "?", src, GetPlayerIdentifierByType(src, "license") or "no license")
+end
+
+---Uploads the images already captured (server/thumbnails/capture.js publishThumbnails; unchanged ones are skipped).
+---`src` is staff (command ace or studio panel) or the console (0); logged. Returns { images } or { error = locale key }.
+local function startPublish(src)
+    if not publishTarget then
+        return { error = "thumbnails.publish.off" }
+    end
+    local result = exports[RESOURCE]:publishThumbnails(src, publishSettings())
+    if result.error then
+        return { error = result.error == "running" and "thumbnails.publish.running" or "thumbnails.publish.noKey" }
+    end
+    print(("[illenium-appearance] Thumbnail publish of %d images to %s started by %s"):format(result.images, publishTarget.url:match("^https?://[^/]+"), describe(src)))
+    return { images = result.images }
 end
 
 -- Where a staff member stood when a run started, kept in the resource KVP until the run ends, so a character the
@@ -155,7 +205,8 @@ local function openRun(src, request)
         minExtent = math.max(0, math.min(1, tonumber(capture.matte.minExtent) or 0.4)),
         skinKeyThreshold = type(capture.skinKey) == "table" and tonumber(capture.skinKey.threshold) or nil,
         reframe = reframe,
-        skip = type(capture.skip) == "table" and capture.skip or {}
+        skip = type(capture.skip) == "table" and capture.skip or {},
+        publish = publishSettings()
     })
     rememberOrigin(src)
     local session = { token = token, steps = steps, originKey = originKey(src) }
@@ -264,6 +315,16 @@ local function gloveOptions()
 end
 
 local function startCommand(source, args)
+    if args.scope == "publish" then
+        local result = startPublish(source)
+        local message = result.error and _L(result.error) or _L("thumbnails.publish.started"):format(result.images)
+        if source <= 0 then
+            print("[illenium-appearance] " .. message)
+        else
+            lib.notify(source, { title = _L("thumbnails.title"), description = message, type = result.error and "error" or "inform", position = Config.NotifyOptions.position })
+        end
+        return
+    end
     if source <= 0 then
         print("^3[illenium-appearance] The capture studio runs in game: it photographs the clothes on your client.^0")
         return
@@ -461,7 +522,30 @@ lib.callback.register("illenium-appearance:server:studioResults", function(sourc
         arms[gender] = counts
         gloves[gender] = { shapes = #(glovearms.shapes or {}), styles = #(glovearms.styles or {}), review = #(glovearms.review or {}) }
     end
-    return { slots = slots, arms = arms, gloves = gloves, layering = layering, updated = manifest and manifest.updated }
+    local publish = { mode = publishTarget and "http" or "resource" }
+    if publishTarget then
+        local published = Thumbnails.DecodePublished(LoadResourceFile(RESOURCE, Thumbnails.PUBLISHED_FILE))
+        publish.published = 0
+        for _, byKind in pairs(published and published.items or {}) do
+            for _, byId in pairs(byKind) do
+                for _, slot in pairs(byId) do
+                    for _ in pairs(slot) do
+                        publish.published = publish.published + 1
+                    end
+                end
+            end
+        end
+        publish.running = exports[RESOURCE]:isPublishingThumbnails()
+    end
+    return { slots = slots, arms = arms, gloves = gloves, layering = layering, updated = manifest and manifest.updated, publish = publish }
+end)
+
+-- Results: upload the captured images to the media host (Config.Thumbnails.publish mode "http")
+lib.callback.register("illenium-appearance:server:studioPublish", function(source)
+    if not isStaff(source) then
+        return { error = "denied" }
+    end
+    return startPublish(source)
 end)
 
 -- Review queue: low-confidence arm fits, uncertain glove drawables, pieces without an image
@@ -470,25 +554,31 @@ lib.callback.register("illenium-appearance:server:studioReviewList", function(so
         return
     end
     local manifest = readManifest()
+    local urls = publishTarget and getPackedUrls()
     local items = {}
     for _, gender in ipairs(ArmsData.GENDERS) do
         local index = Thumbnails.Index(manifest, gender)
-        -- The captured image of a piece (path inside the resource), or nil
-        local function path(kind, id, drawable, texture)
+        -- The item with the captured image of a piece (texture 0): `image` its path inside the resource, `imageUrl` its
+        -- published URL when there is one
+        local function withImage(item, kind, id, drawable)
             local slot = index[kind] and index[kind][id]
             local entry = slot and slot.drawables[drawable]
-            local shown = entry and Thumbnails.Texture(entry, texture or 0)
-            return shown and Thumbnails.Path(gender, kind, id, drawable, shown) or nil
+            local shown = entry and Thumbnails.Texture(entry, 0)
+            if shown then
+                item.image = Thumbnails.Path(gender, kind, id, drawable, shown)
+                item.imageUrl = Thumbnails.PublishedUrl(urls, gender, kind, id, drawable, shown)
+            end
+            return item
         end
         local count = 0
         for key, entry in pairs((ArmsData.autoarms[gender] or {}).review or {}) do
             count = count + 1
             if count > MAX_REVIEW_ITEMS then break end
             local top = tonumber(key)
-            items[#items + 1] = {
+            items[#items + 1] = withImage({
                 type = "arms", gender = gender, top = top, drawable = entry.drawable, texture = entry.texture or 0,
-                confidence = entry.confidence, scores = entry.scores, c = entry.c, l = entry.l, image = path("component", 11, top, 0),
-            }
+                confidence = entry.confidence, scores = entry.scores, c = entry.c, l = entry.l,
+            }, "component", 11, top)
         end
         local glovearms = ArmsData.glovearms[gender] or {}
         local styles = {}
@@ -497,10 +587,10 @@ lib.callback.register("illenium-appearance:server:studioReviewList", function(so
         end
         for position, entry in ipairs(glovearms.review or {}) do
             if position > MAX_REVIEW_ITEMS then break end
-            items[#items + 1] = {
+            items[#items + 1] = withImage({
                 type = "glove", gender = gender, drawable = entry.drawable, shape = entry.shape, style = entry.style,
-                confidence = entry.confidence, reason = entry.reason, styles = styles, image = path("component", 3, entry.drawable, 0),
-            }
+                confidence = entry.confidence, reason = entry.reason, styles = styles,
+            }, "component", 3, entry.drawable)
         end
         local layering = Layering.data[gender] or {}
         local familyNames = {}
@@ -509,20 +599,20 @@ lib.callback.register("illenium-appearance:server:studioReviewList", function(so
         end
         for position, entry in ipairs(layering.familyReview or {}) do
             if position > MAX_REVIEW_ITEMS then break end
-            items[#items + 1] = {
+            items[#items + 1] = withImage({
                 type = "family", gender = gender, drawable = entry.drawable, family = entry.family, confidence = entry.confidence,
-                families = familyNames, image = path("component", 8, entry.drawable, 0),
-            }
+                families = familyNames,
+            }, "component", 8, entry.drawable)
         end
         count = 0
         for key, entry in pairs((Layering.data[gender] or {}).review or {}) do
             count = count + 1
             if count > MAX_REVIEW_ITEMS then break end
             local top = tonumber(key)
-            items[#items + 1] = {
+            items[#items + 1] = withImage({
                 type = "layering", gender = gender, top = top, mode = entry.mode, confidence = entry.confidence,
-                clipsWith = entry.clipsWith, c = entry.c, l = entry.l, image = path("component", 11, top, 0),
-            }
+                clipsWith = entry.clipsWith, c = entry.c, l = entry.l,
+            }, "component", 11, top)
         end
         count = 0
         for kind, byId in pairs(index) do
@@ -634,6 +724,34 @@ end)
 
 AddEventHandler("playerDropped", function()
     endSession(source)
+    urlsSent[source] = nil
+end)
+
+-- Published URLs (Config.Thumbnails.publish mode "http"): every player asks once (game/thumbnails.lua); sent latent
+RegisterNetEvent("illenium-appearance:server:thumbnailUrls", function()
+    local src = source
+    if not publishTarget or urlsSent[src] then
+        return
+    end
+    urlsSent[src] = true
+    TriggerLatentClientEvent("illenium-appearance:client:thumbnailUrls", src, URLS_BYTES_PER_SECOND, getPackedUrls())
+end)
+
+-- A publish batch finished (server/thumbnails/capture.js): the new URLs go to every player once, the staff member who
+-- started it is told the outcome
+AddEventHandler("illenium-appearance:thumbnails:published", function(src, summary)
+    packedUrls = nil
+    if publishTarget and summary.published > 0 then
+        TriggerLatentClientEvent("illenium-appearance:client:thumbnailUrls", -1, URLS_BYTES_PER_SECOND, getPackedUrls())
+    end
+    if src > 0 and GetPlayerName(src) then
+        lib.notify(src, {
+            title = _L("thumbnails.title"),
+            description = _L("thumbnails.publish.done"):format(summary.published, summary.unchanged, summary.failed),
+            type = summary.failed > 0 and "warning" or "success",
+            position = Config.NotifyOptions.position,
+        })
+    end
 end)
 
 -- A restart or stop of the resource during a run: every staff member gets their routing bucket back (the client
