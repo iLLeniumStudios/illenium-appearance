@@ -53,6 +53,10 @@ Config.Thumbnails = { -- Clothing images in the menu (when the UI variant suppor
         rebaselineEvery = 40, -- Pieces after which the slot's frame without a piece is taken again (absorbs any drift)
         body = "hidden", -- Stand-in for garments: "hidden" (no body meshes, the inside of a garment shows) or "skin" (light-skinned body)
         skinTone = 0, -- Head blend skin of the stand-in where skin shows (hair / overlay shots, body = "skin"): pick a light one
+        -- Pieces worn on the head (hats, glasses, ears, masks) are shot once more with only the stand-in's skin (head blend
+        -- skin) and eye colour changed: what differs between the two frames by more than `threshold` is face, eyes or the
+        -- shadow of the piece on the face, and is cut from the image. Pick a skin far from skinTone. false: off
+        skinKey = { skin = 15, eyeColor = 21, threshold = 12 },
         topArms = "none", -- Tops: "none" (no arms; sleeves show their inside) or "forced" (with the game's arms for the top)
         headCollection = false, -- Addon collection whose head drawable 0 is empty (docs/capture-studio.md): hides the head too
         overlays = true, -- Also photograph hair styles and barber overlays on the head (for barber / creator grids)

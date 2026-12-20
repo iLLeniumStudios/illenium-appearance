@@ -8,6 +8,8 @@
 //     A piece that shows nothing is answered { retry: "empty" } on its first attempt (the client waits longer and
 //     shoots again) and then recorded without an image ("empty" or "not_loaded"); a piece that reaches the frame's
 //     border is answered { retry: "edge" } (the client shoots it from farther away) until the last framing step;
+//   mode "skinkey": a piece worn on the head shot with another skin and eye colour just before its garment frame; what
+//     differs between the two is face, not piece (image.js removeSkin);
 //   mode "ped": hair and head overlays, kept on the head (key colour removed).
 // Images go to thumbnails/<gender>/<kind>/<id>/<drawable>_<texture>.png and thumbnails/manifest.json lists them
 // (server/thumbnails/manifest.js), merged with earlier runs. Answers are JSON { ok, error? } with CORS for the NUI page.
@@ -39,6 +41,7 @@
     const MANIFEST_WRITE_EVERY = 25;
     const MAX_BASELINES = 512; // baseline frames kept per run as PNG (mostly backdrop: small)
     const DECODED_BASELINES = 4; // of which decoded (~25 MB each at 3840x1600)
+    const SKIN_KEYS = 2; // skin-key frames kept decoded (the piece being shot, and its retry)
 
     const sessions = new Map(); // [token] = session (upload.js createSession)
     let manifest = null;
@@ -174,6 +177,14 @@
             while (session.baselines.size > MAX_BASELINES) session.baselines.delete(session.baselines.keys().next().value);
             return { status: 200 };
         }
+        if (shot.mode === "skinkey") {
+            // Kept for the piece's frame that follows (the client waits for this answer before shooting it)
+            const keys = (session.skinKeys ??= new Map());
+            keys.delete(Upload.pieceKey(shot));
+            keys.set(Upload.pieceKey(shot), Image.decodePng(image));
+            while (keys.size > SKIN_KEYS) keys.delete(keys.keys().next().value);
+            return { status: 200 };
+        }
         if (session.seen.has(Upload.pieceKey(shot))) return { status: 409, error: "duplicate" };
         if (shot.mode === "garment") {
             const baseline = getBaseline(session, shot.baselineKey);
@@ -192,6 +203,8 @@
                 feather: settings.feather,
                 neck: shot.neck,
                 head: shot.head,
+                skinKey: session.skinKeys?.get(Upload.pieceKey(shot)),
+                skinKeyThreshold: settings.skinKeyThreshold,
                 minArea: settings.minArea,
                 minExtent: settings.minExtent,
                 allowEdge: shot.step >= maxSteps,

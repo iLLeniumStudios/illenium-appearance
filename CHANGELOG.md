@@ -43,6 +43,10 @@ All notable changes to illenium-appearance are documented here. The format follo
 - Long garments are no longer cut off: a piece reaching the frame's border is shot again from farther away
   (`capture.reframe`) and keeps the slot's scale where it fits (`s` in the manifest otherwise); tops are framed for
   knee-length coats.
+- Captures of hats, glasses, ears and masks no longer carry the face under or around them (eyes, nose, brim shadows):
+  each is shot once more with another skin and eye colour and what changes is cut (`capture.skinKey`); masks no
+  longer have holes where their colour matched the face. Re-run those
+  slots (`/appearancethumbs prop:0`, `prop:1`, `prop:2`, `component:1`).
 - Captures: no floating eyes beside head pieces, tiny pieces (badges, pins) enlarged (`matte.minExtent`), no image for
   the "nothing worn" drawable 0 of masks, bags, chains, armour and decals, decals left out of broad scopes
   (`capture.skip`).

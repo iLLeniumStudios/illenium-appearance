@@ -522,6 +522,92 @@
         return count;
     }
 
+    /** The box { x0, y0, x1, y1 } (inclusive) around the mask's set pixels, null when none is set */
+    function maskBox(mask, width, height) {
+        let x0 = width;
+        let y0 = height;
+        let x1 = -1;
+        let y1 = -1;
+        for (let y = 0, p = 0; y < height; y++) {
+            for (let x = 0; x < width; x++, p++) {
+                if (!mask[p]) continue;
+                if (x < x0) x0 = x;
+                if (x > x1) x1 = x;
+                if (y < y0) y0 = y;
+                y1 = y;
+            }
+        }
+        return x1 < 0 ? null : { x0, y0, x1, y1 };
+    }
+
+    /**
+     * Skin key for pieces worn on the head: `skinKey` is the same frame (piece, pose, camera, light) with only the
+     * stand-in's skin tone and eye colour changed.
+     * - Every masked pixel that differs between the two by more than `threshold` is skin or eyes seen around or under the
+     *   piece (faces, ears, the shadow of a brim on the face), not the piece: it is dropped.
+     * - A hole of the mask enclosed by it (not reaching the frame's border) whose pixels mostly (`coveredShare`) stayed
+     *   the same through the skin change, over the head (not `backdrop`, its colour), is the piece where its colour
+     *   happens to match the skin of the baseline (masks): it is filled. Holes showing skin (a lens) or the backdrop
+     *   (an earring's ring) stay.
+     * An opening of `open` px then removes what is left of the edges. Changes `mask` in place.
+     */
+    function removeSkin(mask, shot, skinKey, { threshold = 12, open = 1, backdrop, coveredShare = 0.9 } = {}) {
+        const { width, height } = shot;
+        if (skinKey.width !== width || skinKey.height !== height) {
+            throw new Error(`skin key is ${skinKey.width}x${skinKey.height}, shot is ${width}x${height}`);
+        }
+        // Everything happens inside the mask's box: a hole reaching the box's edge reaches the outside
+        const box = maskBox(mask, width, height);
+        if (!box) return mask;
+        const a = shot.data;
+        const b = skinKey.data;
+        const boxWidth = box.x1 - box.x0 + 1;
+        const boxHeight = box.y1 - box.y0 + 1;
+        const at = (bp) => (box.y0 + Math.floor(bp / boxWidth)) * width + box.x0 + (bp % boxWidth);
+        // Unmasked pixels that stayed the same through the skin change over the head (not the backdrop): maybe the piece
+        const covered = new Uint8Array(boxWidth * boxHeight);
+        const free = new Uint8Array(boxWidth * boxHeight); // unmasked after the skin is dropped
+        for (let bp = 0; bp < covered.length; bp++) {
+            const p = at(bp);
+            const i = p * 4;
+            if (maxDifference(a, i, b, i) > threshold) {
+                mask[p] = 0;
+            } else if (!mask[p] && !(backdrop && maxDifference(a, i, backdrop, 0) <= 24)) {
+                covered[bp] = 1;
+            }
+            free[bp] = mask[p] ? 0 : 1;
+        }
+        // Holes: 4-connected components of unmasked pixels; the ones touching the box's edge are the outside
+        const queue = new Int32Array(covered.length);
+        for (let start = 0; start < free.length; start++) {
+            if (free[start] !== 1) continue;
+            free[start] = 2;
+            queue[0] = start;
+            let head = 0;
+            let tail = 1;
+            let coveredCount = 0;
+            let enclosed = true;
+            while (head < tail) {
+                const bp = queue[head++];
+                coveredCount += covered[bp];
+                const x = bp % boxWidth;
+                const y = (bp - x) / boxWidth;
+                if (x === 0 || y === 0 || x === boxWidth - 1 || y === boxHeight - 1) enclosed = false;
+                if (x > 0 && free[bp - 1] === 1) (free[bp - 1] = 2), (queue[tail++] = bp - 1);
+                if (x < boxWidth - 1 && free[bp + 1] === 1) (free[bp + 1] = 2), (queue[tail++] = bp + 1);
+                if (y > 0 && free[bp - boxWidth] === 1) (free[bp - boxWidth] = 2), (queue[tail++] = bp - boxWidth);
+                if (y < boxHeight - 1 && free[bp + boxWidth] === 1) (free[bp + boxWidth] = 2), (queue[tail++] = bp + boxWidth);
+            }
+            if (!enclosed || coveredCount < coveredShare * tail) continue;
+            for (let k = 0; k < tail; k++) {
+                if (covered[queue[k]]) mask[at(queue[k])] = 1;
+            }
+        }
+        const opened = morph(morph(mask, width, height, open, true), width, height, open, false);
+        mask.set(opened);
+        return mask;
+    }
+
     /** Whether the mask reaches within `margin` px of the frame's border: the piece may go on outside the frame */
     function touchesBorder(mask, width, height, margin = 2) {
         const m = Math.max(1, margin);
@@ -562,6 +648,9 @@
      *     the canvas shrinks by it, so the piece keeps the standard scale where it fits;
      *   neck: the neck's height on screen (0-1 from the top) for pieces worn below the head (removeRemnants);
      *   head: a piece worn on the head (removeIslands);
+     *   skinKey: the decoded frame of the piece with the stand-in's skin and eyes changed (removeSkin), whose pixels
+     *     count as changed above skinKeyThreshold (default 12);
+     * Pixels of the shot showing the backdrop (the colour of the baseline's top-left corner) are never the piece.
      *   minExtent: a piece spanning less than this share of the canvas is enlarged to it (scale above 1);
      *   minArea: at or below this share of the standard canvas the piece counts as empty;
      *   allowEdge: keep a piece that touches the frame's border (else answer "edge": shoot it from farther away).
@@ -570,11 +659,18 @@
      *   when it was enlarged)
      */
     function processGarment(baseline, png, {
-        size, canvas = 0.6, zoom = 1, threshold, open, feather, neck, head = false, minArea = 0.002, minExtent = 0, allowEdge = true, edgeMargin = 2,
+        size, canvas = 0.6, zoom = 1, threshold, open, feather, neck, head = false, skinKey, skinKeyThreshold = 12, minArea = 0.002,
+        minExtent = 0, allowEdge = true, edgeMargin = 2,
     }) {
         const shot = decodePng(png);
         const { width, height } = shot;
         const mask = differenceMask(baseline, shot, threshold, open);
+        // Where the shot shows the backdrop, something of the stand-in moved away (hair strands): never the piece
+        const backdrop = baseline.data.slice(0, 3);
+        for (let p = 0; p < mask.length; p++) {
+            if (mask[p] && maxDifference(shot.data, p * 4, backdrop, 0) <= 24) mask[p] = 0;
+        }
+        if (skinKey) removeSkin(mask, shot, skinKey, { threshold: skinKeyThreshold, open, backdrop });
         if (neck > 0 && neck < 1) removeRemnants(mask, baseline, shot, { zoneBottom: neck * height });
         if (head) removeIslands(mask, baseline, shot);
         const side = Math.max(8, Math.round((Math.max(0.05, Math.min(2, canvas)) * Math.min(width, height)) / Math.max(1, zoom)));
@@ -606,6 +702,7 @@
         matteDifference,
         removeRemnants,
         removeIslands,
+        removeSkin,
         touchesBorder,
         slotSquare,
         processGarment,

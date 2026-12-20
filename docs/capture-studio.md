@@ -91,6 +91,14 @@ opening (the probe area grown by 2 px) by more than `clipAbove` is recorded in `
 
 - **Head pieces** (masks, hats, glasses, ears): small regions the baseline explains (eyes and face beside a headset,
   blinks) are dropped (`removeIslands`); parts of the piece (earrings, lenses) are not skin and stay.
+- **Skin key** (the same head pieces): each one is shot a second time with only the stand-in's skin and eye colour
+  changed (`capture.skinKey`: skin 15, eye colour 21). Every pixel that differs between the two frames by more than
+  `skinKey.threshold` (12) is face: skin around or inside the piece, eyes, mouth, the shadow of a brim. It is cut
+  (`removeSkin`), so a hat no longer carries the face under it, and a "piece" that only moves the face is recorded
+  without an image. The other way round, a hole in a mask where its colour matched the face (the plain difference
+  misses it) stayed the same through the skin change: it is the mask and is filled. Holes that show skin (lenses) or
+  the backdrop (an earring's ring) stay. It costs one extra frame per head piece. `skinKey = false` turns it off.
+  Check that skin 15 looks far from `skinTone` on the server's game build.
 - **Tiny pieces** (badges, pins) spanning less than `matte.minExtent` (0.4) of the canvas are enlarged to it; the
   manifest notes the scale (`s` above 1).
 - **"Nothing worn"** (drawable 0 of masks, bags, chains, armour, decals) is never photographed; images earlier versions

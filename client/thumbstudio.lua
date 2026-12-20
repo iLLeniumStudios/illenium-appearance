@@ -468,7 +468,20 @@ local function waitForSlot(run, limit)
     end
 end
 
--- Uploads a baseline and waits for its answer (its pieces need it on the server); one retry, then the run stops
+-- Head blend skin and eye colour of the stand-in (same face shape), applied before the next frame
+local function setFace(ped, skin, eyeColor)
+    skin = math.floor(tonumber(skin) or 0)
+    SetPedHeadBlendData(ped, 0, 0, 0, skin, skin, 0, 0.0, 1.0, 0.0, false)
+    SetPedEyeColor(ped, math.floor(tonumber(eyeColor) or 0))
+    local deadline = GetGameTimer() + 3000
+    repeat
+        Wait(0)
+    until HasPedHeadBlendFinished(ped) or GetGameTimer() > deadline
+    Wait(SETTLE_MS)
+end
+
+-- Uploads a frame and waits for its answer (baselines and skin keys: the piece's frame needs it on the server); one
+-- retry, then the run stops
 local function sendBaseline(run, fields)
     waitForSlot(run, 1)
     for attempt = 1, 2 do
@@ -684,6 +697,18 @@ local function preparePiece(run, ctx, piece)
         fields.step, fields.attempt, fields.loaded = piece.step, piece.attempt, loaded and 1 or 0
         fields.neck = view.neckY or nil
         fields.head = ON_HEAD[kind] and ON_HEAD[kind][id] and 1 or nil
+        -- Skin key: the same frame with another skin and eye colour, uploaded (and kept by the server) before the piece's
+        -- frame; whatever differs between the two is face, not piece
+        if fields.head and type(settings.skinKey) == "table" then
+            setFace(ped, settings.skinKey.skin, settings.skinKey.eyeColor)
+            local sent = sendBaseline(run, {
+                token = ctx.token, mode = "skinkey", gender = gender, kind = kind, id = id, drawable = drawable, texture = texture,
+            })
+            setFace(ped, settings.skinTone, 0)
+            if not sent then
+                return
+            end
+        end
     else
         dress(ped, gender, "skin", nil)
         if kind == "overlay" then
@@ -822,8 +847,7 @@ local function spawnStandIn(gender)
     SetEntityHeading(ped, STUDIO_HEADING)
     SetEntityInvincible(ped, true)
     stillPed(ped, gender)
-    local skin = math.floor(tonumber(settings.skinTone) or 0)
-    SetPedHeadBlendData(ped, 0, 0, 0, skin, skin, 0, 0.0, 1.0, 0.0, false)
+    setFace(ped, settings.skinTone, 0)
     local pose = studio.pose
     if pose and not holdPose(ped, pose) then
         print(("^3[illenium-appearance] Capture pose %s/%s did not start: the stand-in is not frozen.^0"):format(pose.dict, pose.anim))

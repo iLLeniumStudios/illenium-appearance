@@ -225,6 +225,113 @@ describe("head pieces and tiny pieces", () => {
         expect(both[42 * 80 + 56]).toBe(1);
     });
 
+    it("skin key: cuts the face under a hat (eyes, brim shadow) and keeps the hat", () => {
+        const LIGHT = [225, 190, 165, 255];
+        const DARK = [120, 80, 60, 255];
+        // The same head in two skins: the baseline (skin A), the hat shot (skin A), the skin key (skin B)
+        const head = (skin, eyes, shade) => {
+            const image = frame(80, 80, BACKDROP);
+            paint(image, 25, 10, 55, 60, skin);
+            paint(image, 32, 25, 36, 27, eyes);
+            paint(image, 44, 25, 48, 27, eyes);
+            if (shade) paint(image, 25, 18, 55, 24, skin.map((value, i) => (i === 3 ? 255 : value >> 1))); // brim shadow
+            return image;
+        };
+        const hat = (image) => {
+            paint(image, 20, 6, 60, 12, [200, 30, 30, 255]); // crown
+            paint(image, 14, 12, 66, 18, [200, 30, 30, 255]); // brim
+            return image;
+        };
+        const baseline = head(LIGHT, [90, 140, 200, 255], false);
+        const shot = hat(head(LIGHT, [250, 250, 250, 255], true)); // blinked eyes and the brim's shadow differ too
+        const key = hat(head(DARK, [40, 120, 40, 255], true));
+
+        const plain = Image.differenceMask(baseline, shot, 24, 0);
+        expect(plain[21 * 80 + 40]).toBe(1); // without the key the shadowed face is part of the piece
+
+        const mask = Image.differenceMask(baseline, shot, 24, 0);
+        Image.removeSkin(mask, shot, key, { threshold: 12, open: 0 });
+        expect(mask[21 * 80 + 40]).toBe(0); // shadow on the face
+        expect(mask[26 * 80 + 34]).toBe(0); // eyes
+        expect(mask[8 * 80 + 40]).toBe(1); // crown
+        expect(mask[15 * 80 + 16]).toBe(1); // brim beside the head
+        expect(mask[15 * 80 + 40]).toBe(1); // brim over the face
+
+        // A "piece" that only changes the face (prop 0/225: eyes and mouth) is empty
+        const faceOnly = head(LIGHT, [250, 250, 250, 255], false);
+        const faceOnlyKey = head(DARK, [40, 120, 40, 255], false);
+        const result = Image.processGarment(baseline, Image.encodePng(faceOnly), {
+            size: 16, canvas: 0.85, open: 0, head: true, skinKey: faceOnlyKey,
+        });
+        expect(result.status).toBe("empty");
+    });
+
+    it("skin key: fills a mask where it matches the skin, not a lens over the eyes or a ring around the backdrop", () => {
+        const LIGHT = [225, 190, 165, 255];
+        const DARK = [120, 80, 60, 255];
+        const head = (skin) => {
+            const image = frame(80, 80, BACKDROP);
+            paint(image, 25, 10, 55, 60, skin);
+            return image;
+        };
+        const baseline = head(LIGHT);
+
+        // A brown mask over the face with a skin-coloured patch (the difference matting misses it)
+        const mask = (image) => {
+            paint(image, 24, 9, 56, 50, [110, 70, 50, 255]);
+            paint(image, 34, 30, 46, 38, LIGHT);
+            return image;
+        };
+        const masked = Image.differenceMask(baseline, mask(head(LIGHT)), 24, 0);
+        expect(masked[34 * 80 + 40]).toBe(0);
+        Image.removeSkin(masked, mask(head(LIGHT)), mask(head(DARK)), { open: 0, backdrop: BACKDROP });
+        expect(masked[34 * 80 + 40]).toBe(1);
+
+        // Glasses: a frame around a lens that shows the skin behind it; the skin stays out
+        const glasses = (skin) => {
+            const image = head(skin);
+            paint(image, 30, 22, 44, 32, [20, 20, 20, 255]);
+            paint(image, 32, 24, 42, 30, skin.map((value, i) => (i === 3 ? 255 : value - 30))); // tinted lens
+            return image;
+        };
+        const shotGlasses = glasses(LIGHT);
+        const keyGlasses = glasses(DARK);
+        const lens = Image.differenceMask(baseline, shotGlasses, 24, 0);
+        Image.removeSkin(lens, shotGlasses, keyGlasses, { open: 0, backdrop: BACKDROP });
+        expect(lens[22 * 80 + 31]).toBe(1);
+        expect(lens[27 * 80 + 37]).toBe(0);
+
+        // An earring's ring beside the head around the backdrop
+        const ring = (image) => {
+            paint(image, 60, 40, 70, 50, [240, 200, 40, 255]);
+            paint(image, 62, 42, 68, 48, BACKDROP);
+            return image;
+        };
+        const ringMask = Image.differenceMask(baseline, ring(head(LIGHT)), 24, 0);
+        Image.removeSkin(ringMask, ring(head(LIGHT)), ring(head(DARK)), { open: 0, backdrop: BACKDROP });
+        expect(ringMask[41 * 80 + 61]).toBe(1);
+        expect(ringMask[45 * 80 + 65]).toBe(0);
+    });
+
+    it("leaves out the backdrop a piece uncovers (strands that moved away)", () => {
+        const baseline = frame(80, 80, BACKDROP);
+        paint(baseline, 25, 10, 55, 60, SKIN);
+        paint(baseline, 56, 20, 58, 40, [90, 60, 40, 255]); // a strand beside the head
+        const shot = copy(baseline);
+        paint(shot, 56, 20, 58, 40, BACKDROP); // gone in the shot
+        paint(shot, 20, 30, 24, 34, [240, 200, 40, 255]); // the earring
+        const result = Image.processGarment(baseline, Image.encodePng(shot), { size: 32, canvas: 0.85, open: 0, feather: 0, minArea: 0 });
+        const pixels = Image.decodePng(result.png).data;
+        expect(pixels.some((value, i) => i % 4 === 3 && value > 0)).toBe(true); // the earring
+        expect(pixels.some((value, i) => i % 4 === 1 && value === 177 && pixels[i + 2] > 0)).toBe(false); // no backdrop
+    });
+
+    it("skin key frames are accepted for garments, not overlays", () => {
+        const shot = { mode: "skinkey", gender: "male", kind: "prop", id: 0, drawable: 30, texture: 0 };
+        expect(Manifest.validShot(shot)?.mode).toBe("skinkey");
+        expect(Manifest.validShot({ ...shot, kind: "overlay", id: 1 })).toBeNull();
+    });
+
     it("enlarges a piece spanning less than minExtent of the canvas and records the scale", () => {
         const baseline = frame(80, 80, BACKDROP);
         const pin = copy(baseline);

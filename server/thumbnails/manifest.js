@@ -14,7 +14,8 @@
     const VERSION = 2;
     const PROP_IDS = new Set([0, 1, 2, 6, 7]);
     const OVERLAY_IDS = new Set([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
-    const MODES = new Set(["garment", "ped", "baseline"]);
+    // skinkey: the frame of a head piece with the stand-in's skin and eyes changed (image.js removeSkin)
+    const MODES = new Set(["garment", "ped", "baseline", "skinkey"]);
 
     const isIndex = (value, max) => Number.isInteger(value) && value >= 0 && value <= max;
     // Slots whose drawable 0 is "nothing worn" (mask, bag, chain, armour, decal): never an image
@@ -70,7 +71,7 @@
         if (kind === "component" ? !isIndex(id, 11) : kind === "prop" ? !PROP_IDS.has(id) : kind !== "overlay" || !OVERLAY_IDS.has(id)) {
             return null;
         }
-        if (shot.mode === "garment" && kind === "overlay") return null;
+        if ((shot.mode === "garment" || shot.mode === "skinkey") && kind === "overlay") return null;
         if (!isIndex(drawable, 9999) || !isIndex(texture, 255)) return null;
         const valid = { mode: shot.mode, gender, kind, id, drawable, texture };
         if (validKey) valid.baselineKey = key;

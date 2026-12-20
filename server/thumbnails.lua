@@ -153,6 +153,7 @@ local function openRun(src, request)
         feather = capture.matte.feather,
         minArea = tonumber(capture.matte.minArea) or 0.002,
         minExtent = math.max(0, math.min(1, tonumber(capture.matte.minExtent) or 0.4)),
+        skinKeyThreshold = type(capture.skinKey) == "table" and tonumber(capture.skinKey.threshold) or nil,
         reframe = reframe,
         skip = type(capture.skip) == "table" and capture.skip or {}
     })
