@@ -572,17 +572,17 @@ local function getAppearanceSettings()
         shapeMix = {
             min = 0,
             max = 1,
-            factor = 0.1,
+            factor = 0.01,
         },
         skinMix = {
             min = 0,
             max = 1,
-            factor = 0.1,
+            factor = 0.01,
         },
         thirdMix = {
             min = 0,
             max = 1,
-            factor = 0.1,
+            factor = 0.01,
         }
     }
 
@@ -590,7 +590,7 @@ local function getAppearanceSettings()
     local faceFeatures = table.create(0, size)
     for i = 1, size do
         local feature = constants.FACE_FEATURES[i]
-        faceFeatures[feature] = { min = -1, max = 1, factor = 0.1}
+        faceFeatures[feature] = { min = -1, max = 1, factor = 0.01}
     end
 
     local colors = getRgbColors()
@@ -632,7 +632,7 @@ local function getAppearanceSettings()
 
     local eyeColor = {
         min = 0,
-        max = 30
+        max = #constants.EYE_COLORS - 1
     }
 
     return {

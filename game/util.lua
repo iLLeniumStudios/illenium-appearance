@@ -220,17 +220,10 @@ local function getPedHeadBlend(ped)
     -- GET_PED_HEAD_BLEND_DATA
     local shapeFirst, shapeSecond, shapeThird, skinFirst, skinSecond, skinThird, shapeMix, skinMix, thirdMix = Citizen.InvokeNative(0x2746BD9D88C5C5D0, ped, Citizen.PointerValueIntInitialized(0), Citizen.PointerValueIntInitialized(0), Citizen.PointerValueIntInitialized(0), Citizen.PointerValueIntInitialized(0), Citizen.PointerValueIntInitialized(0), Citizen.PointerValueIntInitialized(0), Citizen.PointerValueFloatInitialized(0), Citizen.PointerValueFloatInitialized(0), Citizen.PointerValueFloatInitialized(0))
 
-    shapeMix = tonumber(string.sub(shapeMix, 0, 4))
-    if shapeMix > 1 then shapeMix = 1 end
-
-    skinMix = tonumber(string.sub(skinMix, 0, 4))
-    if skinMix > 1 then skinMix = 1 end
-
-    if not thirdMix then
-        thirdMix = 0
-    end
-    thirdMix = tonumber(string.sub(thirdMix, 0, 4))
-    if thirdMix > 1 then thirdMix = 1 end
+    -- Mixes move in steps of 0.01 (game/customization.lua)
+    shapeMix = math.min(1, round(shapeMix, 2))
+    skinMix = math.min(1, round(skinMix, 2))
+    thirdMix = math.min(1, round(thirdMix or 0, 2))
 
 
     return {
@@ -254,7 +247,7 @@ local function getPedFaceFeatures(ped)
 
     for i = 1, size do
         local feature = constants.FACE_FEATURES[i]
-        faceFeatures[feature] = round(GetPedFaceFeature(ped, i-1), 1)
+        faceFeatures[feature] = round(GetPedFaceFeature(ped, i-1), 2)
     end
 
     return faceFeatures
@@ -271,7 +264,7 @@ local function getPedHeadOverlays(ped)
         local _, value, _, firstColor, secondColor, opacity = GetPedHeadOverlayData(ped, i-1)
 
         if value ~= 255 then
-            opacity = round(opacity, 1)
+            opacity = round(opacity, 2)
         else
             value = 0
             opacity = 0

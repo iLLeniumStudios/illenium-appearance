@@ -55,6 +55,7 @@ client_scripts {
   "game/customization.lua",
   "game/camera.lua",
   "game/thumbnails.lua",
+  "game/clothingnames.lua",
   "game/nui.lua",
   "game/ui.lua",
   "client/outfits.lua",

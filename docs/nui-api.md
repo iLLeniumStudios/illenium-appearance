@@ -22,6 +22,7 @@ which stays valid. Lua side: `client/nuiapi.lua`; payload additions in `game/cus
 | `cart` | always | `appearance_get_cart` |
 | `paymentAccounts` | `Config.ShopPayment.accounts` has more than one account | `appearance_set_payment` |
 | `thumbnailApi` | `Config.Thumbnails.enabled` and `source = "capture"` | `appearance_get_thumbnails`, `appearance_get_thumbnail`, `appearance_get_thumbnail_preload` |
+| `clothingNames` | always | `appearance_get_clothing_names` |
 | `drafts` | `Config.CreatorDrafts.enabled` | `appearance_display.draft`, `appearance_discard_draft` |
 | `outfitManagement` | `Config.OutfitsInEditor` | `appearance_outfit_code`, `appearance_import_outfit_code`, `appearance_rename_outfit`, `appearance_delete_outfit` |
 | `outfitSharing` | `Config.OutfitsInEditor` and `Config.OutfitSharing.enabled` | `appearance_get_nearby_players`, `appearance_share_outfit` |
@@ -107,6 +108,18 @@ collection, so images stay right when addon packs shift drawable numbers (unlike
 
 Call the preload after `appearance_get_data` and after a model change. A failed image load is normal (not every piece
 has one): fall back to the number view.
+
+## Clothing names (`clothingNames`)
+
+The game's names of base-game and DLC pieces, from its shop data (shop item -> text label -> `GetLabelText`). Add-on
+pieces and the first base pieces have no shop item: show their number. Lua caches each drawable per model and slot and
+spreads a large range over frames (100 lookups each), so ask for the visible range and only for the whole slot when the
+player searches by name. Hair has no names.
+
+```ts
+// appearance_get_clothing_names: { kind: 'component' | 'prop', id, from?: number, to?: number (at most 1000 drawables) }
+//   -> { names: { drawable: number, name: string }[] } (names of texture 0, e.g. "Black Smooth Fitted")
+```
 
 ## Drafts (`drafts`)
 

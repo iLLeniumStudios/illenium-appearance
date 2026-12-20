@@ -108,6 +108,7 @@ Locales["ro-RO"] = {
             moleAndFreckles = "Alunite si pistrui",
             chestHair = "Parul de pe piept",
             bodyBlemishes = "Pete corporale",
+            addBodyBlemishes = "Pete corporale (+)",
             eyeColor = "Culoare ochi"
         },
         components = {
@@ -339,7 +340,14 @@ Locales["ro-RO"] = {
                 unfavourite = "Remove from favourites",
                 none = "None",
                 remove = "Take off",
-                item = "Item %d"
+                item = "Item %d",
+                searchNames = "Search a name or number",
+                showImages = "Show images",
+                showNumbers = "Show numbers",
+                piece = "Piece",
+                colour1 = "Colour",
+                position = "%d of %d",
+                noSuchNumber = "No piece with that number"
             },
             cart = {
                 title = "Bag",
@@ -389,7 +397,10 @@ Locales["ro-RO"] = {
                 third = "Third parent",
                 thirdHint = "Blends a third face and skin into both parents.",
                 previous = "Previous",
-                next = "Next"
+                next = "Next",
+                face = "Face",
+                skin = "Skin",
+                linked = "Skin follows face"
             },
             appearance = {
                 style = "Style",

@@ -24,6 +24,7 @@ local SERVER_FEATURES = {
     cart = function() return true end,
     paymentAccounts = function() return #(Config.ShopPayment.accounts or {}) > 1 end,
     thumbnailApi = function() return Config.Thumbnails.enabled and Config.Thumbnails.source == "capture" end,
+    clothingNames = function() return true end,
     drafts = function() return Config.CreatorDrafts.enabled end,
     outfitManagement = function() return Config.OutfitsInEditor end,
     outfitSharing = function() return Config.OutfitsInEditor and Config.OutfitSharing.enabled end,

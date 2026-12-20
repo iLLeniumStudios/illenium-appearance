@@ -26,7 +26,7 @@ local FACE_FEATURES = {
 }
 local HEAD_OVERLAYS = {
     "blemishes", "beard", "eyebrows", "ageing", "makeUp", "blush", "complexion", "sunDamage", "lipstick",
-    "moleAndFreckles", "chestHair", "bodyBlemishes"
+    "moleAndFreckles", "chestHair", "bodyBlemishes", "addBodyBlemishes"
 }
 local EMPTY = {}
 

@@ -108,6 +108,7 @@ Locales["pt-BR"] = {
             moleAndFreckles = "Verruga e sardas",
             chestHair = "Cabelo do peito",
             bodyBlemishes = "Manchas corporais",
+            addBodyBlemishes = "Manchas corporais (+)",
             eyeColor = "Cor dos olhos"
         },
         components = {
@@ -339,7 +340,14 @@ Locales["pt-BR"] = {
                 unfavourite = "Remove from favourites",
                 none = "None",
                 remove = "Take off",
-                item = "Item %d"
+                item = "Item %d",
+                searchNames = "Search a name or number",
+                showImages = "Show images",
+                showNumbers = "Show numbers",
+                piece = "Piece",
+                colour1 = "Colour",
+                position = "%d of %d",
+                noSuchNumber = "No piece with that number"
             },
             cart = {
                 title = "Bag",
@@ -389,7 +397,10 @@ Locales["pt-BR"] = {
                 third = "Third parent",
                 thirdHint = "Blends a third face and skin into both parents.",
                 previous = "Previous",
-                next = "Next"
+                next = "Next",
+                face = "Face",
+                skin = "Skin",
+                linked = "Skin follows face"
             },
             appearance = {
                 style = "Style",

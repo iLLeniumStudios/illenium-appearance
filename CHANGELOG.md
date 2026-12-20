@@ -7,6 +7,7 @@ All notable changes to illenium-appearance are documented here. The format follo
 
 ### Changed
 
+- Face features and parent mixes move in steps of 0.01 (were 0.1) and are read back to two decimals.
 - Captured thumbnails show garments alone: the capture studio uses a stand-in without a body and difference matting
   (one baseline frame per slot, then one frame per piece), centred on a fixed canvas per slot. Hair and barber overlays
   are captured on the head for barber and creator grids. The manifest is version 2: run `/appearancethumbs all` again.
@@ -14,6 +15,19 @@ All notable changes to illenium-appearance are documented here. The format follo
 
 ### Added
 
+- Numbers mode for clothing and hair lists: a piece stepper (previous / type the exact number and press Enter / next)
+  with a colour stepper beside it, over a dense list of number chips (six a row) that keeps the price, wearing, owned and
+  favourite marks, the filters and keyboard navigation. It is the default when the server has no images (thumbnails
+  off); a grid / numbers switch is always there and each player's choice is remembered.
+- Game clothing names: base-game and DLC pieces show their shop name ("Black Smooth Fitted") on tiles, in numbers mode
+  and in the selected piece, and the search finds them by name; add-on pieces keep their number. Names are read from the
+  game's shop data per visible range and cached per model and slot (NUI API 2 `appearance_get_clothing_names`, feature
+  `clothingNames`).
+- Separate face and skin parents again (as in 6.x), with "Skin follows face" on by default so picking a face parent still
+  picks its skin until the player chooses a skin of their own; the third parent has its own skin too.
+- "No fade" at the barber: the fade list starts with it and removes the hair fade decoration.
+- Eye colours 0-31 (Undead and Zombie were missing) as a named list.
+- Head overlay 12 ("More body blemishes") in Skin and eyes, saved and validated with the others.
 - Clothing items show their garment image in ox_inventory (`metadata.imageurl`, `Config.ClothingItems.itemImages`);
   pieces without an image keep the item's icon.
 - `/appearancethumbs <slot scope> <male|female>` limits a slot scope to one gender.

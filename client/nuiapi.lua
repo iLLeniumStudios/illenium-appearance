@@ -7,6 +7,7 @@ client.NUI_API_VERSION = 2
 
 local MAX_THUMBNAIL_PAGE = 200
 local MAX_PRELOAD_RADIUS = 12
+local MAX_NAMES_PAGE = 1000
 local OUTFIT_NAME_LENGTH = 50
 
 local function isFeature(name)
@@ -34,7 +35,7 @@ end
 -- Clothing slots, hair (component 2) and head overlays (kind "overlay", id = overlay index, drawable = style)
 local function isSlot(kind, id)
     return (kind == "component" and (client.componentSlots[id] ~= nil or id == 2)) or (kind == "prop" and client.propSlots[id] ~= nil)
-        or (kind == "overlay" and id >= 0 and id <= 11 and math.floor(id) == id)
+        or (kind == "overlay" and id >= 0 and id <= 12 and math.floor(id) == id)
 end
 
 -- Prices of new pieces for a range of drawables (texture 0), priced by the server like the quote; nil outside clothing
@@ -98,6 +99,20 @@ RegisterNUICallback("appearance_get_thumbnail", function(data, cb)
         return
     end
     cb({ url = client.getThumbnailUrl(cache.ped, kind, id, drawable, tonumber(data.texture) or 0) })
+end)
+
+-- { kind, id, from?, to? } -> { names = { { drawable, name } } } (feature clothingNames): the game's shop names of base-game
+-- and DLC pieces of a range (at most MAX_NAMES_PAGE drawables); add-on pieces have none and keep their number
+RegisterNUICallback("appearance_get_clothing_names", function(data, cb)
+    local kind, id = type(data) == "table" and data.kind, type(data) == "table" and tonumber(data.id)
+    if not isFeature("clothingNames") or not id or (kind ~= "component" and kind ~= "prop") or not isSlot(kind, id) then
+        cb({ names = {} })
+        return
+    end
+    local ped = cache.ped
+    local from = math.max(0, math.floor(tonumber(data.from) or 0))
+    local to = math.min(drawableCount(ped, kind, id) - 1, math.floor(tonumber(data.to) or (from + MAX_NAMES_PAGE - 1)), from + MAX_NAMES_PAGE - 1)
+    cb({ names = to >= from and client.getClothingNames(ped, kind, id, from, to) or {} })
 end)
 
 -- { radius? } -> { urls }: images around the worn drawable of every slot this editor shows, for the UI to warm its cache

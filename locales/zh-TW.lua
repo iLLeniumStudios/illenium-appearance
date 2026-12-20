@@ -108,6 +108,7 @@ Locales["zh-TW"] = {
             moleAndFreckles = "痣和雀斑",
             chestHair = "胸毛",
             bodyBlemishes = "身體瑕疵",
+            addBodyBlemishes = "身體瑕疵 (+)",
             eyeColor = "眼睛顏色"
         },
         components = {
@@ -339,7 +340,14 @@ Locales["zh-TW"] = {
                 unfavourite = "Remove from favourites",
                 none = "None",
                 remove = "Take off",
-                item = "Item %d"
+                item = "Item %d",
+                searchNames = "Search a name or number",
+                showImages = "Show images",
+                showNumbers = "Show numbers",
+                piece = "Piece",
+                colour1 = "Colour",
+                position = "%d of %d",
+                noSuchNumber = "No piece with that number"
             },
             cart = {
                 title = "Bag",
@@ -389,7 +397,10 @@ Locales["zh-TW"] = {
                 third = "Third parent",
                 thirdHint = "Blends a third face and skin into both parents.",
                 previous = "Previous",
-                next = "Next"
+                next = "Next",
+                face = "Face",
+                skin = "Skin",
+                linked = "Skin follows face"
             },
             appearance = {
                 style = "Style",

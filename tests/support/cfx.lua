@@ -1352,7 +1352,7 @@ local FACE_FEATURES = {
 }
 local HEAD_OVERLAYS = {
     "blemishes", "beard", "eyebrows", "ageing", "makeUp", "blush", "complexion", "sunDamage", "lipstick",
-    "moleAndFreckles", "chestHair", "bodyBlemishes"
+    "moleAndFreckles", "chestHair", "bodyBlemishes", "addBodyBlemishes"
 }
 
 ---A complete appearance as the client sends it: every component (drawable 0 unless given), every prop off,
