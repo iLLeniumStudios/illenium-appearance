@@ -513,6 +513,10 @@ RegisterNUICallback("studio_review_show", function(item, cb)
     elseif item.type == "glove" then
         S.waitForStreaming(ped, "component", 3, math.tointeger(item.drawable) or 0, 0)
         preset = GLOVES_VIEW
+    elseif item.type == "family" then
+        -- The undershirt on the stand-in, framed like its thumbnail
+        S.waitForStreaming(ped, "component", 8, math.tointeger(item.drawable) or 0, 0)
+        item.kind, item.id = "component", 8
     elseif item.type == "layering" then
         -- The top over the first probe undershirt: whatever of it shows is what an open top shows
         local probe = Config.Layering.probes and Config.Layering.probes[item.gender] and Config.Layering.probes[item.gender][1]
