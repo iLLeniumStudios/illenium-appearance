@@ -157,6 +157,19 @@ describe("Thumbnails publishing", function()
         assert.are.same({ "PUT", false, "image", "result.link" }, { custom.method, custom.authConvar, custom.fileField, custom.responseUrl })
     end)
 
+    it("lays the convars that are set over the publish config, as a copy", function()
+        local config = { mode = "resource", preset = "darkroom", keepLocal = true }
+        local convars = { ["illenium-appearance:thumbnailsPublish"] = "http", ["illenium-appearance:thumbnailsUrl"] = "https://m.example.com/v1/files", ["illenium-appearance:thumbnailsPreset"] = "" }
+        local merged, fromConvars = T.PublishConfig(config, function(name, default) return convars[name] or default end)
+        assert.are.same({ mode = "http", preset = "darkroom", url = "https://m.example.com/v1/files", keepLocal = true }, merged)
+        assert.are.same({ "mode", "url" }, fromConvars)
+        assert.are.equal("resource", config.mode)
+        assert.are.equal("https://m.example.com/v1/files", T.PublishTarget(merged).url)
+        local untouched, none = T.PublishConfig(config, function(_, default) return default end)
+        assert.are.same(config, untouched)
+        assert.are.same({}, none)
+    end)
+
     it("refuses mode resource and incomplete targets, naming the field", function()
         assert.are.same({ nil, "mode" }, { T.PublishTarget({ mode = "resource", url = "https://x" }) })
         assert.are.same({ nil, "url" }, { T.PublishTarget({ mode = "http", preset = "darkroom" }) })

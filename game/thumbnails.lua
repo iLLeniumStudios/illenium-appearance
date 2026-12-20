@@ -61,11 +61,11 @@ local function captureBaseUrl()
     return ("https://cfx-nui-%s/"):format(GetCurrentResourceName())
 end
 
--- Published images (Config.Thumbnails.publish mode "http"): their URLs on the media host (Thumbnails.PackUrls), asked
--- for once; the server sends them again after every publish. Until they arrive, and for pieces not published, the
--- resource's own copy is used.
+-- Published images (publish mode "http", which server convars may set): their URLs on the media host
+-- (Thumbnails.PackUrls), asked for once; the server answers only when it publishes and sends them again after every
+-- publish. Until they arrive, and for pieces not published, the resource's own copy is used.
 local publishedUrls
-if Config.Thumbnails.enabled and Config.Thumbnails.source == CAPTURE and Config.Thumbnails.publish.mode == "http" then
+if Config.Thumbnails.enabled and Config.Thumbnails.source == CAPTURE then
     RegisterNetEvent("illenium-appearance:client:thumbnailUrls", function(packed)
         publishedUrls = packed
     end)

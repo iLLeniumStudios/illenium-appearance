@@ -87,7 +87,11 @@ Config.Thumbnails = { -- Clothing images in the menu (when the UI variant suppor
     -- Where captured images are served from (README "Clothing thumbnails", docs/capture-studio.md). "resource": from this
     -- resource (restart it after a capture). "http": the server also uploads every captured image to a media host (never
     -- the clients: the key stays on the server), records its URL in data/thumbnails.json and the menu, the studio and item
-    -- images load it from there; images captured before are uploaded with `/appearancethumbs publish` or the studio's Results
+    -- images load it from there; images captured before are uploaded with `/appearancethumbs publish` or the studio's Results.
+    -- Server convars override mode, preset and url when set (server.cfg, `set` only, read at start), e.g.
+    --   set illenium-appearance:thumbnailsPublish http
+    --   set illenium-appearance:thumbnailsPreset darkroom
+    --   set illenium-appearance:thumbnailsUrl "https://media.example.com/v1/files"
     publish = {
         mode = "resource",
         preset = "darkroom", -- Fills the fields below left nil: "darkroom", "fivemanage" or false (set them all)

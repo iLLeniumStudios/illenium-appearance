@@ -16,18 +16,30 @@ local studio = Config.Thumbnails.studio
 local RESOURCE = GetCurrentResourceName()
 local URLS_BYTES_PER_SECOND = 100000
 
--- The upload target (shared/thumbnails.lua Thumbnails.PublishTarget), nil in mode "resource" or when incomplete
-local publishTarget, publishProblem = Thumbnails.PublishTarget(Config.Thumbnails.publish)
-if Config.Thumbnails.publish.mode == "http" then
-    if not publishTarget then
-        print(("^3[illenium-appearance] Config.Thumbnails.publish is incomplete (%s): images are served from the resource.^0"):format(publishProblem))
-    elseif publishTarget.authConvar and GetConvar(publishTarget.authConvar, "") == "" then
-        print(("^3[illenium-appearance] Config.Thumbnails.publish: set the media host key in server.cfg with `set %s \"<key>\"`; nothing is published until then.^0"):format(publishTarget.authConvar))
+-- Config.Thumbnails.publish with the server convars over it (Thumbnails.PublishConfig), and the upload target
+-- (Thumbnails.PublishTarget): nil in mode "resource" or when incomplete. Read once at start.
+local publishConfig, publishConvars = Thumbnails.PublishConfig(Config.Thumbnails.publish, GetConvar)
+local publishTarget, publishProblem = Thumbnails.PublishTarget(publishConfig)
+
+-- The effective mode and host, once (never the key); silent in the default mode without convars
+do
+    local origin = #publishConvars > 0 and (" (convars: %s)"):format(table.concat(publishConvars, ", ")) or ""
+    if publishTarget then
+        print(("[illenium-appearance] Thumbnails are published to %s (mode http, preset %s)%s"):format(publishTarget.url:match("^https?://[^/]+"), tostring(publishConfig.preset), origin))
+        if publishTarget.authConvar and GetConvar(publishTarget.authConvar, "") == "" then
+            print(("^3[illenium-appearance] Thumbnail publishing: set the media host key in server.cfg with `set %s \"<key>\"`; nothing is published until then.^0"):format(publishTarget.authConvar))
+        end
+    elseif publishConfig.mode == "http" then
+        print(("^3[illenium-appearance] Thumbnail publishing is incomplete (%s)%s: images are served from the resource.^0"):format(publishProblem, origin))
+    elseif publishConfig.mode ~= "resource" then
+        print(("^3[illenium-appearance] Unknown thumbnail publish mode %q%s (resource or http): images are served from the resource.^0"):format(tostring(publishConfig.mode), origin))
+    elseif origin ~= "" then
+        print(("[illenium-appearance] Thumbnails are served from the resource (mode resource)%s"):format(origin))
     end
 end
 
 local function publishSettings()
-    return publishTarget and { target = publishTarget, keepLocal = Config.Thumbnails.publish.keepLocal ~= false } or nil
+    return publishTarget and { target = publishTarget, keepLocal = publishConfig.keepLocal ~= false } or nil
 end
 
 local packedUrls -- Thumbnails.PackUrls of data/thumbnails.json; nil = not read yet, false = nothing published

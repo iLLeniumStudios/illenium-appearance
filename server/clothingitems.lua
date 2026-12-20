@@ -161,7 +161,7 @@ end
 -- to the media host is used by its URL (data/thumbnails.json, read again after every publish batch).
 local imageIndexes, imageFormat
 local publishedUrls -- Thumbnails.PackUrls; nil = not read yet, false = none
-local publishing = Thumbnails.PublishTarget(Config.Thumbnails.publish) ~= nil
+local publishing = Thumbnails.PublishTarget((Thumbnails.PublishConfig(Config.Thumbnails.publish, GetConvar))) ~= nil
 if settings.itemImages then
     local manifest = Thumbnails.Decode(LoadResourceFile(GetCurrentResourceName(), Thumbnails.MANIFEST_FILE))
     if manifest then

@@ -487,6 +487,14 @@ The manifest records each add-on piece's clothing collection, so the new UI API 
   ```
 
 - Fivemanage (API v3): `preset = "fivemanage"` (no `url` needed; the key goes in the convar as is).
+- Without editing the config: server convars override `mode`, `preset` and `url` when set (server.cfg, `set` only, read at resource start); `shared/config.lua` stays the default. The console prints the effective mode and host once (never the key):
+
+  ```
+  set illenium-appearance:thumbnailsPublish http
+  set illenium-appearance:thumbnailsPreset darkroom
+  set illenium-appearance:thumbnailsUrl "https://media.example.com/v1/files"
+  set illenium-appearance:thumbnailsKey "<darkroom key>"
+  ```
 - Any other endpoint: `preset = false` plus `url`, `method` (`POST` / `PUT`), `authHeader`, `authPrefix` (e.g. `"Bearer "`), `fileField`, `fileName`, `fields` (extra form fields; templates `{gender}` `{kind}` `{id}` `{drawable}` `{texture}`) and `responseUrl`, the dotted path of the public URL in the JSON answer (`url`, `data.url`, `files.0.url`). `authConvar = false` for a host without a key.
 
 Failed uploads (5xx, 408, 429, timeouts, network errors) are tried again `retries` times, 1 s, 2 s, 4 s, … apart; other answers fail at once and the image keeps loading from the resource. Every publish is logged in the server console (who started it, the host, how many images were uploaded, unchanged and failed). With ox_inventory's `inventory:webhook` convar set, item image URLs are validated: add the media host to its `validhosts`. Details: [docs/capture-studio.md](docs/capture-studio.md#publishing-to-a-media-host).

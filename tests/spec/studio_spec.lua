@@ -225,15 +225,18 @@ describe("Capture studio publishing", function()
         } } } },
     }
 
-    local function start(mode, answer)
+    local function start(mode, answer, convars)
         publishCalls, sessions = {}, {}
         H = Cfx.new({
             resources = { "screenshot-basic" },
             config = function(Config)
                 Config.Thumbnails.publish.mode = mode
-                Config.Thumbnails.publish.url = "http://127.0.0.1:8090/v1/files"
+                Config.Thumbnails.publish.url = mode == "http" and "http://127.0.0.1:8090/v1/files" or nil
             end,
             before = function(h)
+                for name, value in pairs(convars or {}) do
+                    h.convars[name] = value
+                end
                 h.resourceFiles["data/thumbnails.json"] = Cfx.json.encode(PUBLISHED)
                 h.resourceFiles["thumbnails/manifest.json"] = Cfx.json.encode({ version = 2, format = "png", items = { male = { component = {
                     ["11"] = { ["5"] = { t = { 0 }, k = "garment" }, ["7"] = { t = { 0 }, k = "garment" } },
@@ -315,6 +318,36 @@ describe("Capture studio publishing", function()
         local all = H.clientEventsFor(-1, "illenium-appearance:client:thumbnailUrls")
         assert.are.equal("http://127.0.0.1:8090/m/cccc/original", env.Thumbnails.PublishedUrl(all[1][1], "male", "component", 11, 5, 0))
         assert.are.equal(env._L("thumbnails.publish.done"):format(1, 4, 0), H.notified(1, "success")[1].description)
+    end)
+
+    it("takes mode, preset and url from server convars over the config and logs the effective host once, never the key", function()
+        start("resource", nil, {
+            ["illenium-appearance:thumbnailsPublish"] = "http",
+            ["illenium-appearance:thumbnailsPreset"] = "fivemanage",
+            ["illenium-appearance:thumbnailsUrl"] = "https://media.example.com/api/v3/file",
+            ["illenium-appearance:thumbnailsKey"] = "super-secret-key",
+        })
+        assert.are.same({ images = 12 }, H.callback("illenium-appearance:server:studioPublish", 1))
+        local target = publishCalls[1].settings.target
+        assert.are.same({ "https://media.example.com/api/v3/file", "", "data.url" }, { target.url, target.authPrefix, target.responseUrl })
+        local logged = 0
+        for _, line in ipairs(H.prints) do
+            assert.is_nil(line:find("super-secret-key", 1, true))
+            if line:find("Thumbnails are published to https://media.example.com (mode http, preset fivemanage) (convars: mode, preset, url)", 1, true) then
+                logged = logged + 1
+            end
+        end
+        assert.are.equal(1, logged)
+        H.emitNet("illenium-appearance:server:thumbnailUrls", 2)
+        assert.are.equal(1, #H.clientEventsFor(2, "illenium-appearance:client:thumbnailUrls"))
+    end)
+
+    it("lets a convar switch publishing off and warns about an unknown mode", function()
+        start("http", nil, { ["illenium-appearance:thumbnailsPublish"] = "resource" })
+        assert.are.same({ error = "thumbnails.publish.off" }, H.callback("illenium-appearance:server:studioPublish", 1))
+        assert.truthy(printed("Thumbnails are served from the resource (mode resource) (convars: mode)"))
+        start("resource", nil, { ["illenium-appearance:thumbnailsPublish"] = "cdn" })
+        assert.truthy(printed('Unknown thumbnail publish mode "cdn" (convars: mode)'))
     end)
 
     it("passes the target to capture runs and reports published counts and URLs in results and review", function()

@@ -21,6 +21,7 @@ All notable changes to illenium-appearance are documented here. The format follo
   and Fivemanage, or any multipart endpoint): the server uploads each image after capture (key in a server convar),
   records its URL in `data/thumbnails.json` and the menu, studio review and item images load it from there.
   `/appearancethumbs publish` and the studio's Results tab upload existing images; unchanged ones are skipped.
+  Server convars (`illenium-appearance:thumbnailsPublish`, `…Preset`, `…Url`) override the config's mode, preset and url.
 - Capture studio (`/appearancestudio`, staff): runs with progress, pause and stop through the thumbnails, arm fitting
   (tops without GTA's arms data, `data/autoarms.json`), glove table (`data/glovearms.json`) and layering
   (`data/layering.json`) steps, a review queue for unsure results and results per slot. The data files are merged over

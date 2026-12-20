@@ -198,6 +198,32 @@ Thumbnails.PUBLISH_DEFAULTS = {
     timeout = 30,
 }
 
+-- Server convars laid over Config.Thumbnails.publish when set (server.cfg, `set` only; read at start), so operators
+-- switch publishing on without editing the config. The key stays in the convar named by authConvar.
+Thumbnails.PUBLISH_CONVARS = {
+    mode = "illenium-appearance:thumbnailsPublish",
+    preset = "illenium-appearance:thumbnailsPreset",
+    url = "illenium-appearance:thumbnailsUrl",
+}
+
+---Config.Thumbnails.publish with the convars that are set (getConvar(name, "") ~= "") laid over it, as a copy; and
+---the sorted names of the fields a convar set
+function Thumbnails.PublishConfig(publish, getConvar)
+    local merged, fromConvars = {}, {}
+    for key, value in pairs(publish) do
+        merged[key] = value
+    end
+    for field, convar in pairs(Thumbnails.PUBLISH_CONVARS) do
+        local value = getConvar(convar, "")
+        if value ~= "" then
+            merged[field] = value
+            fromConvars[#fromConvars + 1] = field
+        end
+    end
+    table.sort(fromConvars)
+    return merged, fromConvars
+end
+
 local function clampInteger(value, min, max, default)
     local number = math.tointeger(tonumber(value))
     if not number then

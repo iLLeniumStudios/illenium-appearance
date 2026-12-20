@@ -281,6 +281,11 @@ ox_inventory (checked against communityox/ox_inventory):
   (`{drawable}_{texture}.png`), `fields` (both presets: `path = "clothing/{gender}/{kind}/{id}"`,
   `filename = "{drawable}_{texture}.png"`), `responseUrl` (`url` for Darkroom, `data.url` for Fivemanage). An incomplete
   target is reported at start and nothing is published.
+- **Convars**: `illenium-appearance:thumbnailsPublish` (mode), `illenium-appearance:thumbnailsPreset` and
+  `illenium-appearance:thumbnailsUrl`, when set (non-empty, server.cfg `set`), override the config's `mode`, `preset`
+  and `url` (`Thumbnails.PublishConfig`), read once at resource start. The server logs the effective mode, host and
+  preset once, naming the fields convars set; the default mode without convars logs nothing. Clients always ask for
+  the URLs (they cannot see server convars) and get an answer only in mode `http`.
 - **Key**: read by the server from the convar when a batch starts; it is sent only in the auth header to `url` and never
   logged, sent to clients or written to a file. Set it with `set` in server.cfg (`setr` / `sets` would replicate it).
 - **When**: every image a capture run writes is queued for upload as soon as it is processed (the run does not wait for
