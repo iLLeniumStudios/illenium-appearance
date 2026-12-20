@@ -177,11 +177,16 @@ Config.Layering = {
     -- An undershirt that clips through an open top: "swap" for the nearest one of its family that does not, else not shown;
     -- "refuse": not shown, with a message
     onClip = "swap",
-    -- Undershirt families for the clipping test and the swap, per gender: { { name = "T-shirts", drawables = { 0, 1, 2 } } }
+    -- Undershirt families for the clipping test and the swap: the capture studio groups the captured undershirts by cut
+    -- (data/layering.json, familyIou: how much two silhouettes must overlap); a gender listed here uses this list instead,
+    -- e.g. { { name = "T-shirts", drawables = { 0, 1, 2 } } }
     families = { male = {}, female = {} },
+    familyIou = 0.85,
     -- Capture studio layering step: two undershirts of contrasting colour put under every top (nothing of them shows under a
-    -- closed top), the share of the top's area that may still change for a closed top, the share of undershirt pixels
-    -- through the fabric that makes a pair clip, and the confidence a result needs to be saved without review
+    -- closed top). The studio picks a dark and a light one of the fullest family from the captured undershirt images; these
+    -- are used only without them. closedBelow: the share of the top's area that may still change for a closed top;
+    -- clipAbove: the share of undershirt pixels through the fabric that makes a pair clip; accept: the confidence a result
+    -- needs to be saved without review
     probes = { male = { { drawable = 0, texture = 0 }, { drawable = 0, texture = 1 } }, female = { { drawable = 0, texture = 0 }, { drawable = 0, texture = 1 } } },
     closedBelow = 0.01,
     clipAbove = 0.005,

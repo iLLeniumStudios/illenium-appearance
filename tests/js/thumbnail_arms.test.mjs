@@ -148,6 +148,46 @@ describe("classifyLayering and layeringClip", () => {
     });
 });
 
+describe("groupUndershirts and chooseProbes", () => {
+    // Captured undershirt images: 128 px transparent mattes; a tee cut (wide), a tank cut (narrow), one-offs
+    const matte = (x0, y0, x1, y1, colour, shift = 0) => {
+        const data = new Uint8Array(128 * 128 * 4);
+        for (let y = y0; y < y1; y++) for (let x = x0 + shift; x < x1 + shift; x++) data.set(colour, (y * 128 + x) * 4);
+        return { width: 128, height: 128, data };
+    };
+    const TEE = [20, 20, 100, 110];
+    const TANK = [44, 20, 84, 110];
+    const items = [
+        { drawable: 0, image: matte(...TEE, [188, 186, 177, 255]) }, // light grey-beige
+        { drawable: 1, image: matte(...TEE, [30, 30, 32, 255], 1) }, // black, a pixel off centre
+        { drawable: 2, image: matte(...TEE, [120, 40, 40, 255]) },
+        { drawable: 5, image: matte(...TANK, [250, 250, 250, 255]) },
+        { drawable: 6, image: matte(...TANK, [90, 90, 90, 255]) },
+        { drawable: 9, image: matte(10, 40, 118, 70, [200, 200, 0, 255]) }, // a scarf: no family
+    ];
+
+    it("groups undershirts of one cut into families and leaves one-offs out", () => {
+        const result = Arms.groupUndershirts(items);
+        expect(result.families.map((family) => family.drawables)).toEqual([[0, 1, 2], [5, 6]]);
+        expect(result.review).toEqual([]);
+    });
+
+    it("sends members just over the overlap limit to review", () => {
+        const almost = { drawable: 3, image: matte(20, 20, 100, 98, [100, 100, 100, 255]) }; // shorter tee, IoU ~0.88
+        const result = Arms.groupUndershirts([...items, almost]);
+        expect(result.review).toMatchObject([{ drawable: 3, family: 1 }]);
+        expect(result.families[0].drawables).not.toContain(3);
+    });
+
+    it("picks a dark and a light probe of the fullest family", () => {
+        const { families } = Arms.groupUndershirts(items);
+        const probes = Arms.chooseProbes(items, families);
+        expect(probes.map((probe) => probe.drawable)).toEqual([1, 0]);
+        expect(probes[0].colour).toEqual([30, 30, 32]);
+        expect(Arms.chooseProbes(items, [])).toBeNull();
+    });
+});
+
 describe("downsample", () => {
     it("averages blocks down to the width asked", () => {
         const image = paint(frame([0, 0, 0, 255]), 0, 0, 30, 60, [200, 100, 50, 255]);

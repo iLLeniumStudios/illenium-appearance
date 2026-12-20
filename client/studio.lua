@@ -250,8 +250,14 @@ S.steps.layering = function(run, cam)
     run.results.layering = results
     for _, gender in ipairs(S.plannedGenders(plan.scope, plan.gender)) do
         if S.isStopped(run) then break end
+        -- Families and probes from the captured undershirt images (server), else the config's
+        local ok, prep = pcall(lib.callback.await, "illenium-appearance:server:studioLayeringPrep", false, plan.token, gender)
+        prep = ok and type(prep) == "table" and prep or {}
         local options = Layering.Options(settings, gender)
-        local probes = settings.probes and settings.probes[gender] or {}
+        if type(prep.families) == "table" and #prep.families > 0 then
+            options.families = prep.families
+        end
+        local probes = type(prep.probes) == "table" and #prep.probes >= 2 and prep.probes or (settings.probes and settings.probes[gender]) or {}
         local section = Layering.data and Layering.data[gender] or {}
         local ped = S.spawnStandIn(gender)
         S.dress(ped, gender, "hidden", nil)
@@ -292,9 +298,9 @@ S.steps.layering = function(run, cam)
                         Wait(0)
                         local layer
                         if S.sendBaseline(run, { token = plan.token, mode = "layernone", gender = gender, top = top }) then
-                            S.waitForStreaming(ped, "component", 8, probes[1].drawable, probes[1].texture or 0)
+                            S.waitForStreaming(ped, "component", 8, math.tointeger(probes[1].drawable), math.tointeger(probes[1].texture or 0))
                             if S.sendBaseline(run, { token = plan.token, mode = "layerprobe", gender = gender, top = top, probe = 1 }) then
-                                S.waitForStreaming(ped, "component", 8, probes[2].drawable, probes[2].texture or 0)
+                                S.waitForStreaming(ped, "component", 8, math.tointeger(probes[2].drawable), math.tointeger(probes[2].texture or 0))
                                 local ok, upload = S.sendBaseline(run, { token = plan.token, mode = "layerprobe", gender = gender, top = top, probe = 2 })
                                 layer = ok and upload.layer or nil
                             end

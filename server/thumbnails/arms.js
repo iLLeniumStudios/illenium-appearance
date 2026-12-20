@@ -357,5 +357,149 @@
         return round3(through / layer.topArea);
     }
 
-    globalThis.IlleniumArmsAnalysis = { downsample, scoreArms, groupGloves, classifyLayering, layeringClip };
+    // Binary matte of a captured image at about `size` px across: blocks whose mean alpha is above half
+    function matte(image, size = 64) {
+        const factor = Math.max(1, Math.floor(image.width / size));
+        const width = Math.floor(image.width / factor);
+        const height = Math.floor(image.height / factor);
+        const mask = new Uint8Array(width * height);
+        for (let y = 0; y < height; y++) {
+            for (let x = 0; x < width; x++) {
+                let alpha = 0;
+                for (let sy = y * factor; sy < (y + 1) * factor; sy++) {
+                    for (let sx = x * factor; sx < (x + 1) * factor; sx++) alpha += image.data[(sy * image.width + sx) * 4 + 3];
+                }
+                mask[y * width + x] = alpha / (factor * factor) > 128 ? 1 : 0;
+            }
+        }
+        return { mask, width, height };
+    }
+
+    // Best IoU of two equally sized mattes shifted against each other by up to `shift` px (centring differs by a pixel
+    // or two between images of one mesh)
+    function shiftedIou(a, b, width, height, shift) {
+        let best = 0;
+        for (let dy = -shift; dy <= shift; dy++) {
+            for (let dx = -shift; dx <= shift; dx++) {
+                let both = 0;
+                let either = 0;
+                for (let y = 0; y < height; y++) {
+                    const by = y + dy;
+                    for (let x = 0; x < width; x++) {
+                        const bx = x + dx;
+                        const va = a[y * width + x];
+                        const vb = by >= 0 && bx >= 0 && by < height && bx < width ? b[by * width + bx] : 0;
+                        both += va & vb;
+                        either += va | vb;
+                    }
+                }
+                if (either && both / either > best) best = both / either;
+            }
+        }
+        return best;
+    }
+
+    /**
+     * Undershirt families from the captured undershirt images (component 8: transparent mattes on the slot's canvas, all at
+     * the slot's scale): undershirts whose binarised mattes overlap by at least `iou` (best over ±`shift` px) share a mesh
+     * cut. items: [{ drawable, image }] (images of one size, scale 1), compared as 64 px mattes. Greedy in drawable order
+     * against each family's first member. Returns { families: [{ name, drawables, confidence }] (two or more members),
+     * review: [{ drawable, family (1-based suggestion), confidence }] } — members whose overlap is close to the limit
+     * (confidence below `reviewBelow`) go to review instead.
+     */
+    function groupUndershirts(items, { iou = 0.85, shift = 1, reviewBelow = 0.3 } = {}) {
+        const sorted = [...items].sort((a, b) => a.drawable - b.drawable);
+        const families = [];
+        for (const item of sorted) {
+            const { mask, width, height } = matte(item.image);
+            if (count(mask) === 0) continue;
+            let best = null;
+            let bestIou = 0;
+            for (const family of families) {
+                if (family.width !== width || family.height !== height) continue;
+                const overlap = shiftedIou(family.mask, mask, width, height, shift);
+                if (overlap > bestIou) {
+                    best = family;
+                    bestIou = overlap;
+                }
+            }
+            if (best && bestIou >= iou) {
+                best.members.push({ drawable: item.drawable, confidence: round3(clamp01((bestIou - iou) / (1 - iou))) });
+            } else {
+                families.push({ mask, width, height, members: [{ drawable: item.drawable, confidence: 1 }] });
+            }
+        }
+        const result = { families: [], review: [] };
+        for (const family of families) {
+            if (family.members.length < 2) continue;
+            const index = result.families.length + 1;
+            const sure = family.members.filter((member) => member.confidence >= reviewBelow);
+            for (const member of family.members) {
+                if (member.confidence < reviewBelow) result.review.push({ drawable: member.drawable, family: index, confidence: member.confidence });
+            }
+            result.families.push({
+                name: `Undershirts ${index}`,
+                drawables: sure.map((member) => member.drawable),
+                confidence: round3(Math.min(...sure.map((member) => member.confidence))),
+            });
+        }
+        return result;
+    }
+
+    /**
+     * The two probe undershirts of the layering step: of the family whose images cover the most (a full-coverage tee),
+     * the two plainest-coloured members' pair with the largest mean-colour distance (a dark and a light one). items:
+     * [{ drawable, image }]; families: groupUndershirts' families. Returns [{ drawable, texture: 0, colour }] x 2, or null
+     * when no family has two members.
+     */
+    function chooseProbes(items, families, { plainest = 8 } = {}) {
+        const byDrawable = new Map(items.map((item) => [item.drawable, item.image]));
+        const stats = (image) => {
+            let r = 0;
+            let g = 0;
+            let b = 0;
+            let n = 0;
+            for (let p = 0, i = 0; p < image.width * image.height; p++, i += 4) {
+                if (image.data[i + 3] <= 128) continue;
+                r += image.data[i];
+                g += image.data[i + 1];
+                b += image.data[i + 2];
+                n++;
+            }
+            if (!n) return null;
+            const mean = [r / n, g / n, b / n];
+            let spread = 0;
+            for (let p = 0, i = 0; p < image.width * image.height; p++, i += 4) {
+                if (image.data[i + 3] > 128) spread += Math.abs(image.data[i] - mean[0]) + Math.abs(image.data[i + 1] - mean[1]) + Math.abs(image.data[i + 2] - mean[2]);
+            }
+            return { mean, area: n, spread: spread / n };
+        };
+        let chosen = null;
+        for (const family of families) {
+            const members = family.drawables.map((drawable) => ({ drawable, stats: byDrawable.has(drawable) ? stats(byDrawable.get(drawable)) : null }))
+                .filter((member) => member.stats);
+            if (members.length < 2) continue;
+            const area = members.reduce((sum, member) => sum + member.stats.area, 0) / members.length;
+            if (!chosen || area > chosen.area) chosen = { area, members };
+        }
+        if (!chosen) return null;
+        const plain = chosen.members.sort((a, b) => a.stats.spread - b.stats.spread).slice(0, plainest);
+        let pair = null;
+        let distance = -1;
+        for (let i = 0; i < plain.length; i++) {
+            for (let j = i + 1; j < plain.length; j++) {
+                const [a, b] = [plain[i].stats.mean, plain[j].stats.mean];
+                const d = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+                if (d > distance) {
+                    distance = d;
+                    pair = [plain[i], plain[j]];
+                }
+            }
+        }
+        return pair
+            .sort((a, b) => a.stats.mean.reduce((s, v) => s + v, 0) - b.stats.mean.reduce((s, v) => s + v, 0))
+            .map((member) => ({ drawable: member.drawable, texture: 0, colour: member.stats.mean.map(Math.round) }));
+    }
+
+    globalThis.IlleniumArmsAnalysis = { downsample, scoreArms, groupGloves, classifyLayering, layeringClip, groupUndershirts, chooseProbes };
 })();

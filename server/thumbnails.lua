@@ -324,6 +324,23 @@ lib.callback.register("illenium-appearance:server:studioArms", function(source, 
     return outcome
 end)
 
+-- Layering step, first per gender: undershirt families and the two probe undershirts from the captured undershirt
+-- images (server/thumbnails/arms.js groupUndershirts / chooseProbes), stored in data/layering.json. Returns
+-- { probes, families } for the step (probes nil: the client falls back to Config.Layering.probes)
+lib.callback.register("illenium-appearance:server:studioLayeringPrep", function(source, token, gender)
+    if not sessionOf(source, token, "layering") or (gender ~= "male" and gender ~= "female") then
+        return
+    end
+    local options = Layering.Options(Config.Layering, gender)
+    local result = exports[RESOURCE]:analyseUndershirts(gender, { none = options.none, iou = tonumber(Config.Layering.familyIou) or 0.85 })
+    if type(result) == "table" and not result.error then
+        Layering.RecordFamilies(Layering.data, gender, result)
+        saveLayering()
+    end
+    local section = Layering.data[gender] or {}
+    return { probes = section.probes, families = Layering.Families(Config.Layering, gender) }
+end)
+
 -- Layering step: the client's result for one top (from GTA's shop data: source "data"; else from frames); saved when
 -- confident, else queued for review
 lib.callback.register("illenium-appearance:server:studioLayering", function(source, token, gender, top, result, fromData)
@@ -484,6 +501,18 @@ lib.callback.register("illenium-appearance:server:studioReviewList", function(so
                 confidence = entry.confidence, reason = entry.reason, styles = styles, image = path("component", 3, entry.drawable, 0),
             }
         end
+        local layering = Layering.data[gender] or {}
+        local familyNames = {}
+        for position, family in ipairs(layering.families or {}) do
+            familyNames[position] = family.name
+        end
+        for position, entry in ipairs(layering.familyReview or {}) do
+            if position > MAX_REVIEW_ITEMS then break end
+            items[#items + 1] = {
+                type = "family", gender = gender, drawable = entry.drawable, family = entry.family, confidence = entry.confidence,
+                families = familyNames, image = path("component", 8, entry.drawable, 0),
+            }
+        end
         count = 0
         for key, entry in pairs((Layering.data[gender] or {}).review or {}) do
             count = count + 1
@@ -539,6 +568,13 @@ lib.callback.register("illenium-appearance:server:studioReviewResolve", function
             return false
         end
         saveArmsData()
+        return true
+    elseif item.type == "family" then
+        local choice = item.choice ~= false and math.tointeger(item.choice) or false
+        if not isIndex(item.drawable) or Layering.ConfirmFamily(Layering.data, item.gender, math.tointeger(item.drawable), choice) == nil then
+            return false
+        end
+        saveLayering()
         return true
     elseif item.type == "layering" then
         local layer = parseLayer(item)

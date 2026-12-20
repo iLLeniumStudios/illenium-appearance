@@ -57,6 +57,26 @@ describe("Layering rules", function()
         assert.is_true(Layering.Resolve({ mode = "open", clipsWith = { [40] = true } }, { drawable = 40, texture = 0 }, options).refused)
     end)
 
+    it("uses the studio's undershirt families unless the config lists some, and keeps staff family decisions", function()
+        local data = Layering.Empty()
+        Layering.RecordFamilies(data, "male", {
+            families = { { name = "Undershirts 1", drawables = { 0, 1, 2 }, confidence = 0.9 } },
+            review = { { drawable = 3, family = 1, confidence = 0.1 } },
+            probes = { { drawable = 1, texture = 0 }, { drawable = 0, texture = 0 } },
+        })
+        Layering.Apply(data)
+        assert.are.same({ 0, 1, 2 }, Layering.Families({ families = { male = {} } }, "male")[1].drawables)
+        assert.are.same({ 7 }, Layering.Families({ families = { male = { { name = "Mine", drawables = { 7 } } } } }, "male")[1].drawables)
+        assert.are.equal("Undershirts 1", Layering.ConfirmFamily(data, "male", 3, 1))
+        assert.are.same({ 0, 1, 2, 3 }, data.male.families[1].drawables)
+        -- A new analysis without 3 in the family: the staff decision puts it back
+        Layering.RecordFamilies(data, "male", { families = { { name = "Undershirts 1", drawables = { 0, 1, 2 } } }, review = { { drawable = 3, family = 1 } } })
+        assert.are.same({ 0, 1, 2, 3 }, data.male.families[1].drawables)
+        assert.are.same({}, data.male.familyReview)
+        assert.are.equal(1, data.male.probes[1].drawable)
+        Layering.Apply(Layering.Empty())
+    end)
+
     it("finds addon tops by collection only", function()
         Layering.Apply(Layering.Decode(env.json.encode({ version = 1, male = { tops = {
             ["11"] = { mode = "closed" },
@@ -75,7 +95,16 @@ describe("Layering server", function()
         H = Cfx.new({
             resources = { "screenshot-basic" },
             before = function(h)
-                h.resourceExports["illenium-appearance"] = { createThumbnailSession = function() return "token1" end }
+                h.resourceExports["illenium-appearance"] = {
+                    createThumbnailSession = function() return "token1" end,
+                    analyseUndershirts = function()
+                        return {
+                            families = { { name = "Undershirts 1", drawables = { 0, 1, 2 }, confidence = 1 } },
+                            review = { { drawable = 3, family = 1, confidence = 0.1 } },
+                            probes = { { drawable = 1, texture = 0, colour = { 30, 30, 32 } }, { drawable = 0, texture = 0, colour = { 188, 186, 177 } } },
+                        }
+                    end,
+                }
             end,
         })
         env = H.env
@@ -95,6 +124,19 @@ describe("Layering server", function()
         assert.is_true(H.callback("illenium-appearance:server:studioReviewResolve", 1, { type = "layering", gender = "male", top = 13, mode = "closed" }))
         assert.are.equal("kept", H.callback("illenium-appearance:server:studioLayering", 1, "token1", "male", 13, { mode = "open", confidence = 1 }))
         assert.are.equal("closed", env.Layering.Rule("male", 13).mode)
+    end)
+
+    it("prepares the step with the studio's families and probes and queues unsure family members", function()
+        H.callback("illenium-appearance:server:studioRun", 1, { scope = "all", steps = { layering = true } })
+        local prep = H.callback("illenium-appearance:server:studioLayeringPrep", 1, "token1", "male")
+        assert.are.equal(1, prep.probes[1].drawable)
+        assert.are.same({ 0, 1, 2 }, prep.families[1].drawables)
+        local data = env.json.decode(H.resourceFiles["data/layering.json"])
+        assert.are.equal(3, data.male.familyReview[1].drawable)
+        local item = H.callback("illenium-appearance:server:studioReviewList", 1)[1]
+        assert.are.same({ "family", 3 }, { item.type, item.drawable })
+        assert.is_true(H.callback("illenium-appearance:server:studioReviewResolve", 1, { type = "family", gender = "male", drawable = 3, choice = 1 }))
+        assert.are.same({ 0, 1, 2, 3 }, env.Layering.Families(env.Config.Layering, "male")[1].drawables)
     end)
 
     it("tells inventories the worn undershirt and the one that shows (getWornLayers)", function()

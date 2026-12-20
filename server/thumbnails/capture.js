@@ -270,6 +270,28 @@
         }
     }
 
+    // Undershirt families and the layering step's probe undershirts, from the captured undershirt images (component 8,
+    // texture 0, slot scale) of `gender` (called by server/thumbnails.lua): { families, review, probes } (probes null
+    // when no family has two members); { error } without images
+    exports("analyseUndershirts", (gender, options) => {
+        const slot = loadManifest().items[gender]?.component?.["8"];
+        const none = options?.none;
+        const items = [];
+        for (const [key, entry] of Object.entries(slot ?? {})) {
+            const drawable = Number(key);
+            if (drawable === none || !entry.t?.includes(0) || entry.s) continue;
+            try {
+                const png = fs.readFileSync(path.join(ROOT, Manifest.file({ gender, kind: "component", id: 8, drawable, texture: 0 })));
+                items.push({ drawable, image: Image.decodePng(png) });
+            } catch {
+                // image missing on disk: left out
+            }
+        }
+        if (items.length < 2) return { error: "no_images" };
+        const grouped = Arms.groupUndershirts(items, { iou: options?.iou ?? 0.85 });
+        return { families: grouped.families, review: grouped.review, probes: Arms.chooseProbes(items, grouped.families) };
+    });
+
     // Glove styles of the frames player `src`'s run sent for `gender` (called by server/thumbnails.lua once the client
     // sent them all): { shapes, styles, review, skipped } or { error }
     exports("analyseGloves", (src, gender, options) => {

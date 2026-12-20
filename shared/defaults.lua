@@ -68,7 +68,7 @@ local defaults = {
     GloveArms = { male = {}, female = {} },
     Layering = {
         enabled = true, none = { male = 15, female = 14 }, defaultUndershirt = { male = false, female = false }, onClip = "swap",
-        families = { male = {}, female = {} }, accept = 0.6, closedBelow = 0.01, clipAbove = 0.005,
+        families = { male = {}, female = {} }, familyIou = 0.85, accept = 0.6, closedBelow = 0.01, clipAbove = 0.005,
         probes = { male = { { drawable = 0, texture = 0 }, { drawable = 0, texture = 1 } }, female = { { drawable = 0, texture = 0 }, { drawable = 0, texture = 1 } } },
     },
     PedMenuEditWindow = 600,

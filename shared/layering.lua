@@ -9,7 +9,11 @@
 --   data/layering.json { version = 1, [gender] = {
 --     tops = { ["<top drawable>"] = { mode = "closed" | "open", forcedUndershirt = { drawable, texture },
 --       clipsWith = { undershirt drawables }, confidence, source = "data" | "auto" | "staff", c, l } },
---     review = { ["<top drawable>"] = same, below Config.Layering.accept } } }
+--     review = { ["<top drawable>"] = same, below Config.Layering.accept },
+--     families = { { name, drawables = { undershirt drawables }, confidence } } (same mesh cut, from the captured
+--       undershirt images; Config.Layering.families of the gender wins when it lists any),
+--     familyReview = { { drawable, family (suggested index), confidence } },
+--     probes = { { drawable, texture, colour }, { ... } } (the dark / light pair the layering step used) } }
 -- c / l: the top's collection and index in it (addon tops are found by collection, their drawable number moves).
 -- Pure: data, rule lookup and resolution.
 Layering = {
@@ -138,7 +142,7 @@ function Layering.Resolve(rule, worn, options)
             for distance = 1, #family.drawables do
                 for _, candidate in ipairs({ family.drawables[position - distance], family.drawables[position + distance] }) do
                     if candidate and not rule.clipsWith[candidate] then
-                        return { undershirt = { drawable = candidate, texture = 0 }, hidden = true, swapped = true }
+                        return { undershirt = { drawable = math.tointeger(candidate) or candidate, texture = 0 }, hidden = true, swapped = true }
                     end
                 end
             end
@@ -165,15 +169,89 @@ function Layering.Step(state, current, rule, options)
     return result, { worn = worn, visual = result.undershirt }
 end
 
----Layering options of a gender from Config.Layering
+---The undershirt families of a gender: Config.Layering.families when it lists any, else the studio's
+function Layering.Families(settings, gender)
+    local configured = settings.families and settings.families[gender]
+    if type(configured) == "table" and #configured > 0 then
+        return configured
+    end
+    local generated = Layering.data and Layering.data[gender] and Layering.data[gender].families
+    return type(generated) == "table" and generated or {}
+end
+
+---Layering options of a gender from Config.Layering (and the studio's families)
 function Layering.Options(settings, gender)
     local default = settings.defaultUndershirt and settings.defaultUndershirt[gender]
     return {
         none = settings.none and settings.none[gender] or (gender == "female" and 14 or 15),
         default = type(default) == "table" and default or (type(default) == "number" and { drawable = default, texture = 0 }) or false,
-        families = settings.families and settings.families[gender] or {},
+        families = Layering.Families(settings, gender),
         onClip = settings.onClip == "refuse" and "refuse" or "swap",
     }
+end
+
+---Stores the studio's undershirt analysis of a gender (server/thumbnails/arms.js groupUndershirts / chooseProbes),
+---keeping staff decisions on family members (familyConfirmed: [drawable] = family name or false)
+function Layering.RecordFamilies(data, gender, result)
+    data[gender] = type(data[gender]) == "table" and data[gender] or {}
+    local section = data[gender]
+    local confirmed = type(section.familyConfirmed) == "table" and section.familyConfirmed or {}
+    local families, review = {}, {}
+    for index, family in ipairs(type(result.families) == "table" and result.families or {}) do
+        local drawables = {}
+        for _, drawable in ipairs(family.drawables or {}) do
+            if confirmed[tostring(drawable)] == nil then
+                drawables[#drawables + 1] = drawable
+            end
+        end
+        families[index] = { name = family.name or ("Undershirts " .. index), drawables = drawables, confidence = family.confidence }
+    end
+    for _, entry in ipairs(type(result.review) == "table" and result.review or {}) do
+        if confirmed[tostring(entry.drawable)] == nil then
+            review[#review + 1] = entry
+        end
+    end
+    for drawableKey, name in pairs(confirmed) do
+        if name then
+            for _, family in ipairs(families) do
+                if family.name == name then
+                    family.drawables[#family.drawables + 1] = tonumber(drawableKey)
+                    table.sort(family.drawables)
+                end
+            end
+        end
+    end
+    section.families, section.familyReview, section.familyConfirmed = families, review, confirmed
+    if type(result.probes) == "table" and #result.probes >= 2 then
+        section.probes = { result.probes[1], result.probes[2] }
+    end
+end
+
+---Staff decision on an undershirt of the family review: `choice` = a family index (it joins that family) or false (it
+---belongs to none). Returns the family name or false; nil when the drawable is not queued.
+function Layering.ConfirmFamily(data, gender, drawable, choice)
+    local section = data[gender]
+    local review = section and section.familyReview or {}
+    local position
+    for index, entry in ipairs(review) do
+        if entry.drawable == drawable then
+            position = index
+        end
+    end
+    if not position then
+        return
+    end
+    table.remove(review, position)
+    section.familyConfirmed = section.familyConfirmed or {}
+    local family = type(choice) == "number" and section.families and section.families[choice]
+    if family then
+        family.drawables[#family.drawables + 1] = drawable
+        table.sort(family.drawables)
+        section.familyConfirmed[tostring(drawable)] = family.name
+        return family.name
+    end
+    section.familyConfirmed[tostring(drawable)] = false
+    return false
 end
 
 ---Records a top's layering: saved when `result.confidence` reaches `threshold` (or `source` is "staff" / "data"), else

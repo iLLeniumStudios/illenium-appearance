@@ -58,13 +58,22 @@ table exists.
 
 ### Layering step
 
-Seeded from GTA's shop data: a top that forces an undershirt is `closed` when it forces the `none` undershirt, else
-`open` with that undershirt. Every other top is photographed without undershirt and over the two probe undershirts
-(`Config.Layering.probes`, contrasting colours): where the probes differ, the undershirt shows. Below `closedBelow` of
-the top's area the top is `closed`; above it `open`, and the top is tried with every undershirt of
-`Config.Layering.families`: one whose pixels change the top outside its opening (the probe area grown by 2 px) by more
-than `clipAbove` is recorded in `clipsWith`. Results below `Config.Layering.accept` go to review. What the wear rules
-do with the data: README "Clothing items".
+First, per gender, the undershirt families and the probes come from the captured undershirt images (component 8,
+texture 0, so the thumbnails step must have run for undershirts): `groupUndershirts` compares the binarised mattes (all
+on the slot's canvas at one scale, compared at 64 px, best over ±1 px) and puts undershirts whose silhouettes overlap
+by at least `Config.Layering.familyIou` (0.85) into one family (one mesh cut, other prints); members just over the limit
+go to review, one-offs belong to no family. `chooseProbes` takes the family with the fullest images (a full-coverage
+tee), its plainest-coloured members, and the pair with the largest mean-colour distance: a dark and a light undershirt
+(a near-white probe would vanish against light tops). Families, probes and staff decisions on family members are kept
+in `data/layering.json`; `Config.Layering.families` of a gender wins when it lists any, `Config.Layering.probes` is
+used only without captured undershirts.
+
+Then per top, seeded from GTA's shop data: a top that forces an undershirt is `closed` when it forces the `none`
+undershirt, else `open` with that undershirt. Every other top is photographed without undershirt and over the two
+probes: where the probes differ, the undershirt shows. Below `closedBelow` of the top's area the top is `closed`; above
+it `open`, and the top is tried with every undershirt of the families: one whose pixels change the top outside its
+opening (the probe area grown by 2 px) by more than `clipAbove` is recorded in `clipsWith`. Results below
+`Config.Layering.accept` go to review. What the wear rules do with the data: README "Clothing items".
 
 ### Safety
 
@@ -292,8 +301,7 @@ Capture the same slots three ways and compare the item icons: `body = "hidden"` 
   arms of every build), and whether the chosen fits match what players expect on addon tops;
 - gloves step: whether the bare-shape test (skin hue) holds for every bare arms drawable and how many drawables land
   in review;
-- layering: the probe undershirts (`Config.Layering.probes`, default drawable 0 textures 0 / 1: their colours must
-  differ clearly), `closedBelow` / `clipAbove`, and the undershirt families (`Config.Layering.families` ships empty:
-  without them no clipping pairs are found); in play, that a closed top hides the undershirt, taking the top off brings
-  it back, and saves keep it;
+- layering: the generated families (`familyIou`: one cut per family, prints together) and probes (logged in
+  `data/layering.json` with their colours), `closedBelow` / `clipAbove`; in play, that a closed top hides the
+  undershirt, taking the top off brings it back, and saves keep it;
 - head pieces after a slot re-run: no floating eyes beside headsets, earrings kept; chains' badges and pins enlarged.
