@@ -21,7 +21,7 @@ which stays valid. Lua side: `client/nuiapi.lua`; payload additions in `game/cus
 | --- | --- | --- |
 | `cart` | always | `appearance_get_cart` |
 | `paymentAccounts` | `Config.ShopPayment.accounts` has more than one account | `appearance_set_payment` |
-| `thumbnailApi` | `Config.Thumbnails.enabled` and `source = "capture"` | `appearance_get_thumbnails`, `appearance_get_thumbnail`, `appearance_get_thumbnail_preload` |
+| `thumbnailApi` | `Config.Thumbnails.enabled`, `source = "capture"` and images to show (published, or the companion resource started) | `appearance_get_thumbnails`, `appearance_get_thumbnail`, `appearance_get_thumbnail_preload` |
 | `clothingNames` | always | `appearance_get_clothing_names` |
 | `drafts` | `Config.CreatorDrafts.enabled` | `appearance_display.draft`, `appearance_discard_draft` |
 | `outfitManagement` | `Config.OutfitsInEditor` | `appearance_outfit_code`, `appearance_import_outfit_code`, `appearance_rename_outfit`, `appearance_delete_outfit` |

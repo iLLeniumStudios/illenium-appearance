@@ -10,7 +10,7 @@ The capture studio photographs clothing on a frozen stand-in and derives data fr
 
 Code: `client/thumbstudio.lua` (studio, uploads, thumbnails step), `client/studio.lua` (panel, arms / gloves / layering
 steps, review), `server/thumbnails.lua` (commands, sessions, data files, panel callbacks),
-`server/thumbnails/{image,manifest,upload,publish,arms,capture}.js`, `shared/{thumbnails,armsdata,layering}.lua`. Settings:
+`server/thumbnails/{image,manifest,upload,publish,companion,arms,capture}.js`, `shared/{thumbnails,armsdata,layering}.lua`. Settings:
 `Config.Thumbnails.capture`, `Config.Thumbnails.studio`, `Config.Thumbnails.publish`, `Config.Layering`.
 
 ## Running it
@@ -250,11 +250,31 @@ manifests (on-ped chroma shots) are ignored: run `/appearancethumbs all` once.
 Re-running a scope overwrites its images: every scope but `missing` captures every piece again (an optional second
 argument limits a slot scope to one gender), e.g. `/appearancethumbs component:11 male` for the male tops.
 
+## Serving the images
+
+`thumbnails/` is the studio's server-side working folder: illenium-appearance's `fxmanifest.lua` has no `files` entry
+for it, so players never download it on join. Clients get images in two opt-in ways (both may be on; a published URL wins):
+
+- **Media host** (`Config.Thumbnails.publish` mode `http`, below): the server sends each player the published URLs and
+  the capture manifest (`thumbnails/manifest.json` as text) in one latent event.
+- **Companion resource** `illenium-appearance-thumbnails` (`Thumbnails.COMPANION`): `appearancethumbs companion` in the
+  server console (`server/thumbnails/companion.js`) writes that folder next to this resource: every image the manifest
+  lists that is on disk, a `manifest.json` of those, and an `fxmanifest.lua` with only
+  `files { "manifest.json", "<gender>/**/*" }` (only genders that have images, so no pattern is empty). It replaces an
+  earlier export, refuses a folder it did not write, and only reads `thumbnails/`. Then `refresh` and `ensure` /
+  `restart` it. While it is started clients read its `manifest.json` and load
+  `https://cfx-nui-illenium-appearance-thumbnails/<gender>/<kind>/<id>/<drawable>_<texture>.png`; the studio's review
+  list loads its images from it too.
+
+Neither: feature `thumbnailApi` is off, the client prints one hint and the UI starts in numbers mode. A `missing` run
+asks the server which pieces of each slot are captured (`illenium-appearance:server:capturedSlot`).
+
 ## Item images (implemented)
 
 With `Config.ClothingItems.itemImages` (default on) every clothing item the server creates (bought, taken off, stolen,
-returned, unpacked) carries `metadata.imageurl = "nui://illenium-appearance/thumbnails/<gender>/<kind>/<id>/<drawable>_<texture>.png"`
-when a garment image of that piece existed at resource start (texture 0's image when the texture has none; addon pieces
+returned, unpacked) carries `metadata.imageurl`: the published URL, else
+`"nui://illenium-appearance-thumbnails/<gender>/<kind>/<id>/<drawable>_<texture>.png"` while the companion resource is
+started, when a garment image of that piece was in the manifest at resource start (texture 0's image when the texture has none; addon pieces
 matched by collection). Outfit items show their top. Without an image the field is absent and the inventory shows the
 item's own icon.
 
@@ -264,16 +284,16 @@ ox_inventory (checked against communityox/ox_inventory):
   We use `imageurl`.
 - When the convar `inventory:webhook` is set, ox_inventory validates `imageurl` on item creation and update
   (`Utils.IsValidImageUrl`): `nui://<resource>/...` is accepted when the resource is started and the extension is
-  png / apng / webp; `https://` URLs only for hosts in its `validhosts`. Our `nui://illenium-appearance/...png` URLs pass
+  png / apng / webp; `https://` URLs only for hosts in its `validhosts`. Our `nui://illenium-appearance-thumbnails/...png` URLs pass
   without configuration. Without the webhook convar nothing is validated.
 - Items that existed before (no `imageurl`) do not stack with new identical pieces (metadata differs).
 - Our fork (iLLeniumRP/ox_inventory): keep `imageurl` rendering and the `nui://` branch of the validation as upstream.
-  If the fork's UI restricts image sources (CSP or an allowlist), it must allow `nui://illenium-appearance/thumbnails/`.
+  If the fork's UI restricts image sources (CSP or an allowlist), it must allow `nui://illenium-appearance-thumbnails/`.
 
 ## Publishing to a media host
 
 `Config.Thumbnails.publish` (`server/thumbnails/publish.js`, `shared/thumbnails.lua` `PublishTarget` / `PackUrls`).
-`mode = "resource"` (default): nothing is uploaded, the images are served from the resource. `mode = "http"`:
+`mode = "resource"` (default): nothing is uploaded; images reach players only through the companion resource. `mode = "http"`:
 
 - **Target**: `preset` (`darkroom`, `fivemanage`, or false) fills every field the config leaves nil, then the defaults:
   `url`, `method` (`POST`), `authHeader` (`Authorization`), `authPrefix` (`Bearer ` for Darkroom, empty for Fivemanage),
@@ -293,7 +313,7 @@ ox_inventory (checked against communityox/ox_inventory):
   queue every image of `thumbnails/manifest.json` found on disk. One such batch at a time.
 - **Uploads**: `concurrency` (4, 1-8) at once, each with a `timeout` (30 s). A 5xx, 408, 429, timeout or network error
   is retried `retries` (3) times after 1 s, 2 s, 4 s, … (30 s at most); other statuses, an answer that is not JSON or has
-  no http(s) URL at `responseUrl` fail at once. A failed image keeps loading from the resource.
+  no http(s) URL at `responseUrl` fail at once. A failed image falls back to the companion resource or its number.
 - **`data/thumbnails.json`** (version 1): `{ target = upload url, updated, items[gender][kind][id]["<drawable>_<texture>"]
   = { url, hash } }`, hash = SHA-256 of the PNG. An image whose hash is recorded is not uploaded again; another `url`
   (moving hosts) drops every hash, so the next batch uploads everything again (the old URLs serve until replaced). A
@@ -301,14 +321,14 @@ ox_inventory (checked against communityox/ox_inventory):
   worn" images reprocessing removes) loses its entry; the host keeps the file.
 - **`keepLocal = false`**: an image is deleted from `thumbnails/` once its upload is confirmed (or found unchanged).
   Undershirt images (component 8, texture 0) stay: the layering step analyses them from disk. UIs without the thumbnail
-  API (URL template only) and a switch back to `mode = "resource"` need the local copies.
+  API (URL template only), a switch back to `mode = "resource"` and `appearancethumbs companion` need the local copies.
 - **Clients**: each player asks once (`illenium-appearance:server:thumbnailUrls`) and gets the URLs as one latent event,
-  packed (`Thumbnails.PackUrls`: the prefix and suffix every URL shares are sent once); after every batch that published
-  something all players get the new set. `client.getThumbnailUrl` (grid pages, single pieces, the preload list) returns
-  the published URL of the image it picked, else the resource's `https://cfx-nui-<resource>/thumbnails/...` URL, so
-  preloading and fallbacks work as before. The studio's review list carries `imageUrl` beside `image`.
+  packed (`Thumbnails.PackUrls`: the prefix and suffix every URL shares are sent once) with the manifest text; after
+  every batch that published something all players get the new set. `client.getThumbnailUrl` (grid pages, single pieces, the preload list) returns
+  the published URL of the image it picked, else the companion's `https://cfx-nui-illenium-appearance-thumbnails/...`
+  URL while it is started, else nothing (the number). The studio's review list carries `imageUrl` beside `image`.
 - **Item images**: `metadata.imageurl` is the published URL when there is one (read again after every batch), else the
-  `nui://` URL. ox_inventory with `inventory:webhook` validates `https://` URLs against its `validhosts`.
+  companion's `nui://` URL while it is started. ox_inventory with `inventory:webhook` validates `https://` URLs against its `validhosts`.
 - **Log**: the server console names who started a batch (name, server id, license; or the console), the host, and when
   it ends how many images were uploaded, unchanged, failed and missing on disk, plus one line per failed image. The
   staff member who started it is notified.

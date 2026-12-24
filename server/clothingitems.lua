@@ -156,9 +156,9 @@ local function getPieceLabel(piece)
     return label
 end
 
--- Garment images for items (Config.ClothingItems.itemImages): the capture manifest as it was at resource start, because
--- FiveM serves (nui://) only the files that existed then. With Config.Thumbnails.publish mode "http" an image published
--- to the media host is used by its URL (data/thumbnails.json, read again after every publish batch).
+-- Garment images for items (Config.ClothingItems.itemImages): the capture manifest as it was at resource start. An image
+-- published to the media host (Config.Thumbnails.publish mode "http"; data/thumbnails.json, read again after every
+-- publish batch) is used by its URL, else its nui:// URL in the companion resource while that is started; no image otherwise.
 local imageIndexes, imageFormat
 local publishedUrls -- Thumbnails.PackUrls; nil = not read yet, false = none
 local publishing = Thumbnails.PublishTarget((Thumbnails.PublishConfig(Config.Thumbnails.publish, GetConvar))) ~= nil
@@ -178,7 +178,8 @@ local function getPieceImage(piece)
     if publishing and publishedUrls == nil then
         publishedUrls = Thumbnails.PackUrls(Thumbnails.DecodePublished(LoadResourceFile(GetCurrentResourceName(), Thumbnails.PUBLISHED_FILE))) or false
     end
-    return Thumbnails.GarmentUrl(GetCurrentResourceName(), imageIndexes, imageFormat, piece, publishedUrls or nil)
+    local companion = GetResourceState(Thumbnails.COMPANION) == "started" and Thumbnails.COMPANION or nil
+    return Thumbnails.GarmentUrl(companion, imageIndexes, imageFormat, piece, publishedUrls or nil)
 end
 
 AddEventHandler("illenium-appearance:thumbnails:published", function()
@@ -809,6 +810,11 @@ exports("getWornClothing", function(src)
         end
         return sortPieces(list)
     end)
+end)
+
+---Server export clothingItemsEnabled(): true when clothing items are on (Config.ClothingItems.enabled and a supported inventory), so inventories show clothing slots.
+exports("clothingItemsEnabled", function()
+    return inventory ~= nil and inventory ~= false
 end)
 
 if not inventory then

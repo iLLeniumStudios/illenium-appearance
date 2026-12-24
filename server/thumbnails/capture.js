@@ -36,6 +36,7 @@
     const Upload = lazy("IlleniumThumbnailUpload");
     const Arms = lazy("IlleniumArmsAnalysis");
     const Publish = lazy("IlleniumThumbnailPublish");
+    const Companion = lazy("IlleniumThumbnailCompanion");
     const TOOL_WIDTH = 480; // arms and gloves frames are analysed at this width
     const MAX_GLOVE_FRAMES = 1024;
 
@@ -173,6 +174,15 @@
                 publishRun = null;
             });
         return { images: shots.length };
+    });
+
+    /**
+     * Writes the opt-in companion resource (companion.js) `name` next to this one from the captured images, called by
+     * `appearancethumbs companion`. Returns { images, missing, path } or { error: "no_images" | "not_ours" }.
+     */
+    exports("writeThumbnailsCompanion", (name) => {
+        const target = path.join(ROOT, "..", name);
+        return { ...Companion.write(path.join(ROOT, "thumbnails"), target, loadManifest()), path: target };
     });
 
     exports("isPublishingThumbnails", () => publishRun !== null || (publisher?.instance.busy() ?? false));

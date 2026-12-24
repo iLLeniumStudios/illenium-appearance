@@ -15,7 +15,7 @@ behind `Inventory.*` adapters.
 | `shared/pricing.lua` | shared, pure | `Pricing.GetPiecePrice(piece, store, overrides)`, `Pricing.Matches(rule, piece)`, `Pricing.Key(piece, texture)` |
 | `shared/glovearms.lua` | shared, pure | `GloveArms.Fit(styles, currentArms, bareArms)`, `GloveArms.FindStyle` |
 | `shared/drafts.lua` | shared, pure | `Drafts.Encode / Decode / Key / IsEnabledFor` |
-| `shared/thumbnails.lua` | shared, pure | manifest `Decode / Index / Find / Texture / Path` |
+| `shared/thumbnails.lua` | shared, pure | manifest `Decode / Index / Find / Texture / Path / CompanionPath` |
 | `server/prices.lua` | server | runtime price overrides (resource KVP), exports `setClothingPrice`, `getClothingPrice` |
 | `server/clothingitems.lua` | server | 6.x clothing items plus condition, outfit items, stealing, inventory exports, `Lines` (cart) |
 | `server/issuedoutfits.lua` | server | issued work outfits: issue, wear, revoke, ox_inventory lock |
@@ -23,6 +23,7 @@ behind `Inventory.*` adapters.
 | `server/migrate.lua` | server | `Importers.*` converters and `/migrateskins <source> [apply]` |
 | `server/thumbnails.lua` | server | `/appearancethumbs` command, session token, routing bucket |
 | `server/thumbnails/image.js`, `capture.js` | server (JS) | PNG decode / encode (Node zlib), chroma key, trim, resample; writes files and the manifest |
+| `server/thumbnails/companion.js` | server (JS) | writes the opt-in `illenium-appearance-thumbnails` resource |
 | `client/thumbstudio.lua` | client | capture studio (stand-in ped, per-slot camera, backdrop, screenshot-basic) |
 | `client/nuiapi.lua` | client | NUI API 2 callbacks, `getTriedOnClothing` export |
 | `client/drafts.lua` | client | autosave / restore of editor drafts (resource KVP) |

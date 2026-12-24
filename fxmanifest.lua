@@ -133,6 +133,7 @@ server_scripts {
   "server/thumbnails/manifest.js",
   "server/thumbnails/upload.js",
   "server/thumbnails/publish.js",
+  "server/thumbnails/companion.js",
   "server/thumbnails/arms.js",
   "server/thumbnails/capture.js",
   "server/discord.lua",
@@ -144,9 +145,8 @@ files {
   -- The UI loader (web/dist/index.html) and every UI variant in web/dist/<variant>/ (Config.UI); one broad pattern, as a
   -- pattern matching no file prints a "could not find file" warning on every start
   "web/dist/**/*",
-  -- Clothing thumbnails (Config.Thumbnails; thumbnails/README.md keeps the pattern matching without images); new images
-  -- need a resource restart before the UI can load them
-  "thumbnails/**/*",
+  -- No clothing images: thumbnails/ is the capture studio's server-side working folder. Players get images from a media
+  -- host or the opt-in illenium-appearance-thumbnails resource (README "Clothing thumbnails")
 }
 
 dependencies {

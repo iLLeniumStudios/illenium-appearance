@@ -905,7 +905,6 @@ end
 -- Thumbnails step: every drawable of the planned slots and genders (or only plan.pieces), photographed and matted
 local function captureThumbnails(run, cam)
     local plan = run.plan
-    local manifest = plan.scope == "missing" and Thumbnails.Decode(LoadResourceFile(GetCurrentResourceName(), Thumbnails.MANIFEST_FILE)) or nil
     local body = settings.body == "skin" and "skin" or "hidden"
     -- plan.pieces ("capture these again"): [gender] = list of { slot, drawable, texture }, in slot order
     local listed
@@ -923,7 +922,6 @@ local function captureThumbnails(run, cam)
         if isStopped(run) then break end
         if not listed or #listed[gender] > 0 then
             local ped = spawnStandIn(gender)
-            local index = manifest and Thumbnails.Index(manifest, gender)
             -- baselines: [key] = pieces shot since that baseline was sent; views: the camera of each slot / baseline key
             local ctx = {
                 ped = ped, cam = cam, token = plan.token, body = body, baselines = {}, views = {}, reposed = frame.reposed,
@@ -953,6 +951,11 @@ local function captureThumbnails(run, cam)
                     if isStopped(run) then break end
                     local kind, id = slot.kind, slot.id
                     local count = slotCount(ped, kind, id)
+                    local index
+                    if plan.scope == "missing" then
+                        local captured = lib.callback.await("illenium-appearance:server:capturedSlot", false, gender, kind, id)
+                        index = Thumbnails.Index({ items = { [gender] = { [kind] = { [tostring(id)] = captured } } } }, gender)
+                    end
                     for drawable = 0, count - 1 do
                         if not checkpoint(run) then break end
                         local textures = plan.perTexture and textureCount(ped, kind, id, drawable) or 1

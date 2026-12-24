@@ -20,6 +20,12 @@
 Thumbnails = {}
 
 Thumbnails.MANIFEST_FILE = "thumbnails/manifest.json"
+-- Images are never shipped with this resource (its thumbnails/ folder is the capture studio's server-side working
+-- folder). Players get them from the media host (publish mode "http") or, as an opt-in, from this companion resource:
+-- a copy of thumbnails/ written by `appearancethumbs companion` (server console) next to this resource, with only a
+-- `files` block. Its layout is thumbnails/ without the folder prefix: manifest.json, <gender>/<kind>/<id>/<d>_<t>.png
+Thumbnails.COMPANION = "illenium-appearance-thumbnails"
+Thumbnails.COMPANION_MANIFEST = "manifest.json"
 Thumbnails.PUBLISHED_FILE = "data/thumbnails.json"
 Thumbnails.PUBLISHED_VERSION = 1
 Thumbnails.VERSION = 2
@@ -137,9 +143,14 @@ function Thumbnails.Texture(entry, texture)
     end
 end
 
----Path inside the resource of a captured image
+---Path inside the companion resource of a captured image
+function Thumbnails.CompanionPath(gender, kind, id, drawable, texture, format)
+    return ("%s/%s/%d/%d_%d.%s"):format(gender, kind, id, drawable, texture, format or "png")
+end
+
+---Path inside this resource (the capture studio's working folder) of a captured image
 function Thumbnails.Path(gender, kind, id, drawable, texture, format)
-    return ("thumbnails/%s/%s/%d/%d_%d.%s"):format(gender, kind, id, drawable, texture, format or "png")
+    return "thumbnails/" .. Thumbnails.CompanionPath(gender, kind, id, drawable, texture, format)
 end
 
 local function encodeQueryValue(value)
@@ -379,9 +390,10 @@ function Thumbnails.PublishedUrl(packed, gender, kind, id, drawable, texture)
 end
 
 ---Image URL of the garment of a piece ({ model, kind, id, drawable, texture, collection?, localIndex? }) for inventory
----item metadata (ox_inventory `imageurl`): its published URL (urls: Thumbnails.PackUrls) when there is one, else nui://.
----nil when there is no image. indexes: { [gender] = Thumbnails.Index }.
-function Thumbnails.GarmentUrl(resource, indexes, format, piece, urls)
+---item metadata (ox_inventory `imageurl`): its published URL (urls: Thumbnails.PackUrls) when there is one, else its
+---nui:// URL in the companion resource (`companion`: its name while it is started, else nil). nil when there is no
+---image. indexes: { [gender] = Thumbnails.Index }.
+function Thumbnails.GarmentUrl(companion, indexes, format, piece, urls)
     local gender = Thumbnails.GENDERS[piece.model]
     local index = gender and indexes and indexes[gender]
     local entry = index and Thumbnails.Find(index, piece.kind, piece.id, piece.drawable, piece.collection, piece.localIndex)
@@ -393,5 +405,6 @@ function Thumbnails.GarmentUrl(resource, indexes, format, piece, urls)
         return
     end
     return Thumbnails.PublishedUrl(urls, gender, piece.kind, piece.id, entry.drawable, texture)
-        or ("nui://%s/%s"):format(resource, Thumbnails.Path(gender, piece.kind, piece.id, entry.drawable, texture, format))
+        or (companion and ("nui://%s/%s"):format(companion, Thumbnails.CompanionPath(gender, piece.kind, piece.id, entry.drawable, texture, format)))
+        or nil
 end

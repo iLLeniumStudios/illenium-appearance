@@ -100,6 +100,7 @@ describe("item images", function()
                 Config.ClothingItems.enabled = true
             end,
             before = function(H)
+                H.resourceList["illenium-appearance-thumbnails"] = "started"
                 H.resourceFiles["thumbnails/manifest.json"] = Cfx.json.encode({
                     version = 2,
                     format = "png",
@@ -115,7 +116,7 @@ describe("item images", function()
         for _, item in ipairs(H.items(1, ITEM)) do
             images[item.metadata.slotId] = item.metadata.imageurl or false
         end
-        assert.are.same({ [11] = "nui://illenium-appearance/thumbnails/male/component/11/5_0.png", [4] = false }, images)
+        assert.are.same({ [11] = "nui://illenium-appearance-thumbnails/male/component/11/5_0.png", [4] = false }, images)
     end)
 end)
 

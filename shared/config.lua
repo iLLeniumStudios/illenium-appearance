@@ -29,12 +29,13 @@ Config.Thumbnails = { -- Clothing images in the menu (when the UI variant suppor
     enabled = false,
     source = "url", -- "url": the url template below; "capture": images taken in game with /appearancethumbs (capture below); "uz_AutoShot": images captured by the uz_AutoShot resource
     -- {resource} = this resource, {gender} = male/female, {type} = component/prop, {id} = slot id, {drawable}, {texture},
-    -- {textureSuffix} = "" for texture 0 else "_<texture>". Default: images inside this resource's thumbnails/ folder
-    url = "https://cfx-nui-{resource}/thumbnails/{gender}/{type}/{id}/{drawable}_{texture}.webp",
+    -- {textureSuffix} = "" for texture 0 else "_<texture>". Default: images in the illenium-appearance-thumbnails resource
+    -- (README "Clothing thumbnails"; a cfx-nui template whose resource is not started shows no images)
+    url = "https://cfx-nui-illenium-appearance-thumbnails/{gender}/{type}/{id}/{drawable}_{texture}.webp",
     perTexture = false, -- Images exist for every texture; false = every texture shows the texture 0 image
     capture = { -- In-game capture studio (README "Clothing thumbnails", docs/capture-studio.md): needs screenshot-basic and the ace command.<command>
         command = "appearancethumbs",
-        size = 256, -- Output: size x size PNG with a transparent background, in thumbnails/ plus thumbnails/manifest.json
+        size = 256, -- Output: size x size PNG with a transparent background, in thumbnails/ plus thumbnails/manifest.json (server only, never sent to players)
         perTexture = false, -- Capture every texture of every drawable, not only texture 0
         keyColor = { 0, 177, 64 }, -- Backdrop colour drawn behind the ped (removed from hair / overlay shots)
         routingBucket = 9000, -- Private routing bucket during the session (no other players or traffic); false keeps the player's
@@ -84,8 +85,9 @@ Config.Thumbnails = { -- Clothing images in the menu (when the UI variant suppor
         -- Where a character found at the studio spot after a crash goes when its last position before the run is unknown
         safeSpawn = { x = 195.17, y = -933.77, z = 30.69, heading = 144.0 },
     },
-    -- Where captured images are served from (README "Clothing thumbnails", docs/capture-studio.md). "resource": from this
-    -- resource (restart it after a capture). "http": the server also uploads every captured image to a media host (never
+    -- Where captured images are served from (README "Clothing thumbnails", docs/capture-studio.md); this resource never
+    -- ships them. "resource": only through the opt-in illenium-appearance-thumbnails resource (`appearancethumbs
+    -- companion` in the server console writes it, then ensure it). "http": the server also uploads every captured image to a media host (never
     -- the clients: the key stays on the server), records its URL in data/thumbnails.json and the menu, the studio and item
     -- images load it from there; images captured before are uploaded with `/appearancethumbs publish` or the studio's Results.
     -- Server convars override mode, preset and url when set (server.cfg, `set` only, read at start), e.g.

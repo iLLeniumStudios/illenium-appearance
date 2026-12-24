@@ -374,7 +374,8 @@ RegisterNetEvent("illenium-appearance:client:studioOpen", function(info)
     info = type(info) == "table" and info or {}
     info.running = S.isRunning() and S.current ~= nil
     info.progress = lastProgress
-    info.resource = GetCurrentResourceName()
+    -- The review list loads its images (`image`: a path in the companion resource) from there
+    info.resource = Thumbnails.COMPANION
     setPanel(true, info)
 end)
 

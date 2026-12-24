@@ -38,36 +38,52 @@ local function uzAutoShotTemplates(gender)
         ("%s/%s/prop_{id}/{drawable}{textureSuffix}.%s"):format(base, gender, format)
 end
 
--- Captured images (source "capture"): thumbnails/manifest.json as served at resource start, indexed per gender
+-- Captured images (source "capture"). This resource ships no images (its thumbnails/ folder stays on the server): they
+-- come from the media host (publish mode "http": the server sends the published URLs with the capture manifest) or from
+-- the companion resource (Thumbnails.COMPANION, with its own manifest.json) while it is started. A published image wins.
+-- Neither: no images, the UI shows numbers.
 local CAPTURE = "capture"
-local captureIndex -- { [gender] = Thumbnails.Index } | false when there is no manifest
-local captureFormat = "png"
+local published -- { urls = Thumbnails.PackUrls, indexes = { [gender] = Thumbnails.Index } } from the server
+local companion -- { indexes, format } | false without a readable manifest; nil = not read yet
+local warnedNoImages = false
 
-local function getCaptureIndex(gender)
-    if captureIndex == nil then
-        local manifest = Thumbnails.Decode(LoadResourceFile(GetCurrentResourceName(), Thumbnails.MANIFEST_FILE))
-        if manifest then
-            captureIndex = { male = Thumbnails.Index(manifest, "male"), female = Thumbnails.Index(manifest, "female") }
-            captureFormat = type(manifest.format) == "string" and manifest.format or "png"
-        else
-            captureIndex = false
-            print("^3[illenium-appearance] Config.Thumbnails.source is \"capture\" but thumbnails/manifest.json is missing: run /" .. tostring(Config.Thumbnails.capture.command) .. " and restart the resource.^0")
-        end
+local function indexManifest(manifest)
+    return { male = Thumbnails.Index(manifest, "male"), female = Thumbnails.Index(manifest, "female") }
+end
+
+local function getCompanion()
+    if GetResourceState(Thumbnails.COMPANION) ~= "started" then
+        companion = nil -- Read again when it is started (again), maybe with new images
+        return
     end
-    return captureIndex and captureIndex[gender] or nil
+    if companion == nil then
+        local manifest = Thumbnails.Decode(LoadResourceFile(Thumbnails.COMPANION, Thumbnails.COMPANION_MANIFEST))
+        companion = manifest and { indexes = indexManifest(manifest), format = manifest.format } or false
+    end
+    return companion or nil
 end
 
-local function captureBaseUrl()
-    return ("https://cfx-nui-%s/"):format(GetCurrentResourceName())
+local function companionBaseUrl()
+    return ("https://cfx-nui-%s/"):format(Thumbnails.COMPANION)
 end
 
--- Published images (publish mode "http", which server convars may set): their URLs on the media host
--- (Thumbnails.PackUrls), asked for once; the server answers only when it publishes and sends them again after every
--- publish. Until they arrive, and for pieces not published, the resource's own copy is used.
-local publishedUrls
+---Whether captured images can be shown (feature thumbnailApi, game/ui.lua): without any the UI starts in numbers mode
+function client.hasCapturedThumbnails()
+    if published or getCompanion() then
+        return true
+    end
+    if not warnedNoImages then
+        warnedNoImages = true
+        print(("^3[illenium-appearance] Config.Thumbnails.source is \"capture\" but there are no images to show: publish them to a media host (Config.Thumbnails.publish) or run \"%s companion\" in the server console and start %s.^0"):format(tostring(Config.Thumbnails.capture.command), Thumbnails.COMPANION))
+    end
+    return false
+end
+
+-- Published images: asked for once; the server answers only when it publishes, and again after every publish batch
 if Config.Thumbnails.enabled and Config.Thumbnails.source == CAPTURE then
-    RegisterNetEvent("illenium-appearance:client:thumbnailUrls", function(packed)
-        publishedUrls = packed
+    RegisterNetEvent("illenium-appearance:client:thumbnailUrls", function(urls, manifestText)
+        local manifest = urls and Thumbnails.Decode(manifestText)
+        published = manifest and { urls = urls, indexes = indexManifest(manifest) } or nil
     end)
     TriggerServerEvent("illenium-appearance:server:thumbnailUrls")
 end
@@ -79,22 +95,31 @@ function client.getThumbnailUrl(ped, kind, id, drawable, texture)
         return
     end
     local gender = GENDERS[GetEntityModel(ped)]
-    local index = gender and getCaptureIndex(gender)
-    if not index then
+    local served = getCompanion()
+    if not gender or not (published or served) then
         return
     end
     local collection, localIndex
     if kind ~= "overlay" then
         collection, localIndex = client.getCollectionData(ped, id, drawable, kind == "prop")
     end
-    local entry = Thumbnails.Find(index, kind, id, drawable, collection, localIndex)
-    local imageTexture = entry and Thumbnails.Texture(entry, texture or 0)
-    if not imageTexture then
-        return
+    local function find(indexes)
+        local entry = Thumbnails.Find(indexes[gender], kind, id, drawable, collection, localIndex)
+        return entry, entry and Thumbnails.Texture(entry, texture or 0)
     end
-    local url = Thumbnails.PublishedUrl(publishedUrls, gender, kind, id, entry.drawable, imageTexture)
-        or captureBaseUrl() .. Thumbnails.Path(gender, kind, id, entry.drawable, imageTexture, captureFormat)
-    return url, entry
+    if published then
+        local entry, shown = find(published.indexes)
+        local url = shown and Thumbnails.PublishedUrl(published.urls, gender, kind, id, entry.drawable, shown)
+        if url then
+            return url, entry
+        end
+    end
+    if served then
+        local entry, shown = find(served.indexes)
+        if shown then
+            return companionBaseUrl() .. Thumbnails.CompanionPath(gender, kind, id, entry.drawable, shown, served.format), entry
+        end
+    end
 end
 
 -- `appearanceSettings.thumbnails` for the ped, or nil (feature off, or a ped without an image set: only freemode peds)
@@ -109,13 +134,20 @@ function client.getThumbnailSettings(ped)
     if settings.source == UZ_AUTOSHOT then
         component, prop = uzAutoShotTemplates(gender)
     elseif settings.source == CAPTURE then
-        -- Template for UIs without the thumbnail API: right while no addon pack shifted drawables since the capture
-        if getCaptureIndex(gender) then
-            local template = captureBaseUrl() .. "thumbnails/" .. gender .. "/%s/{id}/{drawable}_{texture}." .. captureFormat
+        -- Template for UIs without the thumbnail API: right while no addon pack shifted drawables since the capture.
+        -- Published images have none (UIs with the API ask for each URL)
+        local served = getCompanion()
+        if served then
+            local template = companionBaseUrl() .. gender .. "/%s/{id}/{drawable}_{texture}." .. (served.format or "png")
             component, prop = template:format("component"), template:format("prop")
         end
     elseif type(settings.url) == "string" and settings.url ~= "" then
-        component, prop = fill(settings.url, gender, "component"), fill(settings.url, gender, "prop")
+        -- A template on a resource that is not started (the companion by default) would only show broken images
+        local template = fill(settings.url, gender, "component")
+        local host = template:match("^https?://cfx%-nui%-([^/]+)/")
+        if not host or GetResourceState(host) == "started" then
+            component, prop = template, fill(settings.url, gender, "prop")
+        end
     end
     if not component then return end
 

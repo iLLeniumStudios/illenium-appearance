@@ -85,6 +85,7 @@ describe("Thumbnails", function()
         assert.are.equal(2, env.Thumbnails.Texture(entry, 2))
         assert.are.equal(0, env.Thumbnails.Texture(entry, 1))
         assert.are.equal("thumbnails/male/component/11/5_2.png", env.Thumbnails.Path("male", "component", 11, 5, 2))
+        assert.are.equal("male/component/11/5_2.png", env.Thumbnails.CompanionPath("male", "component", 11, 5, 2))
     end)
 
     it("know pieces captured without an image and the scale of pieces that needed a bigger canvas", function()
@@ -121,13 +122,15 @@ describe("Thumbnails", function()
         local indexes = { male = index }
         local function url(piece)
             piece.model = piece.model or "mp_m_freemode_01"
-            return env.Thumbnails.GarmentUrl("illenium-appearance", indexes, "png", piece)
+            return env.Thumbnails.GarmentUrl("illenium-appearance-thumbnails", indexes, "png", piece)
         end
-        assert.are.equal("nui://illenium-appearance/thumbnails/male/component/11/5_2.png", url({ kind = "component", id = 11, drawable = 5, texture = 2 }))
-        assert.are.equal("nui://illenium-appearance/thumbnails/male/component/11/5_0.png", url({ kind = "component", id = 11, drawable = 5, texture = 1 }))
-        assert.are.equal("nui://illenium-appearance/thumbnails/male/component/11/400_0.png",
+        assert.are.equal("nui://illenium-appearance-thumbnails/male/component/11/5_2.png", url({ kind = "component", id = 11, drawable = 5, texture = 2 }))
+        assert.are.equal("nui://illenium-appearance-thumbnails/male/component/11/5_0.png", url({ kind = "component", id = 11, drawable = 5, texture = 1 }))
+        assert.are.equal("nui://illenium-appearance-thumbnails/male/component/11/400_0.png",
             url({ kind = "component", id = 11, drawable = 420, texture = 0, collection = "addon_tops", localIndex = 3 }))
         assert.is_nil((url({ kind = "component", id = 2, drawable = 7, texture = 0 })))
+        -- Companion resource not started: no image
+        assert.is_nil((env.Thumbnails.GarmentUrl(nil, indexes, "png", { model = "mp_m_freemode_01", kind = "component", id = 11, drawable = 5, texture = 0 })))
         assert.is_nil((url({ kind = "component", id = 11, drawable = 6, texture = 0 })))
         assert.is_nil((url({ model = "a_m_y_hipster_01", kind = "component", id = 11, drawable = 5, texture = 0 })))
     end)
@@ -228,15 +231,15 @@ describe("Thumbnails publishing", function()
         assert.are.equal("https://cdn/aaa.png", T.PublishedUrl(nested, "male", "component", 4, 2, 0))
     end)
 
-    it("gives item images their published URL when there is one, else nui://", function()
+    it("gives item images their published URL when there is one, else the companion's nui://", function()
         local manifest = T.Decode(Cfx.json.encode({ version = 2, items = { male = { component = { ["11"] = {
             ["5"] = { t = { 0, 2 }, k = "garment" }, ["6"] = { t = { 0 }, k = "garment" },
         } } } } }))
         local indexes = { male = T.Index(manifest, "male") }
         local packed = T.PackUrls(published)
         local piece = { model = "mp_m_freemode_01", kind = "component", id = 11, drawable = 5, texture = 2 }
-        assert.are.equal("http://127.0.0.1:8090/m/bbbb/original", T.GarmentUrl("illenium-appearance", indexes, "png", piece, packed))
+        assert.are.equal("http://127.0.0.1:8090/m/bbbb/original", T.GarmentUrl("illenium-appearance-thumbnails", indexes, "png", piece, packed))
         piece.drawable = 6
-        assert.are.equal("nui://illenium-appearance/thumbnails/male/component/11/6_0.png", T.GarmentUrl("illenium-appearance", indexes, "png", piece, packed))
+        assert.are.equal("nui://illenium-appearance-thumbnails/male/component/11/6_0.png", T.GarmentUrl("illenium-appearance-thumbnails", indexes, "png", piece, packed))
     end)
 end)

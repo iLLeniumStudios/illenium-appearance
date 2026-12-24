@@ -7,6 +7,12 @@ All notable changes to illenium-appearance are documented here. The format follo
 
 ### Changed
 
+- No clothing images ship with the resource: `thumbnails/**/*` left `files`, so players no longer download the captured
+  set (over 100 MB) on join. `thumbnails/` stays the capture studio's server-side folder. Images reach players from a
+  media host (`Config.Thumbnails.publish`) or the new opt-in `illenium-appearance-thumbnails` resource, written by
+  `appearancethumbs companion` in the server console (then `refresh` and `ensure` it); the default `url` template points
+  there. Images of your own in `thumbnails/` must move to that resource (README "Clothing thumbnails"). A `cfx-nui` template on a resource that is not started shows numbers instead of broken images. Item
+  `metadata.imageurl` uses `nui://illenium-appearance-thumbnails/...`.
 - Face features and parent mixes move in steps of 0.01 (were 0.1) and are read back to two decimals.
 - Captured thumbnails show garments alone: the capture studio uses a stand-in without a body and difference matting
   (one baseline frame per slot, then one frame per piece), centred on a fixed canvas per slot. Hair and barber overlays
@@ -15,6 +21,7 @@ All notable changes to illenium-appearance are documented here. The format follo
 
 ### Added
 
+- Server export `clothingItemsEnabled()`: whether clothing items are on, so inventories can show clothing slots.
 - Numbers mode for clothing and hair lists: a piece stepper (previous / type the exact number and press Enter / next)
   with a colour stepper beside it, over a dense list of number chips (six a row) that keeps the price, wearing, owned and
   favourite marks, the filters and keyboard navigation. It is the default when the server has no images (thumbnails

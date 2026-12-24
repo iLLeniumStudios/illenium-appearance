@@ -310,6 +310,8 @@ describe("Capture studio publishing", function()
         local sent = H.clientEventsFor(2, "illenium-appearance:client:thumbnailUrls")
         assert.are.equal(1, #sent)
         assert.are.equal("http://127.0.0.1:8090/m/aaaa/original", env.Thumbnails.PublishedUrl(sent[1][1], "male", "component", 11, 5, 0))
+        -- With the capture manifest: clients cannot read thumbnails/ (not in this resource's files)
+        assert.are.equal(H.resourceFiles["thumbnails/manifest.json"], sent[1][2])
 
         H.resourceFiles["data/thumbnails.json"] = Cfx.json.encode({ version = 1, items = { male = { component = { ["11"] = {
             ["5_0"] = { url = "http://127.0.0.1:8090/m/cccc/original", hash = "h3" },
@@ -345,7 +347,7 @@ describe("Capture studio publishing", function()
     it("lets a convar switch publishing off and warns about an unknown mode", function()
         start("http", nil, { ["illenium-appearance:thumbnailsPublish"] = "resource" })
         assert.are.same({ error = "thumbnails.publish.off" }, H.callback("illenium-appearance:server:studioPublish", 1))
-        assert.truthy(printed("Thumbnails are served from the resource (mode resource) (convars: mode)"))
+        assert.truthy(printed("Thumbnails are not published (mode resource) (convars: mode)"))
         start("resource", nil, { ["illenium-appearance:thumbnailsPublish"] = "cdn" })
         assert.truthy(printed('Unknown thumbnail publish mode "cdn" (convars: mode)'))
     end)
@@ -359,9 +361,24 @@ describe("Capture studio publishing", function()
         for _, item in ipairs(H.callback("illenium-appearance:server:studioReviewList", 1)) do
             review[item.top] = item
         end
-        assert.are.equal("thumbnails/male/component/11/5_0.png", review[5].image)
         assert.are.equal("http://127.0.0.1:8090/m/aaaa/original", review[5].imageUrl)
-        assert.are.equal("thumbnails/male/component/11/7_0.png", review[7].image)
         assert.is_nil(review[7].imageUrl)
+        -- A path in the companion resource, only while that is started
+        assert.is_nil(review[5].image)
+        H.resourceList["illenium-appearance-thumbnails"] = "started"
+        for _, item in ipairs(H.callback("illenium-appearance:server:studioReviewList", 1)) do
+            review[item.top] = item
+        end
+        assert.are.equal("male/component/11/5_0.png", review[5].image)
+        assert.are.equal("male/component/11/7_0.png", review[7].image)
+    end)
+
+    it("tells staff only which pieces of a slot are captured, for runs of the missing ones", function()
+        start("resource")
+        local slot = H.callback("illenium-appearance:server:capturedSlot", 1, "male", "component", 11)
+        local index = env.Thumbnails.Index({ items = { male = { component = { ["11"] = slot } } } }, "male")
+        assert.truthy(env.Thumbnails.Find(index, "component", 11, 5))
+        assert.are.same({}, H.callback("illenium-appearance:server:capturedSlot", 1, "female", "component", 11))
+        assert.is_nil((H.callback("illenium-appearance:server:capturedSlot", 2, "male", "component", 11)))
     end)
 end)

@@ -16,7 +16,7 @@ local defaults = {
     Thumbnails = {
         enabled = false,
         source = "url",
-        url = "https://cfx-nui-{resource}/thumbnails/{gender}/{type}/{id}/{drawable}_{texture}.webp",
+        url = "https://cfx-nui-illenium-appearance-thumbnails/{gender}/{type}/{id}/{drawable}_{texture}.webp",
         perTexture = false,
         capture = {
             command = "appearancethumbs", size = 256, perTexture = false, keyColor = { 0, 177, 64 }, routingBucket = 9000, maxPerSession = 20000,

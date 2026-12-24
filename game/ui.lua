@@ -23,7 +23,8 @@ local SERVER_FEATURES = {
     -- NUI API 2 (docs/nui-api.md)
     cart = function() return true end,
     paymentAccounts = function() return #(Config.ShopPayment.accounts or {}) > 1 end,
-    thumbnailApi = function() return Config.Thumbnails.enabled and Config.Thumbnails.source == "capture" end,
+    -- Off while no captured image is reachable (no media host answer, companion resource not started): numbers mode
+    thumbnailApi = function() return Config.Thumbnails.enabled and Config.Thumbnails.source == "capture" and client.hasCapturedThumbnails() end,
     clothingNames = function() return true end,
     drafts = function() return Config.CreatorDrafts.enabled end,
     outfitManagement = function() return Config.OutfitsInEditor end,

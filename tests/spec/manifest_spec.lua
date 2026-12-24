@@ -25,8 +25,39 @@ local function manifestBlocks()
     return blocks
 end
 
+-- Entries of the `files` block, or nil when the manifest has none
+local function filesBlock()
+    local body = readFile("fxmanifest.lua"):match("\nfiles%s*{(.-)\n}")
+    if not body then
+        return
+    end
+    local files = {}
+    for line in body:gmatch("[^\r\n]+") do
+        local file = line:match('^%s*"([^"]+)"')
+        if file then
+            files[#files + 1] = file
+        end
+    end
+    return files
+end
+
 describe("fxmanifest.lua", function()
     local blocks = manifestBlocks()
+
+    it("ships no clothing images and lists only files that exist", function()
+        local files = assert(filesBlock(), "no files block")
+        for _, file in ipairs(files) do
+            -- thumbnails/ is the capture studio's server-side folder: images reach players from a media host or the
+            -- companion resource, never on join with this one
+            assert.is_nil(file:match("^thumbnails"), file .. " would send the captured images to every player")
+            -- A plain path that does not exist prints "could not find file" on every start
+            if not file:find("[*?]") then
+                local handle = io.open(file, "rb")
+                assert.is_true(handle ~= nil, file .. " is listed in files but missing")
+                handle:close()
+            end
+        end
+    end)
 
     it("declares the shared scripts before the client and server scripts", function()
         assert.are.equal("shared_scripts", blocks[1].name)

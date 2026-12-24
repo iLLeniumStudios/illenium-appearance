@@ -30,11 +30,11 @@ do
             print(("^3[illenium-appearance] Thumbnail publishing: set the media host key in server.cfg with `set %s \"<key>\"`; nothing is published until then.^0"):format(publishTarget.authConvar))
         end
     elseif publishConfig.mode == "http" then
-        print(("^3[illenium-appearance] Thumbnail publishing is incomplete (%s)%s: images are served from the resource.^0"):format(publishProblem, origin))
+        print(("^3[illenium-appearance] Thumbnail publishing is incomplete (%s)%s: images are only shown through %s.^0"):format(publishProblem, origin, Thumbnails.COMPANION))
     elseif publishConfig.mode ~= "resource" then
-        print(("^3[illenium-appearance] Unknown thumbnail publish mode %q%s (resource or http): images are served from the resource.^0"):format(tostring(publishConfig.mode), origin))
+        print(("^3[illenium-appearance] Unknown thumbnail publish mode %q%s (resource or http): images are only shown through %s.^0"):format(tostring(publishConfig.mode), origin, Thumbnails.COMPANION))
     elseif origin ~= "" then
-        print(("[illenium-appearance] Thumbnails are served from the resource (mode resource)%s"):format(origin))
+        print(("[illenium-appearance] Thumbnails are not published (mode resource)%s: players see them through %s when it is started"):format(origin, Thumbnails.COMPANION))
     end
 end
 
@@ -337,6 +337,19 @@ local function startCommand(source, args)
         end
         return
     end
+    -- Server console only (it writes a resource folder; in game it is an unknown scope): the opt-in companion resource
+    if args.scope == "companion" and source <= 0 then
+        local result = exports[RESOURCE]:writeThumbnailsCompanion(Thumbnails.COMPANION)
+        if result.error == "not_ours" then
+            print(("^3[illenium-appearance] %s was not written by this command: nothing was changed. Move it away first.^0"):format(result.path))
+        elseif result.error then
+            print("^3[illenium-appearance] There are no captured images in thumbnails/ to copy: capture them first.^0")
+        else
+            print(("[illenium-appearance] Wrote %d images to %s%s. Now run: refresh; ensure %s (and add the ensure to server.cfg)"):format(
+                result.images, result.path, result.missing > 0 and (" (%d are no longer on disk)"):format(result.missing) or "", Thumbnails.COMPANION))
+        end
+        return
+    end
     if source <= 0 then
         print("^3[illenium-appearance] The capture studio runs in game: it photographs the clothes on your client.^0")
         return
@@ -479,6 +492,17 @@ local function readManifest()
     return Thumbnails.Decode(LoadResourceFile(RESOURCE, Thumbnails.MANIFEST_FILE))
 end
 
+-- The captured drawables of one slot (its part of thumbnails/manifest.json), for a run that captures only what is
+-- missing: clients cannot read thumbnails/
+lib.callback.register("illenium-appearance:server:capturedSlot", function(source, gender, kind, id)
+    if not isStaff(source) then
+        return
+    end
+    local manifest = readManifest()
+    local byKind = manifest and manifest.items[gender]
+    return byKind and byKind[kind] and byKind[kind][tostring(id)] or {}
+end)
+
 -- Results: per gender and slot the images, empty and not-loaded pieces; arms and gloves data counts
 lib.callback.register("illenium-appearance:server:studioResults", function(source)
     if not isStaff(source) then
@@ -567,17 +591,18 @@ lib.callback.register("illenium-appearance:server:studioReviewList", function(so
     end
     local manifest = readManifest()
     local urls = publishTarget and getPackedUrls()
+    local companion = GetResourceState(Thumbnails.COMPANION) == "started"
     local items = {}
     for _, gender in ipairs(ArmsData.GENDERS) do
         local index = Thumbnails.Index(manifest, gender)
-        -- The item with the captured image of a piece (texture 0): `image` its path inside the resource, `imageUrl` its
-        -- published URL when there is one
+        -- The item with the captured image of a piece (texture 0): `image` its path inside the companion resource
+        -- while that is started, `imageUrl` its published URL when there is one
         local function withImage(item, kind, id, drawable)
             local slot = index[kind] and index[kind][id]
             local entry = slot and slot.drawables[drawable]
             local shown = entry and Thumbnails.Texture(entry, 0)
             if shown then
-                item.image = Thumbnails.Path(gender, kind, id, drawable, shown)
+                item.image = companion and Thumbnails.CompanionPath(gender, kind, id, drawable, shown) or nil
                 item.imageUrl = Thumbnails.PublishedUrl(urls, gender, kind, id, drawable, shown)
             end
             return item
@@ -740,13 +765,15 @@ AddEventHandler("playerDropped", function()
 end)
 
 -- Published URLs (Config.Thumbnails.publish mode "http"): every player asks once (game/thumbnails.lua); sent latent
+-- with the capture manifest (this resource does not ship thumbnails/, so clients cannot read it themselves)
 RegisterNetEvent("illenium-appearance:server:thumbnailUrls", function()
     local src = source
     if not publishTarget or urlsSent[src] then
         return
     end
     urlsSent[src] = true
-    TriggerLatentClientEvent("illenium-appearance:client:thumbnailUrls", src, URLS_BYTES_PER_SECOND, getPackedUrls())
+    local urls = getPackedUrls()
+    TriggerLatentClientEvent("illenium-appearance:client:thumbnailUrls", src, URLS_BYTES_PER_SECOND, urls, urls and LoadResourceFile(RESOURCE, Thumbnails.MANIFEST_FILE) or nil)
 end)
 
 -- A publish batch finished (server/thumbnails/capture.js): the new URLs go to every player once, the staff member who
@@ -754,7 +781,8 @@ end)
 AddEventHandler("illenium-appearance:thumbnails:published", function(src, summary)
     packedUrls = nil
     if publishTarget and summary.published > 0 then
-        TriggerLatentClientEvent("illenium-appearance:client:thumbnailUrls", -1, URLS_BYTES_PER_SECOND, getPackedUrls())
+        local urls = getPackedUrls()
+        TriggerLatentClientEvent("illenium-appearance:client:thumbnailUrls", -1, URLS_BYTES_PER_SECOND, urls, urls and LoadResourceFile(RESOURCE, Thumbnails.MANIFEST_FILE) or nil)
     end
     if src > 0 and GetPlayerName(src) then
         lib.notify(src, {
