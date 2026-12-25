@@ -23,6 +23,7 @@ All notable changes to illenium-appearance are documented here. The format follo
   `appearancethumbs companion` in the server console (then `refresh` and `ensure` it); the default `url` template points
   there. Images of your own in `thumbnails/` must move to that resource (README "Clothing thumbnails"). A `cfx-nui` template on a resource that is not started shows numbers instead of broken images. Item
   `metadata.imageurl` uses `nui://illenium-appearance-thumbnails/...`.
+- Store blips keep their name on servers that make many blips at once.
 - Face features and parent mixes move in steps of 0.01 (were 0.1) and are read back to two decimals.
 - Captured thumbnails show garments alone: the capture studio uses a stand-in without a body and difference matting
   (one baseline frame per slot, then one frame per piece), centred on a fixed canvas per slot. Hair and barber overlays
@@ -36,6 +37,8 @@ All notable changes to illenium-appearance are documented here. The format follo
 - The page says beforehand when the picked account cannot pay the total, and shows the condition of owned pieces.
 - Colour dots and a colour filter for pictures. New captures measure the colours; for images you already have run
   `appearancethumbs colours` in the server console (then `appearancethumbs companion` when you use the companion resource).
+- Client export `claimStoreBlips()` and event `illenium-appearance:client:storeBlipsChanged`: a resource with a map of
+  its own can draw the stores instead of the blips here.
 - Server export `clothingItemsEnabled()`: whether clothing items are on, so inventories can show clothing slots.
 - Numbers instead of pictures for clothing and hair: a tape measure to drag, step through or type a number for, with
   price, name, owned and favourite marks and the same filters. It is the default when the server has no images

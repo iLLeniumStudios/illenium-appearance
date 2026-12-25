@@ -274,6 +274,7 @@ end, { components = true, props = true, enableExit = true })
 appearanceResource:getGroupOutfits(groupName, groupType) -- outfits of a job / gang ("job" or "gang") the player belongs to, nil otherwise
 appearanceResource:openGroupOutfits(groupName, groupType) -- opens the work outfit menu of that group; returns whether it opened
 appearanceResource:getTriedOnClothing() -- pieces changed in the open editor and not saved yet: { { kind, id, drawable, texture } }
+appearanceResource:claimStoreBlips() -- for a resource that draws its own map: removes the store blips until it stops and returns { { type, name, coords } }; the event illenium-appearance:client:storeBlipsChanged has the new list when it changes. nil with Config.ShowNearestShopOnly
 appearanceResource:openStealClothingMenu(serverId) -- Config.ClothingItems.stealing: the "take clothing" menu for that player
 appearanceResource:getLayering() -- Config.Layering: { worn = undershirt worn, visual = undershirt shown, hidden, refused }
 ```
