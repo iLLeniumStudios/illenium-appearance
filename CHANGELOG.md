@@ -72,6 +72,12 @@ All notable changes to illenium-appearance are documented here. The format follo
   server (screenshot-basic upload, run token, plan and size checks) instead of latent net events, with at most
   `capture.uploadsInFlight` uploads at once, one retry and a clear stop on repeated failures. The server's HTTP port must
   be reachable from the admin's PC (or set `Config.Thumbnails.capture.uploadUrl`).
+- Blacklists, whitelists and their job rules hold on the server for every purchase, free save and new character, not only for
+  clothing items.
+- Clothing items: swapping inventory slots while a purchase or an outfit item is handled no longer doubles pieces; a
+  database error no longer keeps the money or the items.
+- The editor closes on death, cuffs and logout, with the health of that moment. Tattoos paid in an unfinished visit are
+  refunded on logout and on a resource stop.
 - Captured garments show their front (the camera finds the chest from the skeleton); bags and parachutes stay seen from
   behind.
 - Head and neck remnants above captured garments: the stand-in holds a frozen pose (`capture.pose`) without IK, idle or

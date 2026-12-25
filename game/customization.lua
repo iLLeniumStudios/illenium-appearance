@@ -1105,6 +1105,12 @@ end
 
 -- A start is waiting (screen fade, UI ready, permissions): repeated requests must not stack sessions
 local opening = false
+local openingCancelled = false
+
+---The character logged out: an editor still waiting to open must not open over the character selection
+function client.cancelOpening()
+    openingCancelled = opening
+end
 
 local function prepareSession()
     waitForScreenReady()
@@ -1131,9 +1137,16 @@ function client.startPlayerCustomization(cb, conf)
         return
     end
 
-    opening = true
+    opening, openingCancelled = true, false
+    client.rememberRestraints()
     local ok, permissions = pcall(prepareSession)
     opening = false
+    if openingCancelled then
+        if cb then
+            cb(nil, client.EditorOutcome.closed)
+        end
+        return
+    end
     if not ok then
         print(("^1[illenium-appearance] Could not open the appearance menu: %s^0"):format(tostring(permissions)))
         return
@@ -1249,7 +1262,8 @@ AddEventHandler("onResourceStop", function(resource)
         -- Stopped mid-menu: undo the session's camera, light, pose, radar and ped state
         client.stopCameraExtras()
         flushRetiringCameras()
-        if callback then
+        -- An editor may have been opened without a callback
+        if customizing or callback then
             destroyCameras()
             if Config.HideRadar then DisplayRadar(true) end
             ClearPedTasksImmediately(cache.ped)

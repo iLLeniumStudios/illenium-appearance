@@ -6,8 +6,8 @@ local client = client
 local FEATURE = "outfitsInEditor"
 local OWN = "own"
 
--- The work outfits this locker room was opened with ({ config = the session's config, outfits }); nil in other editors
-local locker
+-- The work outfits of a locker room by its menu config: only the config of the editor that did open is ever looked up
+local lockers = setmetatable({}, { __mode = "k" })
 
 local function lowestGrade(grades)
     local lowest
@@ -64,10 +64,9 @@ local function addOwnClothes(list)
     list[1] = { id = OWN, name = "", source = OWN }
 end
 
-local function getLockerList()
+local function getLockerList(work)
     local list = {}
     addOwnClothes(list)
-    local work = locker.outfits
     local group, isJob, labels = getOwnGroup(work)
     local groupLabel = group and (group.label or group.name) or nil
     local ranked = {}
@@ -116,9 +115,9 @@ end
 
 ---The list of an open locker room (client/editor.lua, appearance_get_outfits), nil in every other editor
 function client.getLockerList()
-    if locker and locker.config == client.getConfig() then
-        return getLockerList()
-    end
+    local config = client.getConfig()
+    local work = config and lockers[config]
+    return work and getLockerList(work) or nil
 end
 
 ---Opens the outfits (menu "outfits") or the work outfits (menu "locker") in the editor. False: not with this UI or not in
@@ -133,10 +132,10 @@ function client.openOutfitRoom(menu, workOutfits)
     config.props = true
     config.clothingItemsMode = "wardrobe"
     config.menu = menu
-    locker = menu == "locker" and { config = config, outfits = workOutfits or {} } or nil
-    client.startPlayerCustomization(function()
-        locker = nil
-    end, config)
+    if menu == "locker" then
+        lockers[config] = workOutfits or {}
+    end
+    client.startPlayerCustomization(nil, config)
     return true
 end
 

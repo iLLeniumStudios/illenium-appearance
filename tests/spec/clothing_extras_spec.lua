@@ -147,6 +147,55 @@ describe("outfit items", function()
         assert.are.equal(3, #H.export("getWornClothing", 1))
     end)
 
+    it("unpack the item that was used, not what lies in its slot by then", function()
+        local H = new(bundleConfig)
+        H.emitNet(PACK, 1, "Weekend")
+        local used = H.items(1, BUNDLE)[1]
+        -- Swapped for a smaller outfit between the use and the unpacking
+        H.removeSlot(1, used.slot)
+        local small = Cfx.deepCopy(used.metadata)
+        small.pieces, small.bundleId = { small.pieces[1] }, "other"
+        H.giveItem(1, BUNDLE, 1, small)
+        H.emit("ox_inventory:usedItem", nil, 1, BUNDLE, used.slot, used.metadata)
+        assert.are.equal("other", H.items(1, BUNDLE)[1].metadata.bundleId)
+        assert.are.same({}, H.export("getWornClothing", 1))
+        assert.are.same({}, items(H, 1))
+    end)
+
+    it("stay in the inventory when the worn records cannot be read", function()
+        local H = new(bundleConfig)
+        H.emitNet(PACK, 1, "Weekend")
+        local used = H.items(1, BUNDLE)[1]
+        H.dropPlayer(1)
+        H.addPlayer(1, { citizenid = "CID1", coords = Cfx.vector3(100, 100, 30) })
+        H.hooks.query = function(sql)
+            if sql:lower():find("player_worn_clothing") then
+                H.hooks.query = nil
+                error("connection lost")
+            end
+        end
+        pcall(H.useItem, 1, used.slot)
+        assert.is_nil(H.hooks.query)
+        Cfx.takeErrors()
+        assert.are.equal(1, #H.items(1, BUNDLE))
+    end)
+
+    it("stay packed when the look cannot be stored and the item is already gone", function()
+        local H = new(bundleConfig)
+        H.hooks.query = function(sql)
+            if sql:lower():find("playerskins") and not sql:lower():find("^select") then
+                H.hooks.query = nil
+                H.removeSlot(1, H.items(1, BUNDLE)[1].slot)
+                error("connection lost")
+            end
+        end
+        H.emitNet(PACK, 1, "Weekend")
+        assert.is_nil(H.hooks.query)
+        H.log("")
+        assert.are.same({}, H.export("getWornClothing", 1))
+        assert.are.same({}, items(H, 1))
+    end)
+
     it("pack nothing when no owned piece is worn", function()
         local H = new(bundleConfig)
         H.setAppearance("CID1", Cfx.appearance({}))

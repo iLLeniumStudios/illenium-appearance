@@ -132,8 +132,9 @@ function Framework.GetAppearance(charId, model)
 end
 
 -- Server-side events from ox_core (server/player/class.ts); the client's ox:playerLogout fires after charId is cleared
-AddEventHandler("ox:playerLogout", function(_, _, charId)
+AddEventHandler("ox:playerLogout", function(playerId, _, charId)
     ResetOutfitCache(tostring(charId))
+    EndTattooVisit(playerId)
 end)
 
 AddEventHandler("ox:deletedCharacter", function(_, _, charId)

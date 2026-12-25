@@ -170,11 +170,18 @@ end)
 
 RegisterNUICallback("appearance_save", function(appearance, cb)
     cb(1)
+    -- Closed meanwhile (death, logout, the server changed the look): there is nothing left to save
+    if not client.isPlayerCustomizing() then
+        return
+    end
+    local config = client.getConfig()
     client.refreshCollectionData(cache.ped, appearance)
     client.wearClothes(appearance, "head")
     client.wearClothes(appearance, "body")
     client.wearClothes(appearance, "bottom")
-    client.exitPlayerCustomization(appearance)
+    if client.isPlayerCustomizing() and client.getConfig() == config then
+        client.exitPlayerCustomization(appearance)
+    end
 end)
 
 RegisterNUICallback("appearance_exit", function(_, cb)

@@ -270,8 +270,8 @@ Locales["he"] = {
                 surgeon = "Plastic surgeon",
                 pedMenu = "Ped menu",
                 wardrobe = "Wardrobe",
-                outfits = "Outfits",
-                locker = "Locker room",
+                outfits = "תלבושות",
+                locker = "מלתחה",
                 other = "Appearance"
             },
             shell = {
@@ -479,13 +479,13 @@ Locales["he"] = {
                 noResults = "No model matches %s."
             },
             room = {
-                now = "You, now",
-                ownClothes = "Own clothes",
-                short = "Not enough money",
-                emptyWardrobe = "Nothing hangs here yet",
-                emptySlot = "Nothing here for this character",
-                showAll = "Show all",
-                share = "Share"
+                now = "אתה, עכשיו",
+                ownClothes = "הבגדים שלך",
+                short = "אין מספיק כסף",
+                emptyWardrobe = "עדיין לא תלוי כאן כלום",
+                emptySlot = "אין כאן כלום לדמות הזאת",
+                showAll = "הצג הכול",
+                share = "שתף"
             }
         }
     },

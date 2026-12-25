@@ -270,8 +270,8 @@ Locales["ro-RO"] = {
                 surgeon = "Plastic surgeon",
                 pedMenu = "Ped menu",
                 wardrobe = "Wardrobe",
-                outfits = "Outfits",
-                locker = "Locker room",
+                outfits = "Outfit-uri",
+                locker = "Vestiar",
                 other = "Appearance"
             },
             shell = {
@@ -479,13 +479,13 @@ Locales["ro-RO"] = {
                 noResults = "No model matches %s."
             },
             room = {
-                now = "You, now",
-                ownClothes = "Own clothes",
-                short = "Not enough money",
-                emptyWardrobe = "Nothing hangs here yet",
-                emptySlot = "Nothing here for this character",
-                showAll = "Show all",
-                share = "Share"
+                now = "Tu, acum",
+                ownClothes = "Hainele tale",
+                short = "Nu ai destui bani",
+                emptyWardrobe = "Încă nu atârnă nimic aici",
+                emptySlot = "Nu este nimic aici pentru acest personaj",
+                showAll = "Arată tot",
+                share = "Distribuie"
             }
         }
     },

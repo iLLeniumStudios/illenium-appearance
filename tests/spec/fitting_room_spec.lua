@@ -11,19 +11,24 @@ local MALE = "mp_m_freemode_01"
 
 describe("view shift", function()
     -- The editor camera with a scheduler that runs threads frame by frame; the ped stands at the origin, facing +y
-    local function openEditor()
+    local function openEditor(whileOpening, onEnd)
         local cameras, threads, last = {}, {}, 0
         local env
         env = setmetatable({
             client = {
                 NUI_API_VERSION = 2, isAppearanceLocked = function() return false end, waitForUIReady = function() end,
                 getPedAppearance = function() return {} end, startCameraExtras = function() return {} end,
-                getUIFeatures = function() return {} end, restoreDraft = function() end,
+                getUIFeatures = function() return {} end, restoreDraft = function() end, rememberRestraints = function() end,
             },
             cache = { ped = 1 },
             Config = { CameraEaseDuration = 0 },
             json = Cfx.json,
-            lib = { callback = { await = function() return {} end } },
+            lib = { callback = { await = function()
+                if whileOpening then
+                    whileOpening(env.client)
+                end
+                return {}
+            end } },
             vector3 = Cfx.vector3, vec3 = Cfx.vector3, vec2 = Cfx.vector3,
             exports = setmetatable({}, { __call = function() end }),
             AddEventHandler = function() end, TriggerEvent = function() end, SendNuiMessage = function() end,
@@ -49,7 +54,7 @@ describe("view shift", function()
         end })
         Cfx.loadGameFile("game/constants.lua", env)
         Cfx.loadGameFile("game/customization.lua", env)
-        env.client.startPlayerCustomization(function() end, {})
+        env.client.startPlayerCustomization(onEnd or function() end, {})
         local function run()
             for _ = 1, 200 do
                 for i = #threads, 1, -1 do
@@ -79,6 +84,13 @@ describe("view shift", function()
         assert.is_true(math.abs(expected - actual) < 0.002, ("expected %.3f, got %.3f"):format(expected, actual))
     end
 
+    it("never opens for a character that logged out while the editor waited to open", function()
+        local outcome
+        local client = openEditor(function(client) client.cancelOpening() end, function(appearance, how) outcome = { appearance == nil, how } end)
+        assert.is_false(client.isPlayerCustomizing())
+        assert.are.same({ true, "closed" }, outcome)
+    end)
+
     it("puts the ped where the page asks, for every preset, side view and orbit", function()
         local client, run, pedOnScreen = openEditor()
         near(0, pedOnScreen())
@@ -106,7 +118,7 @@ describe("locker room", function()
     local COMPONENTS, PROPS = { { component_id = 11, drawable = 55, texture = 0 } }, {}
 
     -- Opens the room with the outfits GetPlayerJobOutfits lists; returns the NUI callbacks and the events it triggers
-    local function open(outfits, config)
+    local function open(outfits, config, twice)
         local nui, events, session = {}, {}, nil
         local client = {
             job = { name = "police", label = "Police", grade = { level = 1 } },
@@ -121,7 +133,9 @@ describe("locker room", function()
             exitPlayerCustomization = function(_, outcome)
                 local cb = session.cb
                 session = nil
-                cb(nil, outcome)
+                if cb then
+                    cb(nil, outcome)
+                end
             end,
         }
         local env = setmetatable({
@@ -148,7 +162,17 @@ describe("locker room", function()
         }, { __index = _G })
         Cfx.loadGameFile("client/editor.lua", env)
         Cfx.loadGameFile("client/outfitroom.lua", env)
-        assert.is_true(client.openOutfitRoom("locker", outfits))
+        if twice then
+            -- A second key press while the first room still opens: the editor refuses it
+            local start = client.startPlayerCustomization
+            local first
+            client.startPlayerCustomization = function(cb, conf) first = first or { cb, conf } end
+            client.openOutfitRoom("locker", outfits)
+            client.openOutfitRoom("locker", outfits)
+            start(first[1], first[2])
+        else
+            assert.is_true(client.openOutfitRoom("locker", outfits))
+        end
         local function call(name, data)
             local answer
             nui[name](data, function(value) answer = value end)
@@ -168,6 +192,11 @@ describe("locker room", function()
         assert.is_false(call("appearance_apply_outfit", { id = list[3].id }))
         assert.is_false(call("appearance_wear_outfit", { id = list[3].id }))
         assert.are.same({}, events)
+    end)
+
+    it("stays a locker room when it was opened twice at once", function()
+        local call = open({ PATROL }, nil, true)
+        assert.are.equal("own", call("appearance_get_outfits").outfits[1].source)
     end)
 
     it("wears through the events of the outfit menu, once the editor closed", function()
@@ -192,6 +221,121 @@ describe("locker room", function()
         assert.are.same({ "Chief", true }, { list[3].name, list[3].locked })
         assert.is_true(call("appearance_wear_outfit", { id = "work:1" }))
         assert.are.equal("illenium-appearance:client:loadJobOutfit", events[1][1])
+    end)
+end)
+
+describe("controller", function()
+    it("presses once after the editor closed and opened again within the idle wait", function()
+        local handlers, threads, pressed, open, keyboard = {}, {}, 0, true, true
+        local env = setmetatable({
+            client = { isPlayerCustomizing = function() return open end, orbitCamera = function() end },
+            Config = { EditorController = true },
+            json = Cfx.json,
+            AddEventHandler = function(name, fn) handlers[name] = fn end,
+            CreateThread = function(fn) threads[#threads + 1] = coroutine.create(fn) end,
+            Wait = function() coroutine.yield() end,
+            IsUsingKeyboard = function() return keyboard end,
+            DisableAllControlActions = function() end,
+            GetGameTimer = function() return 0 end,
+            IsDisabledControlJustPressed = function(_, control) return control == 199 end,
+            SendNuiMessage = function() pressed = pressed + 1 end,
+        }, { __index = _G })
+        Cfx.loadGameFile("game/controller.lua", env)
+        local function frame()
+            for _, thread in ipairs(threads) do
+                if coroutine.status(thread) ~= "dead" then
+                    assert(coroutine.resume(thread))
+                end
+            end
+        end
+        handlers["illenium-appearance:client:customizationStarted"]()
+        frame()
+        handlers["illenium-appearance:client:customizationStarted"]()
+        keyboard = false
+        frame()
+        assert.are.equal(1, pressed)
+    end)
+end)
+
+describe("an editor nobody can use any more", function()
+    -- client/exports.lua with an editor open; frame() is one look of the watch
+    local function open(editor)
+        local handlers, thread, calls = {}, nil, {}
+        local state = { dead = false, meta = false, customizing = false }
+        local env
+        env = setmetatable({
+            client = {
+                isPlayerCustomizing = function() return state.customizing end,
+                exitPlayerCustomization = function()
+                    state.customizing = false
+                    calls[#calls + 1] = "exit"
+                    handlers["illenium-appearance:client:customizationEnded"](false, "closed")
+                end,
+                setPedTattoos = function() end, cancelOpening = function() end,
+            },
+            cache = { ped = 1 },
+            Config = { ChargePerTattoo = true },
+            Framework = {
+                QBLike = function() return true end,
+                CheckPlayerMeta = function() return state.meta end,
+            },
+            exports = setmetatable({}, { __call = function() end }),
+            GetResourceState = function() return "missing" end,
+            IsEntityDead = function() return state.dead end,
+            BackupPlayerStats = function() calls[#calls + 1] = "health" end,
+            TriggerServerEvent = function(name) calls[#calls + 1] = name end,
+            AddEventHandler = function(name, fn) handlers[name] = fn end,
+            RegisterNetEvent = function(name, fn) handlers[name] = fn end,
+            CreateThread = function(fn) thread = coroutine.create(fn) end,
+            Wait = function() coroutine.yield() end,
+        }, { __index = _G })
+        Cfx.loadGameFile("client/exports.lua", env)
+        state.start = function()
+            env.client.rememberRestraints()
+            state.customizing = true
+            handlers["illenium-appearance:client:customizationStarted"](editor)
+        end
+        return state, calls, handlers, function()
+            if thread and coroutine.status(thread) ~= "dead" then
+                assert(coroutine.resume(thread))
+            end
+        end
+    end
+
+    it("closes on death and on cuffs, keeps the present health and refunds the visit's tattoos", function()
+        for _, cause in ipairs({ "dead", "meta" }) do
+            local state, calls, _, frame = open({ enableExit = true })
+            state.start()
+            frame()
+            frame()
+            assert.is_true(state.customizing)
+            state[cause] = true
+            frame()
+            assert.are.same({ "health", "exit", "illenium-appearance:server:cancelTattoos" }, calls)
+        end
+    end)
+
+    it("stays open in character creation and for a player it was opened for in that state", function()
+        local state, _, _, frame = open({ enableExit = false })
+        state.start()
+        state.dead = true
+        frame()
+        frame()
+        assert.is_true(state.customizing)
+
+        state, _, _, frame = open({ enableExit = true })
+        state.meta = true
+        state.start()
+        frame()
+        frame()
+        assert.is_true(state.customizing)
+    end)
+
+    it("closes when the character logs out, also in character creation", function()
+        local state, _, handlers = open({ enableExit = false })
+        state.start()
+        handlers["QBCore:Client:OnPlayerUnload"]()
+        assert.is_false(state.customizing)
     end)
 end)
 

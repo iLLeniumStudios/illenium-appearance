@@ -157,6 +157,57 @@ describe("purchaseAppearance", function()
     end)
 end)
 
+describe("blacklists and job rules on the server", function()
+    local function rules(Config)
+        Config.Blacklist.male.components.jackets = { { drawables = { 20 }, jobs = { "police" } } }
+        Config.Blacklist.male.hair = { { drawables = { 7 } } }
+    end
+
+    local function storeOf(H, shopType)
+        local index, coords = storeIndex(H, shopType)
+        H.setCoords(1, coords)
+        return index
+    end
+
+    it("keep a hidden top out of purchases, free saves and character creation; its job may wear it", function()
+        local H = new(rules)
+        assert.is_true(H.callback(PURCHASE, 1, newTop(H, 20), "clothing", H.clothingStore))
+        assert.are.equal(5, storedTop(H))
+        assert.are.equal(1, #H.clientEventsFor(1, CORRECTION))
+        H.emitNet(SAVE, 1, newTop(H, 20))
+        assert.are.equal(5, storedTop(H))
+        H.emitNet(SAVE, 1, newTop(H, 21))
+        assert.are.equal(21, storedTop(H))
+
+        H.addPlayer(2, { citizenid = "CID2" })
+        H.emitNet(SAVE, 2, Cfx.appearance({ components = { [11] = 20 } }))
+        assert.are.equal(0, Cfx.slot(H.getAppearance("CID2"), "component", 11).drawable)
+
+        local police = new(rules, { job = { name = "police", grade = 0 } })
+        assert.is_true(police.callback(PURCHASE, 1, newTop(police, 20), "clothing", police.clothingStore))
+        assert.are.equal(20, storedTop(police))
+    end)
+
+    it("keep a hidden hair style out of the barber", function()
+        local H = new(rules)
+        local before = H.getAppearance("CID1").hair.style
+        local wanted = Cfx.deepCopy(H.getAppearance("CID1"))
+        wanted.hair.style = 7
+        assert.is_true(H.callback(PURCHASE, 1, wanted, "barber", storeOf(H, "barber")))
+        assert.are.equal(before, H.getAppearance("CID1").hair.style)
+        wanted.hair.style = 8
+        assert.is_true(H.callback(PURCHASE, 1, wanted, "barber", storeOf(H, "barber")))
+        assert.are.equal(8, H.getAppearance("CID1").hair.style)
+    end)
+
+    it("leave the ped menu of staff alone", function()
+        local H = new(rules)
+        H.command("pedmenu", 1)
+        H.emitNet(SAVE, 1, newTop(H, 20))
+        assert.are.equal(20, storedTop(H))
+    end)
+end)
+
 describe("saveAppearance (free saves)", function()
     it("keeps clothes only outside an edit window and corrects the client", function()
         local H = new()

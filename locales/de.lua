@@ -271,7 +271,7 @@ Locales["de"] = {
                 pedMenu = "Ped menu",
                 wardrobe = "Wardrobe",
                 outfits = "Outfits",
-                locker = "Locker room",
+                locker = "Umkleide",
                 other = "Appearance"
             },
             shell = {
@@ -479,13 +479,13 @@ Locales["de"] = {
                 noResults = "No model matches %s."
             },
             room = {
-                now = "You, now",
-                ownClothes = "Own clothes",
-                short = "Not enough money",
-                emptyWardrobe = "Nothing hangs here yet",
-                emptySlot = "Nothing here for this character",
-                showAll = "Show all",
-                share = "Share"
+                now = "Du, jetzt",
+                ownClothes = "Eigene Kleidung",
+                short = "Nicht genug Geld",
+                emptyWardrobe = "Hier hängt noch nichts",
+                emptySlot = "Hier gibt es nichts für diesen Charakter",
+                showAll = "Alle anzeigen",
+                share = "Teilen"
             }
         }
     },

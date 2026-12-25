@@ -270,8 +270,8 @@ Locales["hu"] = {
                 surgeon = "Plastic surgeon",
                 pedMenu = "Ped menu",
                 wardrobe = "Wardrobe",
-                outfits = "Outfits",
-                locker = "Locker room",
+                outfits = "Ruházatok",
+                locker = "Öltöző",
                 other = "Appearance"
             },
             shell = {
@@ -479,13 +479,13 @@ Locales["hu"] = {
                 noResults = "No model matches %s."
             },
             room = {
-                now = "You, now",
-                ownClothes = "Own clothes",
-                short = "Not enough money",
-                emptyWardrobe = "Nothing hangs here yet",
-                emptySlot = "Nothing here for this character",
-                showAll = "Show all",
-                share = "Share"
+                now = "Te, most",
+                ownClothes = "Saját ruhák",
+                short = "Nincs elég pénz",
+                emptyWardrobe = "Itt még nem lóg semmi",
+                emptySlot = "Itt nincs semmi ehhez a karakterhez",
+                showAll = "Összes mutatása",
+                share = "Megosztás"
             }
         }
     },

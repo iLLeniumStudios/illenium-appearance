@@ -188,6 +188,58 @@ describe("clothing items", function()
         end)
     end)
 
+    it("takes the chosen piece even when the player swaps its slot while the shop charges (nothing doubled)", function()
+        local H = new()
+        local slot = H.giveItem(1, ITEM, 1, piece("component", 11, 20))
+        H.hooks.removeMoney = function()
+            H.hooks.removeMoney = nil
+            H.removeSlot(1, slot)
+            H.giveItem(1, ITEM, 1, piece("component", 6, 30))
+            H.giveItem(1, ITEM, 1, piece("component", 11, 20))
+        end
+        assert.is_true(H.callback(PURCHASE, 1, look(H, { { "component", 11, 20 } }), "clothing", H.store))
+        assert.are.equal(20, wornDrawable(H, "component:11"))
+        assert.are.same({ "component:11:5", "component:6:30" }, items(H))
+    end)
+
+    it("gives money and items back when the worn records cannot be stored", function()
+        local H = new()
+        H.giveItem(1, ITEM, 1, piece("component", 4, 20))
+        H.callback("illenium-appearance:server:getClothingItems", 1, MALE)
+        H.hooks.query = function(sql)
+            if sql:lower():find("player_worn_clothing") and not sql:lower():find("^select") then
+                H.hooks.query = nil
+                error("connection lost")
+            end
+        end
+        local bought = H.callbackAsync(PURCHASE, 1, look(H, { { "component", 4, 20 }, { "component", 11, 20 } }), "clothing", H.store)
+        assert.is_false(H.result(bought))
+        assert.are.equal(1000, H.cash(1))
+        assert.are.same({ "component:4:20" }, items(H))
+        assert.are.equal(5, stored(H, "component", 11))
+        assert.are.equal(5, wornDrawable(H, "component:11"))
+    end)
+
+    it("does not carry out a queued change on another character of the same player", function()
+        local H = new()
+        local gate, held = H.gate(), false
+        H.hooks.query = function()
+            if not held then
+                held = true
+                gate.wait()
+            end
+        end
+        H.emitNetAsync(TAKE_OFF, 1, "component", 4)
+        H.emitNetAsync(TAKE_OFF, 1, "component", 11)
+        H.emitNetAsync(SAVE, 1, look(H, { { "component", 11, 15 } }))
+        local bought = H.callbackAsync(PURCHASE, 1, look(H, { { "component", 11, 15 } }), "clothing", H.store)
+        H.players[1].citizenid = "CID2"
+        gate.open()
+        assert.is_false(H.result(bought))
+        assert.are.equal(5, stored(H, "component", 11))
+        assert.are.equal(1000, H.cash(1))
+    end)
+
     describe("taking a piece off", function()
         it("puts the last free drawable on and the piece back in the inventory", function()
             local H = new()

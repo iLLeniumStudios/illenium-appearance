@@ -270,8 +270,8 @@ Locales["zh-TW"] = {
                 surgeon = "Plastic surgeon",
                 pedMenu = "Ped menu",
                 wardrobe = "Wardrobe",
-                outfits = "Outfits",
-                locker = "Locker room",
+                outfits = "服裝",
+                locker = "更衣室",
                 other = "Appearance"
             },
             shell = {
@@ -479,13 +479,13 @@ Locales["zh-TW"] = {
                 noResults = "No model matches %s."
             },
             room = {
-                now = "You, now",
-                ownClothes = "Own clothes",
-                short = "Not enough money",
-                emptyWardrobe = "Nothing hangs here yet",
-                emptySlot = "Nothing here for this character",
-                showAll = "Show all",
-                share = "Share"
+                now = "你現在的穿著",
+                ownClothes = "自己的衣物",
+                short = "錢不夠",
+                emptyWardrobe = "這裡還沒有掛任何衣物",
+                emptySlot = "這裡沒有適合此角色的衣物",
+                showAll = "顯示全部",
+                share = "分享"
             }
         }
     },

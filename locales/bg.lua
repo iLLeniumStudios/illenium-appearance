@@ -270,8 +270,8 @@ Locales["bg"] = {
                 surgeon = "Plastic surgeon",
                 pedMenu = "Ped menu",
                 wardrobe = "Wardrobe",
-                outfits = "Outfits",
-                locker = "Locker room",
+                outfits = "Тоалети",
+                locker = "Съблекалня",
                 other = "Appearance"
             },
             shell = {
@@ -479,13 +479,13 @@ Locales["bg"] = {
                 noResults = "No model matches %s."
             },
             room = {
-                now = "You, now",
-                ownClothes = "Own clothes",
-                short = "Not enough money",
-                emptyWardrobe = "Nothing hangs here yet",
-                emptySlot = "Nothing here for this character",
-                showAll = "Show all",
-                share = "Share"
+                now = "Ти, сега",
+                ownClothes = "Собствени дрехи",
+                short = "Недостатъчно пари",
+                emptyWardrobe = "Тук още нищо не виси",
+                emptySlot = "Тук няма нищо за този герой",
+                showAll = "Покажи всички",
+                share = "Сподели"
             }
         }
     },

@@ -270,8 +270,8 @@ Locales["id"] = {
                 surgeon = "Plastic surgeon",
                 pedMenu = "Ped menu",
                 wardrobe = "Wardrobe",
-                outfits = "Outfits",
-                locker = "Locker room",
+                outfits = "Pakaian",
+                locker = "Ruang ganti",
                 other = "Appearance"
             },
             shell = {
@@ -479,13 +479,13 @@ Locales["id"] = {
                 noResults = "No model matches %s."
             },
             room = {
-                now = "You, now",
-                ownClothes = "Own clothes",
-                short = "Not enough money",
-                emptyWardrobe = "Nothing hangs here yet",
-                emptySlot = "Nothing here for this character",
-                showAll = "Show all",
-                share = "Share"
+                now = "Kamu, sekarang",
+                ownClothes = "Pakaian sendiri",
+                short = "Uang tidak cukup",
+                emptyWardrobe = "Belum ada yang tergantung di sini",
+                emptySlot = "Tidak ada apa pun untuk karakter ini",
+                showAll = "Tampilkan semua",
+                share = "Bagikan"
             }
         }
     },

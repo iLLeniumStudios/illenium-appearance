@@ -53,10 +53,14 @@ local function readButtons(repeatAt)
     end
 end
 
+local visit -- the open editor's own table: a thread of an earlier one, still waiting, ends
+
 AddEventHandler("illenium-appearance:client:customizationStarted", function()
+    local current = {}
+    visit = current
     CreateThread(function()
         local repeatAt = {}
-        while client.isPlayerCustomizing() do
+        while visit == current and client.isPlayerCustomizing() do
             if IsUsingKeyboard(0) then
                 Wait(IDLE_MS)
             else

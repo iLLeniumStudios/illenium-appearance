@@ -254,6 +254,9 @@ end
 
 local function getGateEntries(lists, piece)
     local gender, slot = GATE_GENDERS[piece.model], GATE_SLOTS[piece.kind][piece.id]
+    if type(lists) == "table" and gender and piece.kind == "component" and piece.id == 2 then
+        return type(lists[gender]) == "table" and type(lists[gender].hair) == "table" and lists[gender].hair or nil
+    end
     local group = type(lists) == "table" and gender and slot and lists[gender] and lists[gender][GATE_GROUPS[piece.kind]]
     local entries = type(group) == "table" and group[slot]
     return type(entries) == "table" and entries or nil
@@ -367,6 +370,8 @@ local function resetCharacter(citizenID)
     Database.WornClothing.DeleteByCitizenID(citizenID)
 end
 
+-- Returns whether it was stored (oxmysql throws on query errors); the cached state stays right either way and the next
+-- change writes it again
 local function writeState(citizenID, model, state)
     local worn, pending = {}, {}
     for key, piece in pairs(state.worn) do
@@ -375,7 +380,17 @@ local function writeState(citizenID, model, state)
     for i = 1, #state.pending do
         pending[i] = encodePiece(state.pending[i])
     end
-    Database.WornClothing.Set(citizenID, model, json.encode(worn), #pending > 0 and json.encode(pending) or nil)
+    local ok, err = pcall(Database.WornClothing.Set, citizenID, model, json.encode(worn), #pending > 0 and json.encode(pending) or nil)
+    if not ok then
+        print(("^1[illenium-appearance] Failed to store the worn clothing of character %s: %s^0"):format(citizenID, tostring(err)))
+    end
+    return ok
+end
+
+---Stores the look of a committed plan (nil: a model without clothing items); false when it or the worn records could not
+---be stored: Rollback then
+function ClothingItems.SaveLook(plan, appearance, citizenID)
+    return not (plan and plan.unsaved) and Framework.SaveAppearance(appearance, citizenID)
 end
 
 local function decodeColumn(value)
@@ -484,6 +499,13 @@ local function claimStack(stacks, claimed, piece, preferredRef)
         claimed[found] = (claimed[found] or 0) + 1
     end
     return found
+end
+
+-- Takes the item a plan claimed, found again by its piece: charging may yield, and by then the player can have put
+-- another item in that slot. Returns the piece taken, nil when it is gone.
+local function takeItem(src, entry)
+    local stack = claimStack(getStacks(src), {}, entry.piece, entry.ref)
+    return stack and inventory.RemoveItem(src, settings.item, 1, stack.ref) and stack.piece or nil
 end
 
 local function getPrice(piece, storeIndex)
@@ -595,13 +617,14 @@ function ClothingItems.Commit(src, plan, appearance)
     end
     plan.snapshot = { worn = worn, pending = pending }
     for _, entry in ipairs(plan.changes) do
-        local took = entry.source == "take" and inventory.RemoveItem(src, settings.item, 1, entry.ref)
+        local took = entry.source == "take" and takeItem(src, entry)
         if entry.source == "take" and not took and plan.mode == "trusted" then
             -- A trusted look is stored whole: the piece is worn unowned
             entry.source = "unowned"
         end
         if entry.source ~= "take" or took then
-            entry.taken = took or nil
+            entry.taken = took and true or nil
+            entry.piece = took or entry.piece
             -- Worn-out pieces are thrown away instead of returned when the server is set to (Config.ClothingItems.wear)
             if entry.returned and not (settings.wear.destroyWornOut and entry.returned.condition == 0) then
                 state.pending[#state.pending + 1] = entry.returned
@@ -615,7 +638,7 @@ function ClothingItems.Commit(src, plan, appearance)
             reverted = true
         end
     end
-    writeState(plan.citizenID, plan.model, state)
+    plan.unsaved = not writeState(plan.citizenID, plan.model, state)
     return reverted
 end
 
@@ -686,6 +709,8 @@ end
 ---Whether a piece never needs an item: "slot", "drawable" or false (Config.ClothingItems.freePieces; props off)
 ClothingItems.IsFreePiece = isFree
 ClothingItems.PieceFromSlot = pieceFromSlot
+---Whether the player may pick the piece (hair: component 2) by the global lists and those of the store
+ClothingItems.IsPieceAllowed = isPieceAllowed
 ClothingItems.GetPieceLabel = getPieceLabel
 
 ---Cart lines of a resolved (not committed) shop plan: { kind, id, drawable, texture, label, price, status } with status
@@ -827,6 +852,10 @@ end
 -- Single-slot changes: wearing an item, taking a piece off
 
 local function getActiveAppearance(src, citizenID)
+    -- Another character by the time this queued change runs: its inventory is not the one the change is about
+    if Framework.GetPlayerID(src) ~= citizenID then
+        return
+    end
     if IsAppearanceRequired(src) then
         lib.notify(src, {
             title = _L("requiredAppearance.title"),
@@ -867,7 +896,7 @@ local function changeSlots(src, citizenID, stored, pieces, preferredRef)
         ClothingItems.Finish(src, plan)
         return
     end
-    if not Framework.SaveAppearance(result, citizenID) then
+    if not ClothingItems.SaveLook(plan, result, citizenID) then
         ClothingItems.Rollback(src, plan)
         print(("^1[illenium-appearance] Failed to store the appearance of player %s (clothing item)^0"):format(src))
         lib.notify(src, {
@@ -994,6 +1023,9 @@ RegisterNetEvent("illenium-appearance:server:clothingItemsLoaded", function()
         return
     end
     Validation.RunInOrder(citizenID, function()
+        if Framework.GetPlayerID(src) ~= citizenID then
+            return
+        end
         local stored = Framework.GetAppearance(citizenID)
         if not Validation.IsNewCharacter(stored) and ClothingItems.IsActive(stored.model) then
             activeModels[citizenID] = stored.model
@@ -1021,6 +1053,14 @@ local MAX_BUNDLE_NAME_LENGTH = 50
 
 if bundleItem then
     local lastBundleId = 0
+
+    local function findBundle(src, bundleId)
+        for _, stack in ipairs(bundleId and inventory.GetItems(src, bundleItem) or {}) do
+            if type(stack.metadata) == "table" and stack.metadata.bundleId == bundleId then
+                return stack
+            end
+        end
+    end
 
     RegisterNetEvent("illenium-appearance:server:clothingItemsPack", function(name)
         local src = source
@@ -1084,15 +1124,12 @@ if bundleItem then
             for i = 1, #pieces do
                 state.worn[slotKey(pieces[i].kind, pieces[i].id)] = nil
             end
-            writeState(citizenID, stored.model, state)
-            if not Framework.SaveAppearance(wanted, citizenID) then
-                state.worn = worn
-                writeState(citizenID, stored.model, state)
-                for _, stack in ipairs(inventory.GetItems(src, bundleItem) or {}) do
-                    if type(stack.metadata) == "table" and stack.metadata.bundleId == bundleId then
-                        inventory.RemoveItem(src, bundleItem, 1, stack.ref)
-                        break
-                    end
+            if not writeState(citizenID, stored.model, state) or not Framework.SaveAppearance(wanted, citizenID) then
+                -- Handed on meanwhile: the pieces stay in the outfit, the player wears them unowned
+                local bundle = findBundle(src, bundleId)
+                if bundle and inventory.RemoveItem(src, bundleItem, 1, bundle.ref) then
+                    state.worn = worn
+                    writeState(citizenID, stored.model, state)
                 end
                 notify(src, "bundle.failed", "error")
                 return
@@ -1130,11 +1167,14 @@ if bundleItem then
                     return
                 end
             end
-            if not inventory.RemoveItem(src, bundleItem, 1, item.slot) then
+            -- Read before the outfit is gone: a failed query ends here with nothing lost
+            local state = loadState(src, citizenID, stored.model, stored)
+            -- The outfit that was used, wherever it lies by now: never what took its slot meanwhile
+            local bundle = findBundle(src, item.metadata.bundleId)
+            if not bundle or not inventory.RemoveItem(src, bundleItem, 1, bundle.ref) then
                 return
             end
             -- The pieces become clothing items again (what does not fit is handed out later), then the wardrobe wears them
-            local state = loadState(src, citizenID, stored.model, stored)
             local pendingAdded = false
             for i = 1, #pieces do
                 if not inventory.AddItem(src, settings.item, 1, toItemMetadata(pieces[i])) then
@@ -1240,6 +1280,9 @@ if stealing.enabled then
         -- The next piece needs a full duration again
         session.started = now
         return Validation.RunInOrder(victimCitizenID, function()
+            if Framework.GetPlayerID(victim) ~= victimCitizenID then
+                return false
+            end
             local stored = Framework.GetAppearance(victimCitizenID)
             if IsAppearanceRequired(victim) or Validation.IsNewCharacter(stored) or not ClothingItems.IsActive(stored.model) then
                 return false
@@ -1258,15 +1301,10 @@ if stealing.enabled then
             local wanted = copyAppearance(stored)
             setSlot(wanted, kind, id, slotFromPiece(off))
             state.worn[key] = nil
-            writeState(victimCitizenID, stored.model, state)
-            if not Framework.SaveAppearance(wanted, victimCitizenID) then
-                state.worn[key] = piece
-                writeState(victimCitizenID, stored.model, state)
-                for _, stack in ipairs(getStacks(source)) do
-                    if stack.piece.model == piece.model and samePiece(stack.piece, piece) then
-                        inventory.RemoveItem(source, settings.item, 1, stack.ref)
-                        break
-                    end
+            if not writeState(victimCitizenID, stored.model, state) or not Framework.SaveAppearance(wanted, victimCitizenID) then
+                if takeItem(source, { piece = piece }) then
+                    state.worn[key] = piece
+                    writeState(victimCitizenID, stored.model, state)
                 end
                 return false
             end

@@ -270,8 +270,8 @@ Locales["tr"] = {
                 surgeon = "Plastic surgeon",
                 pedMenu = "Ped menu",
                 wardrobe = "Wardrobe",
-                outfits = "Outfits",
-                locker = "Locker room",
+                outfits = "Kıyafetler",
+                locker = "Soyunma odası",
                 other = "Appearance"
             },
             shell = {
@@ -479,13 +479,13 @@ Locales["tr"] = {
                 noResults = "No model matches %s."
             },
             room = {
-                now = "You, now",
-                ownClothes = "Own clothes",
-                short = "Not enough money",
-                emptyWardrobe = "Nothing hangs here yet",
-                emptySlot = "Nothing here for this character",
-                showAll = "Show all",
-                share = "Share"
+                now = "Sen, şu an",
+                ownClothes = "Kendi kıyafetlerin",
+                short = "Yeterli paran yok",
+                emptyWardrobe = "Burada henüz asılı bir şey yok",
+                emptySlot = "Burada bu karakter için bir şey yok",
+                showAll = "Tümünü göster",
+                share = "Paylaş"
             }
         }
     },

@@ -277,6 +277,11 @@ local function settleTattoos(src, keptAppearance)
     settleLedger(src, takeTattooLedger(src), keptAppearance)
 end
 
+---The character leaves (logout, framework layers): an unfinished tattoo visit is paid back while its money is still loaded
+function EndTattooVisit(src)
+    settleTattoos(src)
+end
+
 local function getOutfitsForPlayer(citizenid)
     if outfitCache[citizenid] then
         return outfitCache[citizenid]
@@ -533,6 +538,12 @@ lib.callback.register("illenium-appearance:server:payForTattoo", function(source
     local charged = chargePlayer(src, cost)
     ledger.pending[key] = nil
     payment:resolve(charged == true)
+    if charged and tattooLedgers[src] ~= ledger then
+        -- The visit ended while the charge ran: nobody would keep or refund this tattoo
+        ledger.paid = { [key] = cost }
+        settleLedger(src, ledger)
+        return false
+    end
     if charged then
         ledger.paid[key] = cost
         lib.notify(src, {
@@ -709,6 +720,11 @@ function SaveFreeAppearance(src, appearance)
     end
     local editWindow = Validation.ConsumeEditWindow(src, citizenID)
     return Validation.RunInOrder(citizenID, function()
+        -- Another character by the time this queued save runs: neither its money nor its items pay for this one
+        if Framework.GetPlayerID(src) ~= citizenID then
+            settleLedger(src, ledger)
+            return false
+        end
         local stored = Framework.GetAppearance(citizenID)
         local result, err, diverged, clothingPlan = Validation.ResolveFreeSave(src, citizenID, appearance, {
             stored = stored,
@@ -727,7 +743,7 @@ function SaveFreeAppearance(src, appearance)
         if clothingPlan and ClothingItems.Commit(src, clothingPlan, result) then
             diverged = true
         end
-        if not Framework.SaveAppearance(result, citizenID) then
+        if not ClothingItems.SaveLook(clothingPlan, result, citizenID) then
             -- Nothing of this save is kept: tattoos paid in the visit are refunded, taken items go back
             if clothingPlan then
                 ClothingItems.Rollback(src, clothingPlan)
@@ -780,6 +796,11 @@ lib.callback.register("illenium-appearance:server:purchaseAppearance", function(
     end
 
     return Validation.RunInOrder(citizenID, function()
+        -- Another character by the time this queued save runs: neither its money nor its items pay for this one
+        if Framework.GetPlayerID(src) ~= citizenID then
+            settleLedger(src, ledger)
+            return false
+        end
         -- The stored look before this purchase, read on the server so event consumers can trust it
         local previousAppearance = Framework.GetAppearance(citizenID)
         local merged, err, diverged, clothingPlan = Validation.ResolvePurchase(src, appearance, shopType, previousAppearance, ledger and ledger.paid, storeIndex)
@@ -808,7 +829,7 @@ lib.callback.register("illenium-appearance:server:purchaseAppearance", function(
         if clothingPlan and ClothingItems.Commit(src, clothingPlan, merged) then
             diverged = true
         end
-        if not Framework.SaveAppearance(merged, citizenID) then
+        if not ClothingItems.SaveLook(clothingPlan, merged, citizenID) then
             -- Nothing was bought: refund the price and the visit's tattoos, taken items go back; the client restores
             -- the look from before the shop
             if clothingPlan then
@@ -1352,6 +1373,7 @@ if Framework.QBLike() then
     -- Fired before the player object is removed; the client's reset request can arrive too late
     AddEventHandler("QBCore:Server:OnPlayerUnload", function(src)
         ResetOutfitCache(Framework.GetPlayerID(src))
+        EndTattooVisit(src)
     end)
 end
 
@@ -1391,8 +1413,18 @@ RegisterNetEvent("illenium-appearance:server:ResetRoutingBucket", function()
 end)
 
 AddEventHandler("playerDropped", function()
-    routingBuckets[source] = nil
-    tattooLedgers[source] = nil
+    local src = source
+    routingBuckets[src] = nil
+    -- Paid back while the framework still holds the character; the console names the amount when it does not
+    EndTattooVisit(src)
+end)
+
+AddEventHandler("onResourceStop", function(resource)
+    if resource == GetCurrentResourceName() then
+        for src in pairs(tattooLedgers) do
+            EndTattooVisit(src)
+        end
+    end
 end)
 
 if Config.EnablePedMenu then
