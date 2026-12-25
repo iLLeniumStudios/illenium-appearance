@@ -21,6 +21,8 @@ jobs:
         TAG="${GITHUB_REF#refs/*/}"
         echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
         echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+        # A SemVer pre-release tag (v7.0.0-beta.1) is published as a pre-release and never becomes "latest"
+        case "$TAG" in *-*) echo "prerelease=true" >> "$GITHUB_OUTPUT" ;; *) echo "prerelease=false" >> "$GITHUB_OUTPUT" ;; esac
     - name: Release notes from CHANGELOG.md
       env:
         VERSION: ${{ steps.vars.outputs.version }}
@@ -49,5 +51,5 @@ jobs:
         name: ${{ steps.vars.outputs.tag }}
         body_path: ${{ runner.temp }}/notes.md
         files: ${{ github.event.repository.name }}.zip
-        prerelease: false
-        make_latest: true
+        prerelease: ${{ steps.vars.outputs.prerelease == 'true' }}
+        make_latest: ${{ steps.vars.outputs.prerelease != 'true' }}

@@ -23,16 +23,100 @@ Config.RandomOutfit = { enabled = false, components = { 4, 6, 8, 11 }, props = {
 Config.FaceImportExport = false -- Face code export / import (copy a face as text, paste it back) wherever the face is editable: creation, surgeon, ped menu (when the UI variant supports it)
 Config.CameraLight = false -- Soft key light on the ped while the menu is open (helps in dark shops and at night); the UI may offer a toggle
 Config.CameraPoses = false -- Pose selector in the menu: idle, arms out, hands up (when the UI variant supports it)
+Config.EditorController = true -- The menu works with a controller: d-pad and shoulder buttons choose, A wears, Start pays, B leaves, the right stick turns the camera
 Config.CameraTurnPed = false -- Dragging with the right mouse button turns the ped instead of orbiting the camera (needs EnableOrbitCamera and UI support)
 Config.CameraEaseDuration = 0 -- ms; eases from the gameplay camera into the menu camera and back (e.g. 600), 0 = cut
 Config.Thumbnails = { -- Clothing images in the menu (when the UI variant supports it); see the README "Clothing thumbnails"
     enabled = false,
-    source = "url", -- "url": the url template below; "uz_AutoShot": images captured by the uz_AutoShot resource
+    source = "url", -- "url": the url template below; "capture": images taken in game with /appearancethumbs (capture below); "uz_AutoShot": images captured by the uz_AutoShot resource
     -- {resource} = this resource, {gender} = male/female, {type} = component/prop, {id} = slot id, {drawable}, {texture},
-    -- {textureSuffix} = "" for texture 0 else "_<texture>". Default: images inside this resource's thumbnails/ folder
-    url = "https://cfx-nui-{resource}/thumbnails/{gender}/{type}/{id}/{drawable}_{texture}.webp",
+    -- {textureSuffix} = "" for texture 0 else "_<texture>". Default: images in the illenium-appearance-thumbnails resource
+    -- (README "Clothing thumbnails"; a cfx-nui template whose resource is not started shows no images)
+    url = "https://cfx-nui-illenium-appearance-thumbnails/{gender}/{type}/{id}/{drawable}_{texture}.webp",
     perTexture = false, -- Images exist for every texture; false = every texture shows the texture 0 image
+    capture = { -- In-game capture studio (README "Clothing thumbnails", docs/capture-studio.md): needs screenshot-basic and the ace command.<command>
+        command = "appearancethumbs",
+        size = 256, -- Output: size x size PNG with a transparent background, in thumbnails/ plus thumbnails/manifest.json (server only, never sent to players)
+        perTexture = false, -- Capture every texture of every drawable, not only texture 0
+        keyColor = { 0, 177, 64 }, -- Backdrop colour drawn behind the ped (removed from hair / overlay shots)
+        routingBucket = 9000, -- Private routing bucket during the session (no other players or traffic); false keeps the player's
+        maxPerSession = 20000, -- Shots one session may write
+        -- Garments are cut out by difference matting: a frame without the piece against a frame with it. threshold: channel
+        -- difference that counts as the garment; open: px of specks and halos removed; feather: px of soft edge; minArea: a
+        -- piece covering at most this share of its slot's canvas counts as empty (shot again once after a longer wait, then
+        -- recorded without an image: the UI shows its number); minExtent: a piece spanning less than this share of its slot's
+        -- canvas (badges, pins) is enlarged to it (the manifest notes the scale)
+        matte = { threshold = 24, open = 1, feather = 1, minArea = 0.002, minExtent = 0.4 },
+        -- A piece reaching the frame's border (long coats) is shot again with the camera `factor` times farther away, up to
+        -- `steps` times; its image keeps the slot's scale where it fits (the manifest notes a smaller scale)
+        reframe = { factor = 1.35, steps = 3 },
+        -- Pose of the stand-in, frozen at `time` (0-1) so every frame of a slot is identical outside the piece
+        pose = { dict = "mp_sleep", anim = "bind_pose_180", time = 0.0 },
+        rebaselineEvery = 40, -- Pieces after which the slot's frame without a piece is taken again (absorbs any drift)
+        body = "hidden", -- Stand-in for garments: "hidden" (no body meshes, the inside of a garment shows) or "skin" (light-skinned body)
+        skinTone = 0, -- Head blend skin of the stand-in where skin shows (hair / overlay shots, body = "skin"): pick a light one
+        -- Pieces worn on the head (hats, glasses, ears, masks) are shot once more with only the stand-in's skin (head blend
+        -- skin) and eye colour changed: what differs between the two frames by more than `threshold` is face, eyes or the
+        -- shadow of the piece on the face, and is cut from the image. Pick a skin far from skinTone. false: off
+        skinKey = { skin = 15, eyeColor = 21, threshold = 12 },
+        topArms = "none", -- Tops: "none" (no arms; sleeves show their inside) or "forced" (with the game's arms for the top)
+        headCollection = false, -- Addon collection whose head drawable 0 is empty (docs/capture-studio.md): hides the head too
+        overlays = true, -- Also photograph hair styles and barber overlays on the head (for barber / creator grids)
+        -- Frames are posted over HTTP (screenshot-basic), never over the game connection. false: the client posts to
+        -- http://<the server it is connected to>/<resource>/thumbs/upload, which needs the server's HTTP port (the game
+        -- port) reachable from the admin's PC. Behind a proxy set the full URL, e.g. "https://<web_baseUrl>/illenium-appearance/thumbs/upload"
+        uploadUrl = false,
+        -- Slots left out of broad scopes (all, missing, male, female); `/appearancethumbs component:10` still captures one.
+        -- Decals are applied by jobs, not worn as items
+        skip = { "component:10" },
+        pieceTimeout = 15, -- Seconds a frame may take to upload before it counts as failed ("timeout") and the run moves on
+        uploadsInFlight = 2, -- Frames uploading at once (1-4)
+        maxUploadMB = 48, -- Largest frame accepted (a 3840x1600 PNG is about 5-15 MB)
+    },
+    studio = { -- Capture studio panel (docs/capture-studio.md): /command opens it for staff (ace command.<command>)
+        command = "appearancestudio",
+        -- Arms step: tops without GTA's forced-component data are tried with these arms drawables per gender (false: the bare
+        -- shapes the glove step found, else 0-15); fits whose confidence reaches armsAccept are saved, others go to review
+        armsCandidates = false,
+        armsAccept = 0.6,
+        -- Gloves step: drawables whose grouping confidence is below glovesReviewBelow go to review; glovesStyleDistance: how
+        -- different two gloves of one style may look (colour, coverage, height)
+        glovesReviewBelow = 0.6,
+        glovesStyleDistance = 0.12,
+        -- Where a character found at the studio spot after a crash goes when its last position before the run is unknown
+        safeSpawn = { x = 195.17, y = -933.77, z = 30.69, heading = 144.0 },
+    },
+    -- Where captured images are served from (README "Clothing thumbnails", docs/capture-studio.md); this resource never
+    -- ships them. "resource": only through the opt-in illenium-appearance-thumbnails resource (`appearancethumbs
+    -- companion` in the server console writes it, then ensure it). "http": the server also uploads every captured image to a media host (never
+    -- the clients: the key stays on the server), records its URL in data/thumbnails.json and the menu, the studio and item
+    -- images load it from there; images captured before are uploaded with `/appearancethumbs publish` or the studio's Results.
+    -- Server convars override mode, preset and url when set (server.cfg, `set` only, read at start), e.g.
+    --   set illenium-appearance:thumbnailsPublish http
+    --   set illenium-appearance:thumbnailsPreset darkroom
+    --   set illenium-appearance:thumbnailsUrl "https://media.example.com/v1/files"
+    publish = {
+        mode = "resource",
+        preset = "darkroom", -- Fills the fields below left nil: "darkroom", "fivemanage" or false (set them all)
+        -- Upload endpoint (Darkroom: "<server.publicUrl>/v1/files"); the fivemanage preset has its own
+        -- url = "https://media.example.com/v1/files",
+        -- Server convar holding the key, set in server.cfg with `set` (never `setr` / `sets`, never in a config file):
+        --   set illenium-appearance:thumbnailsKey "<key>"
+        -- false: the host needs no key
+        authConvar = "illenium-appearance:thumbnailsKey",
+        keepLocal = true, -- false: a published image is removed from thumbnails/ (undershirts stay: the layering step reads them)
+        -- From the preset unless set here: method ("POST"), authHeader ("Authorization"), authPrefix ("Bearer " for
+        -- darkroom), fileField ("file"), fileName ("{drawable}_{texture}.png"), fields (extra form fields, e.g.
+        -- { path = "clothing/{gender}/{kind}/{id}" }), responseUrl (dotted path of the public URL in the JSON answer:
+        -- "url" for darkroom, "data.url" for fivemanage). Templates: {gender} {kind} {id} {drawable} {texture}
+        concurrency = 4, -- Uploads at once (1-8)
+        retries = 3, -- Further attempts after a 5xx, 408, 429, timeout or network error (1 s, 2 s, 4 s, ... apart)
+        timeout = 30, -- Seconds per upload
+    },
 }
+-- Crash-safe editors: the look being edited is kept on the player's PC (resource KVP) every `interval` seconds and offered
+-- back when the same character opens that editor again after a crash or disconnect (drafts older than maxAge are dropped)
+Config.CreatorDrafts = { enabled = true, menus = { creation = true, clothing = false, barber = false, surgeon = false, tattoo = false }, interval = 5, maxAge = 86400 }
 
 Config.UseTarget = false
 
@@ -46,7 +130,8 @@ Config.NotifyOptions = {
 
 Config.OutfitCodeLength = 10
 Config.MaxOutfits = 100 -- Maximum number of saved outfits per character
-Config.OutfitsInEditor = false -- Saved and job / gang outfits listed inside the clothing editor: wear one, save or overwrite one with the current look (when the UI variant supports it)
+Config.OutfitsInEditor = false -- Saved and job / gang outfits listed inside the clothing editor: wear one, save or overwrite one with the current look (when the UI variant supports it). Outfit and clothing rooms then open in the editor too instead of a menu
+Config.OutfitFigures = { enabled = true, count = 4 } -- Inside the editor's outfits, up to `count` (6 at most) figures beside the character wear the outfits next to the chosen one; only the player sees them. Lower it if small interiors get crowded
 Config.StarterOutfits = { enabled = false, command = "starteroutfits", adminGroup = "group.admin" } -- Outfits offered during character creation; members of `adminGroup` (ace principal) curate them in-game with /`command` from their current look. Needs sql/starter_outfits.sql
 Config.OutfitsIncludeHairAndMakeup = false -- Saved player outfits also store hair and the head overlays below (freemode peds only); outfits saved without them keep the current hair / makeup
 Config.OutfitHeadOverlays = { "beard", "eyebrows", "chestHair", "makeUp", "blush", "lipstick" } -- Head overlays saved with outfits when OutfitsIncludeHairAndMakeup is on (skin traits like ageing or blemishes are left out)
@@ -62,14 +147,84 @@ Config.ClothingItems = {
     ownExistingClothes = true, -- A character seen for the first time with this on owns what it wears (enabling it takes nothing away)
     grantOnCreation = false, -- Pieces picked in character creation are owned items; false: they are worn but lost once replaced (free pieces excepted)
     command = "clothing", -- Command opening the menu to take off worn pieces and open the wardrobe; false = none
-    prices = { -- Clothing shops: price of each new piece per component / prop id, charged on top of the store price (Config.ClothingCost / store cost); missing ids cost 0
-        components = { [1] = 20, [4] = 40, [5] = 30, [6] = 40, [7] = 25, [8] = 25, [9] = 50, [10] = 15, [11] = 60 },
-        props = { [0] = 30, [1] = 30, [2] = 20, [6] = 45, [7] = 35 }
-    },
+    animations = true, -- Short put-on / take-off animations when a piece is worn from or taken off into the inventory
+    itemImages = true, -- Items show the captured garment image (metadata.imageurl, Config.Thumbnails capture); pieces without one keep the item's icon
+    outfitItem = false, -- e.g. "illenium_outfit": "pack worn clothes" in the clothing menu bundles every owned worn piece into one item; using it unpacks and wears them. false = off
+    -- Taking owned worn pieces off another player who is dead, cuffed or has hands up (README "Clothing items"). victimStates: player state
+    -- bag keys of the victim, any truthy one allows it; canSteal(thief, victim) (server, optional) replaces that check
+    stealing = { enabled = false, distance = 2.0, duration = 5000, components = { 1, 5, 6, 7, 9, 11 }, props = { 0, 1, 2, 6, 7 }, victimStates = { "isDead", "dead", "isHandcuffed", "handcuffed", "isCuffed", "cuffed", "handsUp", "handsup" } },
+    -- Wear and tear: owned pieces lose condition while worn (`perHour` points of 100 per hour played); at 0 they are worn out
+    -- (label marked) and with destroyWornOut they are thrown away instead of going back to the inventory when taken off
+    wear = { enabled = false, perHour = 2, interval = 10, destroyWornOut = false },
     freePieces = { -- Per model, pieces that never need an item: [id] = true (whole slot) or drawables (any texture); the last one is what taking a piece off puts on. Props: -1 (none) is always free. Models not listed have no clothing items
         mp_m_freemode_01 = { components = { [1] = { 0 }, [3] = true, [4] = { 0, 61 }, [5] = { 0 }, [6] = { 0, 34 }, [7] = { 0 }, [8] = { 0, 15 }, [9] = { 0 }, [10] = { 0 }, [11] = { 0, 15 } }, props = {} },
         mp_f_freemode_01 = { components = { [1] = { 0 }, [3] = true, [4] = { 0, 15 }, [5] = { 0 }, [6] = { 0, 35 }, [7] = { 0 }, [8] = { 0, 14 }, [9] = { 0 }, [10] = { 0 }, [11] = { 0, 15 } }, props = {} }
     }
+}
+
+-- Price of each new clothing piece in clothing shops, charged on top of the store price (README "Clothing prices"). With
+-- Config.ClothingItems pieces are always priced (pieces taken from the inventory and free pieces cost nothing); without it
+-- only when `perPiece` is on. A store can change them: `prices = { multiplier = 1.5, items = { ... }, slots = { ... } }` in
+-- Config.Stores (its own items / slots are absolute, the multiplier applies to these). exports setClothingPrice overrides both.
+Config.ClothingPrices = {
+    perPiece = false,
+    slots = { -- per component / prop id; missing ids cost 0
+        components = { [1] = 20, [4] = 40, [5] = 30, [6] = 40, [7] = 25, [8] = 25, [9] = 50, [10] = 15, [11] = 60 },
+        props = { [0] = 30, [1] = 30, [2] = 20, [6] = 45, [7] = 35 }
+    },
+    items = { -- First matching rule wins. drawables / textures: ids or { first, last }; with collection = "name" drawables are indices inside that collection
+        -- { component = 11, gender = "male", drawables = { { 300, 350 } }, price = 250 },
+        -- { prop = 0, collection = "my_hats", drawables = { 0, 4 }, price = 120 },
+    },
+}
+Config.ShopPayment = { accounts = { "cash" } } -- Accounts the shops may charge ("cash", "bank"); the first is the default, the UI may offer the others
+
+-- Job / gang outfits handed out as items (README "Issued outfits"; needs an inventory with item metadata). Clothing rooms
+-- offer "take as item"; only the character it was issued to, while still in the group at an allowed grade, can put it on.
+Config.IssuedOutfits = {
+    enabled = false,
+    item = "illenium_uniform",
+    locked = true, -- ox_inventory: the item cannot leave its holder's inventory (give, drop, stashes, trunks)
+    removeOnLeave = true, -- Taken away when the holder leaves the group or falls below the outfit's grades (checked on login, job change and use)
+    max = 3, -- Issued items one character may hold
+}
+
+-- Gloves follow the arms (README "Auto arms and gloves"): GTA has one arms drawable per glove style and arm shape. With
+-- Config.AutoArms, a new top switches to the same glove style for the top's arm shape. Per gender, a list of glove styles,
+-- each mapping the bare arms drawable (what AutoArms picks for a top) to the gloved one.
+Config.GloveArms = {
+    male = {
+        -- Shape only, the numbers are placeholders: find your build's / packs' drawables with the capture studio images of component 3
+        -- { name = "Leather gloves", arms = { [0] = 100, [1] = 101, [2] = 102, [4] = 103 } },
+    },
+    female = {},
+}
+
+-- Tops and undershirts as separate pieces (README "Clothing as items"): what shows of the undershirt follows the top. The
+-- capture studio's layering step finds out per top (data/layering.json): a closed top hides the undershirt (it stays worn
+-- and shows again when the top comes off), an open top shows it; tops it does not know behave as open.
+Config.Layering = {
+    enabled = true,
+    none = { male = 15, female = 14 }, -- The undershirt drawable that shows nothing
+    -- Under an open top without an undershirt: { drawable, texture } per gender, or false for none
+    defaultUndershirt = { male = false, female = false },
+    -- An undershirt that clips through an open top: "swap" for the nearest one of its family that does not, else not shown;
+    -- "refuse": not shown, with a message
+    onClip = "swap",
+    -- Undershirt families for the clipping test and the swap: the capture studio groups the captured undershirts by cut
+    -- (data/layering.json, familyIou: how much two silhouettes must overlap); a gender listed here uses this list instead,
+    -- e.g. { { name = "T-shirts", drawables = { 0, 1, 2 } } }
+    families = { male = {}, female = {} },
+    familyIou = 0.85,
+    -- Capture studio layering step: two undershirts of contrasting colour put under every top (nothing of them shows under a
+    -- closed top). The studio picks a dark and a light one of the fullest family from the captured undershirt images; these
+    -- are used only without them. closedBelow: the share of the top's area that may still change for a closed top;
+    -- clipAbove: the share of undershirt pixels through the fabric that makes a pair clip; accept: the confidence a result
+    -- needs to be saved without review
+    probes = { male = { { drawable = 0, texture = 0 }, { drawable = 0, texture = 1 } }, female = { { drawable = 0, texture = 0 }, { drawable = 0, texture = 1 } } },
+    closedBelow = 0.01,
+    clipAbove = 0.005,
+    accept = 0.6,
 }
 
 Config.UseRadialMenu = false
@@ -261,6 +416,7 @@ Config.Stores = {
         usePoly = false, -- false => uses the size + rotation to create the zone | true => uses points to create the zone
         showBlip = true, -- overrides the blip visibilty configured above for the group
         --cost = 250, -- overrides the price of this store's type (Config.ClothingCost etc.; with ChargePerTattoo the default price per tattoo)
+        --prices = { multiplier = 1.25 }, -- clothing stores: per-piece prices of this store (Config.ClothingPrices)
         --targetModel = "s_m_m_doctor_01", -- overrides the target ped configured for the group
         --targetScenario = "" -- overrides the target scenario configure for the group
         --blacklist = { male = { components = { jackets = { { drawables = { 5 } } } } } }, -- extra Config.Blacklist entries for this store only (same shape and gates, every level optional)

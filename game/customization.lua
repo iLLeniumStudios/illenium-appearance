@@ -257,10 +257,17 @@ local function getComponentSettings(ped, componentId)
 end
 client.getComponentSettings = getComponentSettings
 
--- Arms for the ped's current top: Config.AutoArmsOverrides first, then GTA's own shop data
+-- Arms for the ped's current top: the capture studio's fit by the top's collection (data/autoarms.json, stays right when
+-- addon packs shift drawable numbers), Config.AutoArmsOverrides (with the studio's fits by drawable), then GTA's shop data
 local function getAutoArms(ped)
     local top = GetPedDrawableVariation(ped, 11)
-    local overrides = Config.AutoArmsOverrides and Config.AutoArmsOverrides[client.getPedDecorationType()]
+    local gender = client.getPedDecorationType()
+    local fitted = ArmsData.FindByCollection(gender, client.getCollectionData(ped, 11, top, false))
+    if fitted then
+        local drawable = fitted.armsCollection and client.getGlobalIndexFromCollection(ped, 3, fitted.armsCollection, fitted.armsLocal, false)
+        return { drawable = drawable or fitted.drawable, texture = fitted.texture }
+    end
+    local overrides = Config.AutoArmsOverrides and Config.AutoArmsOverrides[gender]
     local override = overrides and overrides[top]
     if type(override) == "number" then
         return { drawable = override, texture = 0 }
@@ -268,6 +275,55 @@ local function getAutoArms(ped)
         return { drawable = override.drawable, texture = override.texture or 0 }
     end
     return client.getForcedArms(ped, top, GetPedTextureVariation(ped, 11))
+end
+
+-- Layering (Config.Layering, shared/layering.lua): the undershirt the player wears while the top shows another one (or
+-- none). worn: the worn undershirt; visual: what the ped renders instead; nil while both are the same.
+local layering = {}
+local layeringRefused = false
+
+local function samePiece(a, b)
+    return a ~= nil and b ~= nil and a.drawable == b.drawable and a.texture == b.texture
+end
+
+---Renders the undershirt the worn top allows; the worn one is remembered (and reported as worn by getPedComponents)
+---until the top lets it show again. Returns the resolution (Layering.Resolve) or nil when layering is off.
+local function applyLayering(ped)
+    local settings = Config.Layering
+    if not settings or not settings.enabled or ped ~= cache.ped or not client.isPedFreemodeModel(ped) then
+        return
+    end
+    local gender = client.getPedDecorationType(ped)
+    local top = GetPedDrawableVariation(ped, 11)
+    local current = { drawable = GetPedDrawableVariation(ped, 8), texture = GetPedTextureVariation(ped, 8) }
+    local rule = Layering.Rule(gender, top, client.getCollectionData(ped, 11, top, false))
+    local result
+    result, layering = Layering.Step(layering, current, rule, Layering.Options(settings, gender))
+    if not samePiece(result.undershirt, current) then
+        SetPedComponentVariation(ped, 8, result.undershirt.drawable, result.undershirt.texture, 0)
+    end
+    if result.refused and not layeringRefused then
+        lib.notify({ title = _L("layering.title"), description = _L("layering.clips"), type = "inform", position = Config.NotifyOptions.position })
+    end
+    layeringRefused = result.refused == true
+    return result
+end
+client.applyLayering = applyLayering
+
+---The undershirt to report for the ped's component 8: the worn one while layering renders another
+function client.getWornUndershirt(ped, drawable, texture)
+    if layering.visual and ped == cache.ped and layering.visual.drawable == drawable and layering.visual.texture == texture then
+        return layering.worn.drawable, layering.worn.texture
+    end
+    return drawable, texture
+end
+
+---Worn and rendered undershirt for inventories' paper dolls: { worn, visual, hidden, refused }
+function client.getLayering()
+    local ped = cache.ped
+    local visual = { drawable = GetPedDrawableVariation(ped, 8), texture = GetPedTextureVariation(ped, 8) }
+    local worn = layering.visual and samePiece(visual, layering.visual) and layering.worn or visual
+    return { worn = worn, visual = visual, hidden = not samePiece(worn, visual), refused = layeringRefused }
 end
 
 -- Switches the arms to match a newly picked top (prevents the "torso bug"); returns the arms NUI payload when they changed
@@ -282,6 +338,11 @@ local function applyAutoArms(ped)
     end
 
     local previousDrawable, previousTexture = GetPedDrawableVariation(ped, 3), GetPedTextureVariation(ped, 3)
+    -- Gloves stay on: the same glove style for the new top's arm shape (Config.GloveArms), in the worn glove colour
+    local gloved = GloveArms.Fit(Config.GloveArms[client.getPedDecorationType()], previousDrawable, arms.drawable)
+    if gloved ~= arms.drawable then
+        arms = { drawable = gloved, texture = previousTexture }
+    end
     if arms.drawable == previousDrawable and arms.texture == previousTexture then
         return
     end
@@ -511,17 +572,17 @@ local function getAppearanceSettings()
         shapeMix = {
             min = 0,
             max = 1,
-            factor = 0.1,
+            factor = 0.01,
         },
         skinMix = {
             min = 0,
             max = 1,
-            factor = 0.1,
+            factor = 0.01,
         },
         thirdMix = {
             min = 0,
             max = 1,
-            factor = 0.1,
+            factor = 0.01,
         }
     }
 
@@ -529,7 +590,7 @@ local function getAppearanceSettings()
     local faceFeatures = table.create(0, size)
     for i = 1, size do
         local feature = constants.FACE_FEATURES[i]
-        faceFeatures[feature] = { min = -1, max = 1, factor = 0.1}
+        faceFeatures[feature] = { min = -1, max = 1, factor = 0.01}
     end
 
     local colors = getRgbColors()
@@ -571,7 +632,7 @@ local function getAppearanceSettings()
 
     local eyeColor = {
         min = 0,
-        max = 30
+        max = #constants.EYE_COLORS - 1
     }
 
     return {
@@ -605,6 +666,13 @@ local pendingCamera
 local cameraSession = 0
 -- Free mouse orbit on top of the current preset; every preset change resets it
 local orbit
+-- Where the active camera stands and looks before the view shift
+local cameraPosition, cameraPoint
+-- NUI feature viewShift: the ped's place on the screen, as a share of its width right of the centre, so the page can use the
+-- free side. viewShift is what the page asked for, shownShift what the camera shows (eased)
+local viewShift, shownShift = 0.0, 0.0
+local MAX_VIEW_SHIFT = 0.4
+local FIELD_OF_VIEW = 49.0
 -- Cameras of a closed session that still render the ease back to the gameplay camera
 local retiringCameras
 
@@ -622,10 +690,33 @@ local function flushRetiringCameras()
     end
 end
 
-local function interpolateCamera(camCoords, camPoint)
-    local tmpCamera = CreateCameraWithParams("DEFAULT_SCRIPTED_CAMERA", camCoords.x, camCoords.y, camCoords.z, 0.0, 0.0, 0.0, 49.0, false, 0)
+-- Position and look-at point move sideways together: the ped slides on the screen without being seen from another angle
+local function placeCamera(camera, position, point)
+    local x, y, px, py = position.x, position.y, point.x, point.y
+    local dx, dy = px - x, py - y
+    local horizontal = math.sqrt(dx * dx + dy * dy)
+    if shownShift ~= 0 and horizontal > 0.01 then
+        local dz = point.z - position.z
+        local screenWidth = 2 * math.sqrt(horizontal * horizontal + dz * dz) * math.tan(math.rad(FIELD_OF_VIEW / 2)) * GetAspectRatio(false)
+        local aside = -shownShift * screenWidth / horizontal
+        local ox, oy = dy * aside, -dx * aside
+        x, y, px, py = x + ox, y + oy, px + ox, py + oy
+    end
+    SetCamCoord(camera, x, y, position.z)
+    PointCamAtCoord(camera, px, py, point.z)
+end
 
-    PointCamAtCoord(tmpCamera, camPoint.x, camPoint.y, camPoint.z)
+local function createCamera(position, point)
+    local camera = CreateCameraWithParams("DEFAULT_SCRIPTED_CAMERA", position.x, position.y, position.z, 0.0, 0.0, 0.0, FIELD_OF_VIEW, false, 0)
+    cameraPosition, cameraPoint = position, point
+    -- The transition to this camera covers the shift too
+    shownShift = viewShift
+    placeCamera(camera, position, point)
+    return camera
+end
+
+local function interpolateCamera(camCoords, camPoint)
+    local tmpCamera = createCamera(camCoords, camPoint)
     SetCamActiveWithInterp(tmpCamera, cameraHandle, 1000, 1, 1)
 
     isCameraInterpolating = true
@@ -701,9 +792,7 @@ local function setCamera(key)
     else
         local camCoords = GetOffsetFromEntityInWorldCoords(cache.ped, coords.x, coords.y, coords.z)
         local camPoint = GetOffsetFromEntityInWorldCoords(cache.ped, point.x, point.y, point.z)
-        cameraHandle = CreateCameraWithParams("DEFAULT_SCRIPTED_CAMERA", camCoords.x, camCoords.y, camCoords.z, 0.0, 0.0, 0.0, 49.0, false, 0)
-
-        PointCamAtCoord(cameraHandle, camPoint.x, camPoint.y, camPoint.z)
+        cameraHandle = createCamera(camCoords, camPoint)
         SetCamActive(cameraHandle, true)
     end
 end
@@ -741,7 +830,7 @@ local ORBIT_MIN_ELEVATION, ORBIT_MAX_ELEVATION = math.rad(-35.0), math.rad(65.0)
 local function createOrbit()
     local _, point = table.unpack(constants.CAMERAS[currentCamera])
     local pivot = GetOffsetFromEntityInWorldCoords(cache.ped, point.x, point.y, point.z)
-    local camCoords = GetCamCoord(cameraHandle)
+    local camCoords = cameraPosition
     local dx, dy, dz = camCoords.x - pivot.x, camCoords.y - pivot.y, camCoords.z - pivot.z
     local horizontal = math.sqrt(dx * dx + dy * dy)
     local distance = math.sqrt(horizontal * horizontal + dz * dz)
@@ -767,13 +856,35 @@ local function applyOrbit(state)
     local horizontal = state.distance * math.cos(state.elevation)
     local pivotZ = state.pivot.z + state.height
 
-    SetCamCoord(
-        cameraHandle,
+    cameraPosition = vector3(
         state.pivot.x + math.cos(state.angle) * horizontal,
         state.pivot.y + math.sin(state.angle) * horizontal,
         pivotZ + state.distance * math.sin(state.elevation)
     )
-    PointCamAtCoord(cameraHandle, state.pivot.x, state.pivot.y, pivotZ)
+    cameraPoint = vector3(state.pivot.x, state.pivot.y, pivotZ)
+    placeCamera(cameraHandle, cameraPosition, cameraPoint)
+end
+
+local shiftingSession -- the camera session whose shift is being eased
+
+-- shift: the ped's place on the screen, a share of its width right (negative: left) of the centre
+function client.setViewShift(shift)
+    viewShift = math.min(math.max(shift, -MAX_VIEW_SHIFT), MAX_VIEW_SHIFT)
+    if not cameraHandle or shiftingSession == cameraSession then return end
+    local session = cameraSession
+    shiftingSession = session
+    CreateThread(function()
+        while session == cameraSession and shownShift ~= viewShift do
+            -- A running transition ends at its own shift; the rest is eased after it
+            if not isCameraInterpolating then
+                local rest = viewShift - shownShift
+                shownShift = math.abs(rest) < 0.0005 and viewShift or shownShift + rest * math.min(GetFrameTime() * 10.0, 1.0)
+                placeCamera(cameraHandle, cameraPosition, cameraPoint)
+            end
+            Wait(0)
+        end
+        if shiftingSession == session then shiftingSession = nil end
+    end)
 end
 
 -- yaw: degrees around the ped, height: metres to raise the view, zoom: wheel steps (positive = further away),
@@ -994,6 +1105,12 @@ end
 
 -- A start is waiting (screen fade, UI ready, permissions): repeated requests must not stack sessions
 local opening = false
+local openingCancelled = false
+
+---The character logged out: an editor still waiting to open must not open over the character selection
+function client.cancelOpening()
+    openingCancelled = opening
+end
 
 local function prepareSession()
     waitForScreenReady()
@@ -1001,6 +1118,14 @@ local function prepareSession()
     client.waitForUIReady()
     -- One round trip per session: component, prop and hair changes reuse these
     return lib.callback.await("illenium-appearance:server:GetPlayerPermissions", false)
+end
+
+-- Game hours the UI treats as daylight (its plates get denser over bright scenes); NUI appearance_display.light
+local DAYLIGHT_FROM, DAYLIGHT_TO = 7, 20
+
+local function getSceneLight()
+    local hour = GetClockHours()
+    return (hour >= DAYLIGHT_FROM and hour < DAYLIGHT_TO) and "day" or "night"
 end
 
 function client.startPlayerCustomization(cb, conf)
@@ -1012,9 +1137,16 @@ function client.startPlayerCustomization(cb, conf)
         return
     end
 
-    opening = true
+    opening, openingCancelled = true, false
+    client.rememberRestraints()
     local ok, permissions = pcall(prepareSession)
     opening = false
+    if openingCancelled then
+        if cb then
+            cb(nil, client.EditorOutcome.closed)
+        end
+        return
+    end
     if not ok then
         print(("^1[illenium-appearance] Could not open the appearance menu: %s^0"):format(tostring(permissions)))
         return
@@ -1034,6 +1166,7 @@ function client.startPlayerCustomization(cb, conf)
     isCameraInterpolating = false
     queuedCamera = nil
     removedClothes = {}
+    viewShift, shownShift = 0.0, 0.0
     cameraSession = cameraSession + 1
     -- The previous session may still be easing out
     flushRetiringCameras()
@@ -1048,12 +1181,19 @@ function client.startPlayerCustomization(cb, conf)
 
     if Config.HideRadar then DisplayRadar(false) end
 
+    -- Config.CreatorDrafts: a look this editor left behind (crash, disconnect) goes back on the ped before the UI reads it
+    local draft = client.restoreDraft(conf, permissions.characterId)
+
     SendNuiMessage(json.encode({
         type = "appearance_display",
         payload = {
+            api = client.NUI_API_VERSION,
+            menu = conf and conf.menu or nil,
             asynchronous = Config.AsynchronousLoading,
             camera = client.startCameraExtras(),
-            features = client.getUIFeatures()
+            features = client.getUIFeatures(),
+            draft = draft,
+            light = getSceneLight()
         }
     }))
 
@@ -1061,7 +1201,14 @@ function client.startPlayerCustomization(cb, conf)
     TriggerEvent("illenium-appearance:client:customizationStarted", conf)
 end
 
-function client.exitPlayerCustomization(appearance)
+-- How an editor ended, passed to the editor's callback and to customizationEnded (README, "Client events"):
+-- "saved" (appearance saved), "cancelled" (the player chose to leave without saving: the exit button, Escape, or Leave
+-- when the editor failed to load), "closed" (closed by a script, e.g. the server changed the look), "stopped" (resource stop)
+client.EditorOutcome = { saved = "saved", cancelled = "cancelled", closed = "closed", stopped = "stopped" }
+
+-- outcome: how the editor ended without an appearance (client.EditorOutcome; default "closed"); "saved" with one
+function client.exitPlayerCustomization(appearance, outcome)
+    outcome = appearance and client.EditorOutcome.saved or outcome or client.EditorOutcome.closed
     client.stopCameraExtras()
     destroyCameras(getEaseDuration())
     SetNuiFocus(false, false)
@@ -1096,7 +1243,7 @@ function client.exitPlayerCustomization(appearance)
     -- Before the callback: it may yield (purchase) or open the next editor, whose start must follow this end
     if customizing then
         customizing = false
-        TriggerEvent("illenium-appearance:client:customizationEnded", appearance ~= nil)
+        TriggerEvent("illenium-appearance:client:customizationEnded", appearance ~= nil, outcome)
     end
 
     -- Clear the session before invoking the callback: it may yield (purchase), and a repeated save must not re-enter it
@@ -1104,7 +1251,7 @@ function client.exitPlayerCustomization(appearance)
     callback = nil
 
     if onExit then
-        onExit(appearance)
+        onExit(appearance, outcome)
     end
 end
 
@@ -1115,7 +1262,8 @@ AddEventHandler("onResourceStop", function(resource)
         -- Stopped mid-menu: undo the session's camera, light, pose, radar and ped state
         client.stopCameraExtras()
         flushRetiringCameras()
-        if callback then
+        -- An editor may have been opened without a callback
+        if customizing or callback then
             destroyCameras()
             if Config.HideRadar then DisplayRadar(true) end
             ClearPedTasksImmediately(cache.ped)
@@ -1124,7 +1272,7 @@ AddEventHandler("onResourceStop", function(resource)
         -- Other resources (HUDs, qs-inventory) must not stay in editor mode
         if customizing then
             customizing = false
-            TriggerEvent("illenium-appearance:client:customizationEnded", false)
+            TriggerEvent("illenium-appearance:client:customizationEnded", false, client.EditorOutcome.stopped)
         end
     end
 end)

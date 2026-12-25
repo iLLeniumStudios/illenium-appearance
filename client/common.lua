@@ -33,6 +33,11 @@ function GetPlayerJobOutfits(job)
         for i = 1, #result, 1 do
             outfits[#outfits + 1] = {
                 type = mType,
+                -- Config.IssuedOutfits: what "take as item" names
+                id = result[i].id,
+                grade = result[i].grade,
+                groupName = jobName,
+                groupType = job and "job" or "gang",
                 model = result[i].model,
                 components = result[i].components,
                 props = result[i].props,
@@ -47,6 +52,7 @@ function GetPlayerJobOutfits(job)
                     outfits[#outfits + 1] = Config.Outfits[jobName][gender][i]
                     outfits[#outfits].gender = gender
                     outfits[#outfits].jobName = jobName
+                    outfits[#outfits].groupType = job and "job" or "gang"
                 end
             end
         end

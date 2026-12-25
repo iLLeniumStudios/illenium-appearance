@@ -5,15 +5,168 @@ All notable changes to illenium-appearance are documented here. The format follo
 
 ## [Unreleased]
 
+### Changed
+
+- The clothing store, barber, tattoo parlour, surgeon, wardrobe and character creator are one fitting room: the body on
+  the left with what is worn and what each change costs, the character free in the middle, the choice on the right. With
+  pictures a wall of them, without a tape measure of numbers under the character; with clothing items the wardrobe hangs
+  your own clothes. `Config.Thumbnails.enabled` and `Config.ClothingItems.enabled` work in any combination (README "The
+  fitting room"). The bag and the separate section tabs are gone.
+- Keys: Q / E change the body part, W / S the camera view (was 1-4: digits now type a piece number), Space wears or
+  applies, Enter pays or saves at once. Only character creation still asks before saving; leaving asks when something
+  changed.
+- With `Config.OutfitsInEditor` outfit rooms and clothing rooms open in the fitting room instead of a menu: outfits on the
+  character and on figures beside it, uniforms by grade with the ones above yours named but locked.
+- No clothing images ship with the resource: `thumbnails/**/*` left `files`, so players no longer download the captured
+  set (over 100 MB) on join. `thumbnails/` stays the capture studio's server-side folder. Images reach players from a
+  media host (`Config.Thumbnails.publish`) or the new opt-in `illenium-appearance-thumbnails` resource, written by
+  `appearancethumbs companion` in the server console (then `refresh` and `ensure` it); the default `url` template points
+  there. Images of your own in `thumbnails/` must move to that resource (README "Clothing thumbnails"). A `cfx-nui` template on a resource that is not started shows numbers instead of broken images. Item
+  `metadata.imageurl` uses `nui://illenium-appearance-thumbnails/...`.
+- Store blips keep their name on servers that make many blips at once.
+- Face features and parent mixes move in steps of 0.01 (were 0.1) and are read back to two decimals.
+- Captured thumbnails show garments alone: the capture studio uses a stand-in without a body and difference matting
+  (one baseline frame per slot, then one frame per piece), centred on a fixed canvas per slot. Hair and barber overlays
+  are captured on the head for barber and creator grids. The manifest is version 2: run `/appearancethumbs all` again.
+  See [docs/capture-studio.md](docs/capture-studio.md).
+
 ### Added
 
+- `scale` in the theme (`shared/theme.lua`, 0.6-1.3, default 1): the size of the whole menu. On a server with
+  illenium-framework the menu follows the server's and the player's interface size, also while it is open.
+- `Config.OutfitFigures`: how many figures show the neighbouring outfits, or none.
+- `Config.EditorController`: the whole menu with a controller.
+- The page says beforehand when the picked account cannot pay the total, and shows the condition of owned pieces.
+- Colour dots and a colour filter for pictures. New captures measure the colours; for images you already have run
+  `appearancethumbs colours` in the server console (then `appearancethumbs companion` when you use the companion resource).
+- Client export `claimStoreBlips()` and event `illenium-appearance:client:storeBlipsChanged`: a resource with a map of
+  its own can draw the stores instead of the blips here.
+- Server export `clothingItemsEnabled()`: whether clothing items are on, so inventories can show clothing slots.
+- Numbers instead of pictures for clothing and hair: a tape measure to drag, step through or type a number for, with
+  price, name, owned and favourite marks and the same filters. It is the default when the server has no images
+  (thumbnails off); with images each player can switch and the choice is remembered.
+- Game clothing names: base-game and DLC pieces show their shop name ("Black Smooth Fitted") on tiles, in numbers mode
+  and in the selected piece, and the search finds them by name; add-on pieces keep their number. Names are read from the
+  game's shop data per visible range and cached per model and slot (NUI API 2 `appearance_get_clothing_names`, feature
+  `clothingNames`).
+- Separate face and skin parents again (as in 6.x), with "Skin follows face" on by default so picking a face parent still
+  picks its skin until the player chooses a skin of their own; the third parent has its own skin too.
+- "No fade" at the barber: the fade list starts with it and removes the hair fade decoration.
+- Eye colours 0-31 (Undead and Zombie were missing) as a named list.
+- Head overlay 12 ("More body blemishes") in Skin and eyes, saved and validated with the others.
+- Clothing items show their garment image in ox_inventory (`metadata.imageurl`, `Config.ClothingItems.itemImages`);
+  pieces without an image keep the item's icon.
+- `/appearancethumbs <slot scope> <male|female>` limits a slot scope to one gender.
+- Captured thumbnails can be published to a media host (`Config.Thumbnails.publish`, mode `"http"`; presets for Darkroom
+  and Fivemanage, or any multipart endpoint): the server uploads each image after capture (key in a server convar),
+  records its URL in `data/thumbnails.json` and the menu, studio review and item images load it from there.
+  `/appearancethumbs publish` and the studio's Results tab upload existing images; unchanged ones are skipped.
+  Server convars (`illenium-appearance:thumbnailsPublish`, `…Preset`, `…Url`) override the config's mode, preset and url.
+- Capture studio (`/appearancestudio`, staff): runs with progress, pause and stop through the thumbnails, arm fitting
+  (tops without GTA's arms data, `data/autoarms.json`), glove table (`data/glovearms.json`) and layering
+  (`data/layering.json`) steps, a review queue for unsure results and results per slot. The data files are merged over
+  `Config.AutoArmsOverrides` / `Config.GloveArms`. See [docs/capture-studio.md](docs/capture-studio.md).
+- Layering of tops and undershirts (`Config.Layering`): a closed top hides the undershirt (it stays worn and comes back
+  when the top comes off), an open top shows it (or `defaultUndershirt`), clipping undershirts are swapped or refused.
+  Exports `getLayering()` (client) and `getWornLayers(source)` (server) give paper dolls the worn and the shown
+  undershirt.
+
+### Fixed
+
+- `/appearancethumbs` no longer kicks the admin with "latent event packet overflow": frames are posted over HTTP to the
+  server (screenshot-basic upload, run token, plan and size checks) instead of latent net events, with at most
+  `capture.uploadsInFlight` uploads at once, one retry and a clear stop on repeated failures. The server's HTTP port must
+  be reachable from the admin's PC (or set `Config.Thumbnails.capture.uploadUrl`).
+- Blacklists, whitelists and their job rules hold on the server for every purchase, free save and new character, not only for
+  clothing items.
+- Clothing items: swapping inventory slots while a purchase or an outfit item is handled no longer doubles pieces; a
+  database error no longer keeps the money or the items.
+- The editor closes on death, cuffs and logout, with the health of that moment. Tattoos paid in an unfinished visit are
+  refunded on logout and on a resource stop.
+- Captured garments show their front (the camera finds the chest from the skeleton); bags and parachutes stay seen from
+  behind.
+- Head and neck remnants above captured garments: the stand-in holds a frozen pose (`capture.pose`) without IK, idle or
+  facial animations, baselines are taken again every `capture.rebaselineEvery` pieces, and the server cleans what the
+  head and neck still leave above the neck line.
+- Pieces that show nothing (bare torso, drawables that did not stream in) are shot once more after a longer wait and then
+  recorded without an image (`x` in the manifest: `empty` or `not_loaded`) instead of a neck stub; the run ends with a
+  list of them.
+- Long garments are no longer cut off: a piece reaching the frame's border is shot again from farther away
+  (`capture.reframe`) and keeps the slot's scale where it fits (`s` in the manifest otherwise); tops are framed for
+  knee-length coats.
+- Captures of hats, glasses, ears and masks no longer carry the face under or around them (eyes, nose, brim shadows):
+  each is shot once more with another skin and eye colour and what changes is cut (`capture.skinKey`); masks no
+  longer have holes where their colour matched the face. Re-run those
+  slots (`/appearancethumbs prop:0`, `prop:1`, `prop:2`, `component:1`).
+- Captures: no floating eyes beside head pieces, tiny pieces (badges, pins) enlarged (`matte.minExtent`), no image for
+  the "nothing worn" drawable 0 of masks, bags, chains, armour and decals, decals left out of broad scopes
+  (`capture.skip`).
+- A capture run never hangs (`capture.pieceTimeout`: a frame not answered in time fails and the run moves on) and never
+  moves the staff member's character: a crash mid-run no longer saves it at the studio spot in the sky; characters saved
+  there by earlier versions are put back where they stood (or at `Config.Thumbnails.studio.safeSpawn`).
+- The shared scripts load before the client and server scripts (fxmanifest order).
+
+## [7.0.0-beta.1]
+
+Pre-release of the rewrite: the new core and the new Illume UI (one UI replacing the variants). Read
+[MIGRATION.md](MIGRATION.md) "Upgrading to the rewrite core". Designs
+and APIs: [docs/core-api.md](docs/core-api.md), [docs/nui-api.md](docs/nui-api.md).
+
+### Added
+
+- Clothing thumbnails captured in game with `/appearancethumbs` (needs screenshot-basic): every drawable and texture of
+  both freemode peds, add-on packs included, same framing per slot, transparent PNGs and a manifest in the resource
+  (`Config.Thumbnails.source = "capture"`, `Config.Thumbnails.capture`).
+- Per-piece clothing prices: item rules, per-store `prices`, runtime overrides (`setClothingPrice` / `getClothingPrice`
+  server exports); optional without clothing items (`Config.ClothingPrices.perPiece`).
+- Shop payment accounts (`Config.ShopPayment`: cash and / or bank; ox_core bank through the character's account) and a
+  server-side cart quote (`quotePurchase`) that prices a look exactly like the purchase.
+- Issued work outfits (`Config.IssuedOutfits`): job / gang outfits handed out as items only their holder can wear while
+  in the group at an allowed grade, locked in ox_inventory, taken back on leaving the group.
+- Clothing items: condition (wear and tear, `repairClothing`), outfit items (pack worn pieces into one item), stealing
+  from helpless players, put-on / take-off animations, inventory exports `getWornClothing` / `wearClothingItem` /
+  `takeOffClothing` and the local event `illenium-appearance:clothingChanged`.
+- Gloves keep their style when a top changes the arms (`Config.GloveArms`, with `Config.AutoArms`).
+- Crash-safe editors: character creation (and optionally the shops) keeps the look being made and puts it back after a
+  crash or disconnect (`Config.CreatorDrafts`).
+- NUI API 2 for the coming UI: cart, payment, thumbnails with lazy loading and preload, drafts, outfit codes, rename,
+  delete, hand-off to nearby players, issued outfits; `appearance_display` carries `api`, `menu` and `draft`.
+- Client export `getTriedOnClothing`, `openStealClothingMenu`.
+- A new UI on Illume, the illenium design kit: creator, clothing stores with an image grid and a server-priced bag,
+  barber, surgeon, tattoo parlour, wardrobe and outfit management, keyboard-first, with the ped kept in view. Themed from
+  the `illume` table in `shared/theme.lua`; UI strings in each locale's `UI.ui` table (English where not translated yet).
+- NUI API 2: `appearance_display.light` (day / night by the game clock) and per-piece prices in
+  `appearance_get_thumbnails` (`prices`, clothing stores priced per piece; server callback `pricePieces`).
+- `/migrateskins <source> [apply]`: qb-clothing, fivem-appearance and skinchanger skins converted on the server with a
+  preview first.
 - ox_core: boss-managed outfits in the boss menu of `Config.OxManagementResource` (default `illenium-jobs`, any
   resource with qbx_management's menu item exports), with a back button to that menu.
+
+### Removed
+
+- The `chase` and `murderface` UI variants (`Config.UI` falls back to `default`).
+
+### Changed
+
+- `Config.ClothingItems.prices` moved to `Config.ClothingPrices.slots` (old configs are carried over).
+- `Config.Theme.currentTheme` is `"illume"` (the new UI's theme); `appearance_exit` from a UI without an open editor
+  only releases NUI focus.
+- Editors end with an outcome: the `startPlayerCustomization` callback gets `(appearance, outcome)` and
+  `customizationEnded` fires `(saved, outcome)`; `"cancelled"` when the player left (in character creation: the load
+  failure state's Leave cancels the creation), `"closed"` when a script closed it, `"stopped"` on a resource stop.
+- `/migrateskins` previews unless `apply` is given; the qb-clothing migration no longer loads every skin on the admin's
+  ped.
+- Opening a shop checks every account of `Config.ShopPayment` instead of cash only.
 
 ### Fixed
 
 - ox_core: a character loaded without a saved appearance (its creation was left before the editor saved) now gets the
   creation editor instead of the default ped.
+
+### Needs an in-game check
+
+- Capture studio: camera presets per slot, backdrop keying, throughput; put-on / take-off animation dictionaries;
+  stealing target option; ox_core bank payments; draft restore in character creation; glove tables for your build.
 
 ## [6.0.1] - 2026-12-19
 

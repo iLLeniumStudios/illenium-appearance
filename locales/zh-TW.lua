@@ -108,6 +108,7 @@ Locales["zh-TW"] = {
             moleAndFreckles = "痣和雀斑",
             chestHair = "胸毛",
             bodyBlemishes = "身體瑕疵",
+            addBodyBlemishes = "身體瑕疵 (+)",
             eyeColor = "眼睛顏色"
         },
         components = {
@@ -258,6 +259,234 @@ Locales["zh-TW"] = {
                 shape = "此臉部代碼不完整",
                 range = "此臉部代碼包含本伺服器不允許的數值"
             }
+        },
+        -- 2.x UI (illenium-appearance-source web/src/locales/en.ts); untranslated languages carry the English text
+        ui = {
+            menus = {
+                creation = "Character creator",
+                clothing = "Clothing store",
+                barber = "Barber",
+                tattoo = "Tattoo parlour",
+                surgeon = "Plastic surgeon",
+                pedMenu = "Ped menu",
+                wardrobe = "Wardrobe",
+                outfits = "服裝",
+                locker = "更衣室",
+                other = "Appearance"
+            },
+            shell = {
+                sections = "Sections",
+                groups = {
+                    character = "Character",
+                    clothing = "Clothing",
+                    outfits = "Outfits",
+                    tattoos = "Tattoos"
+                },
+                model = "Model",
+                heritage = "Heritage",
+                face = "Face",
+                hair = "Hair",
+                facialHair = "Facial hair",
+                skin = "Skin and eyes",
+                makeup = "Makeup",
+                loading = "Loading your look…",
+                loadFailed = "Your look didn't load",
+                retry = "Try again",
+                save = "Save",
+                leave = "Leave",
+                saveTitle = "Save this look?",
+                saveBody = "Your character keeps it from now on.",
+                leaveTitle = "Leave without saving?",
+                leaveBody = "Your character goes back to the look you came in with.",
+                leaveConfirm = "Leave",
+                changes = "%d changes",
+                oneChange = "1 change",
+                nothingChanged = "No changes yet",
+                keys = {
+                    section = "Section",
+                    search = "Search",
+                    colour = "Colour",
+                    favourite = "Favourite",
+                    save = "Save",
+                    leave = "Leave",
+                    turn = "Turn",
+                    orbit = "Orbit",
+                    zoom = "Zoom",
+                    bag = "Bag"
+                }
+            },
+            dock = {
+                label = "Camera",
+                face = "Face",
+                upper = "Upper",
+                full = "Full",
+                legs = "Legs",
+                on = "On",
+                off = "Off",
+                rotate = "Side view"
+            },
+            grid = {
+                search = "Search or type a number",
+                all = "All",
+                favourites = "Favourites",
+                owned = "Owned",
+                count = "%d items",
+                noResults = "Nothing matches %s.",
+                clearSearch = "Clear search",
+                emptyFavourites = "No favourites here yet. Press F on an item to keep it close.",
+                wearing = "Wearing",
+                tryingOn = "Trying on",
+                colour = "Colour %d of %d",
+                colours = "Colours",
+                favourite = "Add to favourites",
+                unfavourite = "Remove from favourites",
+                none = "None",
+                remove = "Take off",
+                item = "Item %d",
+                searchNames = "Search a name or number",
+                showImages = "Show images",
+                showNumbers = "Show numbers",
+                piece = "Piece",
+                colour1 = "Colour",
+                position = "%d of %d",
+                noSuchNumber = "No piece with that number"
+            },
+            cart = {
+                title = "Bag",
+                subtitle = "%d pieces, paid when you save",
+                oneSubtitle = "1 piece, paid when you save",
+                empty = "Nothing tried on yet",
+                emptyHint = "Pick a piece on the left: it lands here with its price.",
+                statuses = {
+                    free = "Free",
+                    owned = "In inventory",
+                    buy = "New",
+                    missing = "Not owned",
+                    blocked = "Not for sale"
+                },
+                notes = {
+                    missing = "You don't own this piece: it comes off when you save.",
+                    blocked = "This store can't sell it to you: it comes off when you save."
+                },
+                storeFee = "Store fee",
+                total = "Total",
+                account = "Pay with",
+                accounts = {
+                    cash = "Cash",
+                    bank = "Bank"
+                },
+                remove = "Put back %s",
+                clear = "Put all back",
+                pay = "Pay %s",
+                unavailable = "Prices didn't load. The store prices your look when you save.",
+                paymentFailed = "This store doesn't take that account.",
+                confirmTitle = "Pay %s?",
+                confirmBody = "%s is charged to %s."
+            },
+            draft = {
+                title = "Unsaved changes restored",
+                message = "Kept from %s. Keep editing, or start over from your saved look.",
+                discard = "Start over",
+                discarded = "Back to your saved look",
+                justNow = "just now",
+                minutes = "%d min ago",
+                hours = "%d h ago"
+            },
+            heritage = {
+                parents = "Parents",
+                resemblance = "Resemblance",
+                skinTone = "Skin tone",
+                third = "Third parent",
+                thirdHint = "Blends a third face and skin into both parents.",
+                previous = "Previous",
+                next = "Next",
+                face = "Face",
+                skin = "Skin",
+                linked = "Skin follows face"
+            },
+            appearance = {
+                style = "Style",
+                none = "None",
+                eyes = "Eyes",
+                fadeNone = "No fade"
+            },
+            tattoos = {
+                search = "Search designs",
+                appliedCount = "%d applied",
+                applied = "Applied",
+                empty = "No designs for this zone on this character.",
+                emptyApplied = "No tattoos yet",
+                emptyAppliedHint = "Pick a zone, choose a design and apply it.",
+                removeAllTitle = "Remove every tattoo?",
+                removeAllBody = "Your hair fade stays."
+            },
+            outfits = {
+                saved = "Your outfits",
+                work = "Work outfits",
+                wear = "Wear",
+                saveAs = "Save current look",
+                name = "Outfit name",
+                overwrite = "Overwrite with current look",
+                overwriteTitle = "Overwrite this outfit?",
+                overwriteBody = "It takes the clothes you wear now.",
+                rename = "Rename",
+                renamed = "Outfit renamed",
+                delete = "Delete",
+                deleteTitle = "Delete %s?",
+                deleteBody = "It can't be restored.",
+                deleted = "Outfit deleted",
+                code = "Share code",
+                codeBody = "Anyone with this code can add the outfit to their wardrobe.",
+                codeFailed = "This outfit can't be shared",
+                copy = "Copy",
+                copied = "Code copied",
+                import = "Import code",
+                importTitle = "Import an outfit",
+                codeLabel = "Share code",
+                imported = "Outfit added",
+                importFailed = "That code doesn't match an outfit",
+                handOff = "Hand to someone nearby",
+                nearbyTitle = "Hand %s to",
+                nearbyEmpty = "Nobody is close enough",
+                nearbyHint = "Players within a few metres show here. Get closer, then refresh.",
+                refresh = "Refresh",
+                distance = "%s m",
+                offered = "Offered to %s",
+                offerFailed = "The outfit couldn't be offered",
+                takeItem = "Take as item",
+                issued = "Issued",
+                locked = "Locked",
+                issueErrors = {
+                    invalid = "This outfit can't be issued",
+                    notMember = "You're not part of this group",
+                    notAllowed = "Your grade may not take this outfit",
+                    gone = "This outfit no longer exists",
+                    wrongPed = "This outfit doesn't fit your character",
+                    limit = "You already took the most outfits allowed",
+                    full = "Your pockets are full",
+                    cooldown = "Wait a moment before taking another",
+                    disabled = "Issuing outfits is off on this server",
+                    failed = "The outfit couldn't be issued"
+                },
+                actions = "Outfit actions",
+                empty = "No outfits saved",
+                emptyHint = "Dress up, then save the look here to wear it again in one step."
+            },
+            model = {
+                search = "Search models",
+                male = "Male",
+                female = "Female",
+                noResults = "No model matches %s."
+            },
+            room = {
+                now = "你現在的穿著",
+                ownClothes = "自己的衣物",
+                short = "錢不夠",
+                emptyWardrobe = "這裡還沒有掛任何衣物",
+                emptySlot = "這裡沒有適合此角色的衣物",
+                showAll = "顯示全部",
+                share = "分享"
+            }
         }
     },
     outfitManagement = {
@@ -278,6 +507,29 @@ Locales["zh-TW"] = {
         description = "無法儲存你的外觀，未收取任何費用"
     },
     clothingItems = {
+        wornOut = "Worn out: %s",
+        pack = {
+            title = "Pack worn clothes",
+            description = "Put every piece you own and wear into one outfit item",
+            name = "Outfit name"
+        },
+        bundle = {
+            defaultName = "Outfit",
+            description = "%d pieces of clothing",
+            empty = { title = "Outfit", description = "You are not wearing clothes you own" },
+            full = { title = "Inventory full", description = "There is no room for the outfit" },
+            failed = { title = "Outfit", description = "The outfit could not be packed" },
+            packed = { title = "Outfit", description = "Packed %s" }
+        },
+        stolen = { title = "Clothing", description = "Someone took your %s" },
+        stole = { title = "Clothing", description = "You took %s" },
+        steal = {
+            title = "Take clothing",
+            target = "Take clothing",
+            progress = "Taking %s...",
+            refused = "You cannot take clothes from this person",
+            nothing = "There is nothing you can take"
+        },
         slots = {
             component_0 = "頭部",
             component_1 = "面具",
@@ -674,14 +926,15 @@ Locales["zh-TW"] = {
         playerOutfitRoom = "服裝"
     },
     migrate = {
+        help = "Migrate skins from another appearance resource",
+        modeHelp = "apply to write the skins; without it only a preview",
+        preview = {
+            title = "Migration preview",
+            description = "%d skins can be migrated, %d cannot (see the server console), %d need nothing. Add \"apply\" to write them"
+        },
         success = {
             title = "成功",
-            description = "遷移完成。已遷移%s個外觀",
-            descriptionSingle = "已遷移的外觀"
-        },
-        skip = {
-            title = "信息",
-            description = "跳過外觀編輯"
+            description = "遷移完成。已遷移%s個外觀"
         },
         typeError = {
             title = "錯誤",
@@ -720,6 +973,51 @@ Locales["zh-TW"] = {
                 title = "購買失敗",
                 description = "你必須在商店才能購買"
             }
+        }
+    },
+    issuedOutfits = {
+        take = "Take as item: %s",
+        itemDescription = "Issued by %s. Only you can wear it.",
+        issued = { title = "Uniform", description = "The outfit is in your inventory" },
+        notMember = { title = "Uniform", description = "You are not a member of this group" },
+        notAllowed = { title = "Uniform", description = "Your rank cannot take this outfit" },
+        gone = { title = "Uniform", description = "This outfit no longer exists" },
+        wrongPed = { title = "Uniform", description = "This outfit does not fit your current body" },
+        limit = { title = "Uniform", description = "You already hold as many issued outfits as allowed" },
+        full = { title = "Uniform", description = "Your inventory is full" },
+        disabled = { title = "Uniform", description = "Issued outfits are not available" },
+        notYours = { title = "Uniform", description = "This outfit was issued to someone else" },
+        revoked = { title = "Uniform", description = "%d issued outfit(s) were taken back" }
+    },
+    layering = {
+        title = "Clothing",
+        clips = "This undershirt clips through the top: it is not shown with it"
+    },
+    thumbnails = {
+        title = "Thumbnails",
+        command = {
+            help = "Photograph every clothing piece for the menu thumbnails",
+            scope = "missing (default), all, male, female, component:<id>, prop:<id>, or publish (upload the captured images to the media host)",
+            gender = "male or female: only that gender (optional, after a slot scope such as component:11)",
+            studio = "Open the capture studio panel: thumbnails, arm fitting, glove table, review"
+        },
+        badScope = "Unknown scope: use missing, all, male, female, component:<id> or prop:<id>",
+        running = "A capture is already running",
+        noScreenshot = "screenshot-basic is not started",
+        noPanel = "This UI has no capture studio panel: update the UI, or use /appearancethumbs",
+        failedUploads = "Stopped after %d images: the uploads keep failing (%s). Check that the server's HTTP port is reachable or set Config.Thumbnails.capture.uploadUrl.",
+        armsProgress = "Fitting arms: %s top %d (%d / %d) - X to stop",
+        glovesProgress = "Glove table: %s arms %d / %d - X to stop",
+        layeringProgress = "Layering: %s top %d (%d / %d) - X to stop",
+        progress = "Capturing %s %s %d: %d / %d (%d sent) - X to stop",
+        done = "%d images captured (%d failed). Restart the resource to use them.",
+        cancelled = "Stopped after %d images (%d failed). Run it again with \"missing\" to continue.",
+        publish = {
+            off = "Publishing is off: set Config.Thumbnails.publish.mode to \"http\" with a complete upload target",
+            noKey = "The media host key is missing: set the server convar named in Config.Thumbnails.publish.authConvar",
+            running = "A publish is already running",
+            started = "Publishing %d images to the media host (unchanged ones are skipped)",
+            done = "Thumbnails published: %d uploaded, %d unchanged, %d failed"
         }
     }
 }

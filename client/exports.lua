@@ -27,6 +27,8 @@ end
 -- Tells other resources what the player ped wears now. appearance defaults to the ped's current appearance
 -- (outfits only change some pieces).
 function client.appearanceApplied(source, appearance)
+    -- What the top lets show of the undershirt (Config.Layering); the appearance keeps the worn undershirt
+    client.applyLayering(cache.ped)
     TriggerEvent(APPLIED_EVENT, appearance or client.getPedAppearance(cache.ped), source)
 end
 
@@ -70,12 +72,13 @@ function client.isAppearanceLocked()
 end
 
 -- The server changes the look while the editor is open: close it without saving first (refunding the visit's
--- tattoos, as the exit button does). A mandatory editor (character creation) stays open; false = leave the ped alone.
-local function closeEditor()
+-- tattoos, as the exit button does). A mandatory editor (character creation) stays open, except with `always`;
+-- false = leave the ped alone.
+local function closeEditor(always)
     if not client.isPlayerCustomizing() then
         return true
     end
-    if editorConfig and editorConfig.enableExit == false then
+    if not always and editorConfig and editorConfig.enableExit == false then
         return false
     end
     client.exitPlayerCustomization()
@@ -83,6 +86,44 @@ local function closeEditor()
         TriggerServerEvent("illenium-appearance:server:cancelTattoos")
     end
     return true
+end
+
+-- Death and cuffs close the editor: the page holds the keyboard, and the player could neither call for help nor be moved.
+-- Not one that was opened for a player already in that state (staff's ped menu), nor character creation.
+local RESTRAINED_CHECK_MS = 500
+local restrainedBefore = false
+
+local function isRestrained()
+    return IsEntityDead(cache.ped) or Framework.CheckPlayerMeta()
+end
+
+---Called when an editor is asked for: opening waits for screen fades and the server
+function client.rememberRestraints()
+    restrainedBefore = isRestrained()
+end
+
+local editorVisit -- a table per open editor, nil while none is
+
+local function watchRestraints()
+    local visit = {}
+    editorVisit = visit
+    if restrainedBefore or (editorConfig and editorConfig.enableExit == false) then
+        return
+    end
+    CreateThread(function()
+        while true do
+            Wait(RESTRAINED_CHECK_MS)
+            if editorVisit ~= visit then
+                return
+            end
+            if isRestrained() then
+                -- Closing puts back the health noted at the start: not for somebody who went down since
+                BackupPlayerStats()
+                closeEditor()
+                return
+            end
+        end
+    end)
 end
 
 -- Server export setPlayerAppearance: the appearance is already saved
@@ -121,6 +162,12 @@ end)
 local function forgetRequiredAppearance()
     requiredAppearance = nil
     requiredChangedInEditor = false
+    -- Whatever the page would save now belongs to nobody, or to the next character
+    client.cancelOpening()
+    if client.isPlayerCustomizing() then
+        closeEditor(true)
+        client.setPedTattoos(cache.ped, {})
+    end
 end
 
 if Framework.QBLike() then
@@ -142,11 +189,12 @@ end
 
 AddEventHandler(STARTED_EVENT, function(config)
     editorConfig = config
+    watchRestraints()
     setQsInventoryInClothing(true)
 end)
 
 AddEventHandler(ENDED_EVENT, function()
-    editorConfig = nil
+    editorConfig, editorVisit = nil, nil
     setQsInventoryInClothing(false)
     if requiredChangedInEditor then
         requiredChangedInEditor = false
@@ -163,6 +211,12 @@ end)
 
 exports("isPlayerCustomizing", function()
     return client.isPlayerCustomizing()
+end)
+
+-- Worn and rendered undershirt (Config.Layering) for inventories' paper dolls: { worn = { drawable, texture }, visual,
+-- hidden = the worn undershirt is not what shows (under a closed top, swapped or refused), refused }
+exports("getLayering", function()
+    return client.getLayering()
 end)
 
 exports("getPedTattoos", function()

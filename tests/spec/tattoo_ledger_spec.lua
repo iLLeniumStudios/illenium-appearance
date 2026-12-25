@@ -26,8 +26,8 @@ local function storeIndex(H, shopType, nth)
 end
 
 -- Player 1 (CID1, $1000) standing in the first tattoo shop with a stored freemode look
-local function new(config, stored)
-    local H = Cfx.new({ config = config })
+local function new(config, stored, framework)
+    local H = Cfx.new({ config = config, framework = framework })
     local index, coords = storeIndex(H, "tattoo")
     H.tattooStore = index
     H.addPlayer(1, { citizenid = "CID1", cash = 1000, coords = coords })
@@ -189,6 +189,26 @@ describe("tattoo ledger", function()
         assert.are.equal(900, H.cash(1))
     end)
 
+    it("gives the money back to the character that paid when it logs out or the resource stops mid-visit", function()
+        local H = new()
+        pay(H, "TAT_AR_000")
+        H.emit("QBCore:Server:OnPlayerUnload", nil, 1)
+        assert.are.equal(1000, H.cash(1))
+        pay(H, "TAT_AR_000")
+        H.emit("onResourceStop", nil, H.env.GetCurrentResourceName())
+        assert.are.equal(1000, H.cash(1))
+        pay(H, "TAT_AR_000")
+        H.dropPlayer(1)
+        assert.are.equal(1, #H.notified(1, "inform") - 2)
+
+        for _, case in ipairs({ { "esx", "esx:playerDropped", { 1 } }, { "ox", "ox:playerLogout", { 1, 1, 1 } } }) do
+            H = new(nil, false, case[1])
+            assert.is_true(pay(H, "TAT_AR_000"))
+            H.emit(case[2], nil, table.unpack(case[3]))
+            assert.are.equal(1000, H.cash(1), case[1])
+        end
+    end)
+
     describe("parallel requests", function()
         it("charge a tattoo once when two requests overlap", function()
             local H = new()
@@ -235,6 +255,20 @@ describe("tattoo ledger", function()
             H.settle()
             H.emitNet(CANCEL, 1)
             H.hooks.query = nil
+            gate.open()
+            assert.is_false(H.result(payment))
+            assert.are.equal(1000, H.cash(1))
+        end)
+
+        it("give a charge back that completes after the visit was cancelled", function()
+            local H = new()
+            local gate = H.gate()
+            H.hooks.removeMoney = function()
+                gate.wait()
+            end
+            local payment = H.callbackAsync(PAY, 1, ref(H, "TAT_AR_000"), H.tattooStore)
+            H.settle()
+            H.emitNet(CANCEL, 1)
             gate.open()
             assert.is_false(H.result(payment))
             assert.are.equal(1000, H.cash(1))

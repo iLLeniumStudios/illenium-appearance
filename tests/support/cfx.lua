@@ -30,6 +30,12 @@ local RESOURCE_NAME = "illenium-appearance"
 local SHARED_FILES = {
     "shared/config.lua",
     "shared/defaults.lua",
+    "shared/pricing.lua",
+    "shared/glovearms.lua",
+    "shared/armsdata.lua",
+    "shared/layering.lua",
+    "shared/drafts.lua",
+    "shared/thumbnails.lua",
     "shared/blacklist.lua",
     "shared/whitelist.lua",
     "shared/peds.lua",
@@ -40,7 +46,7 @@ local SHARED_FILES = {
     "locales/en.lua",
 }
 
--- fxmanifest server_scripts in order, without the qb migration and the ESX-only callback / management files
+-- fxmanifest server_scripts in order (Lua only), without the ESX-only callback / management files
 local SERVER_FILES = {
     "server/database/database.lua",
     "server/database/jobgrades.lua",
@@ -63,9 +69,13 @@ local SERVER_FILES = {
     "server/inventory/inventory.lua",
     "server/inventory/ox.lua",
     "server/inventory/framework.lua",
+    "server/prices.lua",
     "server/clothingitems.lua",
+    "server/issuedoutfits.lua",
     "server/outfitbag.lua",
     "server/starteroutfits.lua",
+    "server/migrate.lua",
+    "server/thumbnails.lua",
     "server/discord.lua",
     "server/permissions.lua",
     "server/exports.lua",
@@ -232,7 +242,7 @@ end
 -- In-memory oxmysql
 
 local function newDatabase(H)
-    local tables = { playerskins = {}, users = {}, player_outfits = {}, player_outfit_codes = {}, player_worn_clothing = {} }
+    local tables = { playerskins = {}, users = {}, players = {}, player_outfits = {}, player_outfit_codes = {}, player_worn_clothing = {}, management_outfits = {} }
     local nextId = {}
 
     local function insert(name, row)
@@ -294,6 +304,22 @@ local function newDatabase(H)
     end
 
     local QUERIES = {
+        -- whole tables (migrations)
+        ["SELECT * FROM playerskins"] = function()
+            return select("playerskins", function() return true end)
+        end,
+        ["SELECT * FROM players"] = function()
+            return select("players", function() return true end)
+        end,
+        ["SELECT * FROM users"] = function()
+            return select("users", function() return true end)
+        end,
+        ["SELECT * FROM management_outfits WHERE type = ? AND job_name = ? AND gender = ?"] = function(p)
+            return select("management_outfits", function(r) return r.type == p[1] and r.job_name == p[2] and sameText(r.gender, p[3]) end)
+        end,
+        ["SELECT * FROM management_outfits WHERE id = ?"] = function(p)
+            return select("management_outfits", function(r) return r.id == p[1] end)
+        end,
         -- playerskins
         ["UPDATE playerskins SET active = 0 WHERE citizenid = ?"] = function(p)
             return update("playerskins", function(r) return r.citizenid == p[1] end, function(r) r.active = 0 end)
@@ -511,14 +537,21 @@ local function installFramework(H, name)
                 end,
                 RemoveMoney = function(_, src, moneyType, amount)
                     local p = player(src)
+                    if p and moneyType == "bank" then
+                        if p.bank < amount then
+                            return false
+                        end
+                        p.bank = p.bank - amount
+                        return true
+                    end
                     return p ~= nil and moneyType == "cash" and removeCash(p, amount)
                 end,
                 AddMoney = function(_, src, moneyType, amount)
                     local p = player(src)
-                    if not p or moneyType ~= "cash" then
+                    if not p or (moneyType ~= "cash" and moneyType ~= "bank") then
                         return false
                     end
-                    p.cash = p.cash + amount
+                    p[moneyType] = p[moneyType] + amount
                     return true
                 end,
                 CreateUseableItem = function(_, itemName, fn)
@@ -743,6 +776,11 @@ local function installInventory(H)
             end
             return list
         end,
+        -- Hooks other resources register (H.oxHooks: { event, fn, options })
+        registerHook = function(_, event, fn, options)
+            H.oxHooks[#H.oxHooks + 1] = { event = event, fn = fn, options = options }
+            return #H.oxHooks
+        end,
         GetItemCount = function(_, src, name)
             if name == "money" then
                 return H.players[src] and H.players[src].cash or 0
@@ -795,6 +833,7 @@ function Cfx.new(opts)
         hooks = {},
         convars = {},
         oxGroups = {},
+        oxHooks = {},
         http = nil,
         resourceList = {},
     }
@@ -1159,7 +1198,26 @@ function Cfx.new(opts)
     end
     env.GetNumResources = function() return #H.resourceList end
     env.GetResourceByFindIndex = function(i) return H.resourceList[i + 1] end
-    env.LoadResourceFile = function() return nil end
+    -- Files of this resource (H.resourceFiles[path] = text), e.g. thumbnails/manifest.json; set them in opts.before
+    H.resourceFiles = {}
+    env.LoadResourceFile = function(resource, path) return resource == RESOURCE_NAME and H.resourceFiles[path] or nil end
+    env.SaveResourceFile = function(resource, path, data)
+        assert(resource == RESOURCE_NAME, "SaveResourceFile of another resource")
+        H.resourceFiles[path] = data
+        return true
+    end
+    -- Resource KVP of the server (H.kvp, readable by specs)
+    H.kvp = {}
+    env.GetResourceKvpString = function(key) return H.kvp[key] end
+    env.SetResourceKvp = function(key, value) H.kvp[key] = value end
+    env.DeleteResourceKvp = function(key) H.kvp[key] = nil end
+    -- Player state bags: H.playerStates[src] = { key = value }
+    H.playerStates = {}
+    env.Player = function(src)
+        local key = tonumber(src)
+        H.playerStates[key] = H.playerStates[key] or {}
+        return { state = H.playerStates[key] }
+    end
     env.AddEventHandler = addHandler
     env.RegisterNetEvent = function(name, fn)
         H.netEvents[name] = true
@@ -1169,6 +1227,9 @@ function Cfx.new(opts)
     end
     env.RegisterServerEvent = env.RegisterNetEvent
     env.TriggerClientEvent = function(name, target, ...)
+        H.clientEvents[#H.clientEvents + 1] = { name = name, target = target, args = deepCopy(table.pack(...)) }
+    end
+    env.TriggerLatentClientEvent = function(name, target, _, ...)
         H.clientEvents[#H.clientEvents + 1] = { name = name, target = target, args = deepCopy(table.pack(...)) }
     end
     env.TriggerEvent = function(name, ...)
@@ -1201,6 +1262,7 @@ function Cfx.new(opts)
     env.GetPlayerPed = function(src) local p = playerOf(src) return p and p.ped or 0 end
     env.GetEntityCoords = function(ped) return H.peds[ped] and H.peds[ped].coords or vector3(0, 0, 0) end
     env.GetEntityModel = function(ped) return H.peds[ped] and joaat(H.peds[ped].model) or 0 end
+    env.GetEntityHeading = function(ped) return H.peds[ped] and H.peds[ped].heading or 0.0 end
     env.GetPlayerRoutingBucket = function(src) local p = playerOf(src) return p and p.bucket or 0 end
     env.SetPlayerRoutingBucket = function(src, bucket) playerOf(src).bucket = bucket end
     env.IsPlayerAceAllowed = function(src, ace) local p = playerOf(src) return p ~= nil and p.aces[ace] == true end
@@ -1293,7 +1355,7 @@ local FACE_FEATURES = {
 }
 local HEAD_OVERLAYS = {
     "blemishes", "beard", "eyebrows", "ageing", "makeUp", "blush", "complexion", "sunDamage", "lipstick",
-    "moleAndFreckles", "chestHair", "bodyBlemishes"
+    "moleAndFreckles", "chestHair", "bodyBlemishes", "addBodyBlemishes"
 }
 
 ---A complete appearance as the client sends it: every component (drawable 0 unless given), every prop off,

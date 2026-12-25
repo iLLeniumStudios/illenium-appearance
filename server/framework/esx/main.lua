@@ -106,6 +106,7 @@ end
 -- ESX drops the player object right after this event, so the per-character outfit cache is cleared here (logout and disconnect)
 AddEventHandler("esx:playerDropped", function(playerId)
     ResetOutfitCache(Framework.GetPlayerID(playerId))
+    EndTattooVisit(playerId)
 end)
 
 function Framework.GetAppearance(citizenID)

@@ -60,8 +60,14 @@ RegisterNUICallback("appearance_orbit_camera", function(data, cb)
     client.orbitCamera(tonumber(data.yaw) or 0.0, tonumber(data.height) or 0.0, tonumber(data.zoom) or 0.0, tonumber(data.pitch) or 0.0)
 end)
 
+RegisterNUICallback("appearance_set_view", function(data, cb)
+    cb(1)
+    client.setViewShift(type(data) == "table" and tonumber(data.shift) or 0.0)
+end)
+
 RegisterNUICallback("appearance_change_model", function(model, cb)
     client.forgetRemovedClothes()
+    client.clearFigures()
     local playerPed = client.setPlayerModel(model)
 
     SetEntityHeading(cache.ped, client.getHeading())
@@ -86,6 +92,10 @@ RegisterNUICallback("appearance_change_component", function(component, cb)
     -- Only UIs reporting autoArms show the linked arms change; others would save stale arms
     local linkedComponent = component.component_id == 11 and client.isUIFeatureActive("autoArms")
         and GetPedDrawableVariation(cache.ped, 11) ~= previousDrawable and client.applyAutoArms(cache.ped)
+    if component.component_id == 11 or component.component_id == 8 then
+        -- What the top lets show of the undershirt (Config.Layering); the NUI keeps the worn one
+        client.applyLayering(cache.ped)
+    end
     local settings = client.getComponentSettings(cache.ped, component.component_id)
     if linkedComponent then
         settings.linkedComponents = { linkedComponent }
@@ -160,16 +170,31 @@ end)
 
 RegisterNUICallback("appearance_save", function(appearance, cb)
     cb(1)
+    -- Closed meanwhile (death, logout, the server changed the look): there is nothing left to save
+    if not client.isPlayerCustomizing() then
+        return
+    end
+    local config = client.getConfig()
     client.refreshCollectionData(cache.ped, appearance)
     client.wearClothes(appearance, "head")
     client.wearClothes(appearance, "body")
     client.wearClothes(appearance, "bottom")
-    client.exitPlayerCustomization(appearance)
+    if client.isPlayerCustomizing() and client.getConfig() == config then
+        client.exitPlayerCustomization(appearance)
+    end
 end)
 
 RegisterNUICallback("appearance_exit", function(_, cb)
     cb(1)
-    client.exitPlayerCustomization()
+    -- A UI left open without a session (it failed to load, the session ended meanwhile) must never keep NUI focus
+    if not client.isPlayerCustomizing() then
+        SetNuiFocus(false, false)
+        SendNuiMessage(json.encode({ type = "appearance_hide", payload = {} }))
+        return
+    end
+    -- The player left: puts the look from before the editor opened back on the ped (the last saved appearance), also
+    -- when the UI never loaded the editor's data. In character creation this cancels the creation (outcome "cancelled")
+    client.exitPlayerCustomization(nil, client.EditorOutcome.cancelled)
     -- Closed without saving: the tattoos are reverted, so refund every tattoo paid during this visit
     if Config.ChargePerTattoo then
         TriggerServerEvent("illenium-appearance:server:cancelTattoos")
@@ -187,5 +212,5 @@ RegisterNUICallback("rotate_right", function(_, cb)
 end)
 
 RegisterNUICallback("get_theme_configuration", function(_, cb)
-    cb(Config.Theme)
+    cb({ currentTheme = Config.Theme.currentTheme, themes = Config.Theme.themes, scale = client.getInterfaceScale() })
 end)

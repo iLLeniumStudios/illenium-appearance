@@ -1,5 +1,7 @@
 local Blips = {}
 local client = client
+local ready = false -- the player's job and gang are known
+local claimedBy -- the resource that draws the stores on its own map
 
 local function ShowBlip(blipConfig, blip)
     if blip.job and blip.job ~= client.job.name then
@@ -15,26 +17,30 @@ local function ShowBlip(blipConfig, blip)
     return (blipConfig.Show and blip.showBlip == nil) or blip.showBlip
 end
 
-local function CreateBlip(blipConfig, coords)
+local function CreateBlip(shopType, coords)
+    local blipConfig = Config.Blips[shopType]
     local blip = AddBlipForCoord(coords.x, coords.y, coords.z)
     SetBlipSprite(blip, blipConfig.Sprite)
     SetBlipColour(blip, blipConfig.Color)
     SetBlipScale(blip, blipConfig.Scale)
     SetBlipAsShortRange(blip, true)
-    BeginTextCommandSetBlipName("STRING")
-    AddTextComponentString(blipConfig.Name)
+    -- A label per type: the game loses the name of many "STRING" blips made in one frame (citizenfx/fivem#3334)
+    local label = "illenium_appearance_blip_" .. shopType
+    AddTextEntry(label, blipConfig.Name)
+    BeginTextCommandSetBlipName(label)
     EndTextCommandSetBlipName(blip)
     return blip
 end
 
-local function SetupBlips()
-    for k, _ in pairs(Config.Stores) do
-        local blipConfig = Config.Blips[Config.Stores[k].type]
-        if ShowBlip(blipConfig, Config.Stores[k]) then
-            local blip = CreateBlip(blipConfig, Config.Stores[k].coords)
-            Blips[#Blips + 1] = blip
+local function GetVisibleStores()
+    local stores = {}
+    for _, store in pairs(Config.Stores) do
+        local blipConfig = Config.Blips[store.type]
+        if ShowBlip(blipConfig, store) then
+            stores[#stores + 1] = { type = store.type, name = blipConfig.Name, coords = vector3(store.coords.x, store.coords.y, store.coords.z) }
         end
     end
+    return stores
 end
 
 function ResetBlips()
@@ -46,8 +52,38 @@ function ResetBlips()
         RemoveBlip(Blips[i])
     end
     Blips = {}
-    SetupBlips()
+    ready = true
+
+    local stores = GetVisibleStores()
+    if claimedBy then
+        TriggerEvent("illenium-appearance:client:storeBlipsChanged", stores)
+        return
+    end
+    for i = 1, #stores do
+        Blips[i] = CreateBlip(stores[i].type, stores[i].coords)
+    end
 end
+
+-- A resource with a map of its own draws the stores until it stops: the blips here go, and it gets what they showed
+-- (again with the storeBlipsChanged event). nil with Config.ShowNearestShopOnly, which keeps its own blips.
+exports("claimStoreBlips", function()
+    if Config.ShowNearestShopOnly then
+        return nil
+    end
+    claimedBy = GetInvokingResource()
+    for i = 1, #Blips do
+        RemoveBlip(Blips[i])
+    end
+    Blips = {}
+    return ready and GetVisibleStores() or {}
+end)
+
+AddEventHandler("onClientResourceStop", function(resource)
+    if resource == claimedBy then
+        claimedBy = nil
+        ResetBlips()
+    end
+end)
 
 local function ShowNearestShopBlip()
     for k in pairs(Config.Blips) do
@@ -73,7 +109,7 @@ local function ShowNearestShopBlip()
             end
 
             if closestCoords then
-                Blips[shopType] = CreateBlip(blipConfig, closestCoords)
+                Blips[shopType] = CreateBlip(shopType, closestCoords)
             end
         end
         Wait(Config.NearestShopBlipUpdateDelay)

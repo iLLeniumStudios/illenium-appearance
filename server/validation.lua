@@ -26,7 +26,7 @@ local FACE_FEATURES = {
 }
 local HEAD_OVERLAYS = {
     "blemishes", "beard", "eyebrows", "ageing", "makeUp", "blush", "complexion", "sunDamage", "lipstick",
-    "moleAndFreckles", "chestHair", "bodyBlemishes"
+    "moleAndFreckles", "chestHair", "bodyBlemishes", "addBodyBlemishes"
 }
 local EMPTY = {}
 
@@ -405,12 +405,15 @@ end
 -- Stores a sanitized appearance of a trusted caller; runs in the character's save order. stored: the appearance stored
 -- before, nil to read it when Config.ClothingItems needs it.
 local function storeTrusted(src, citizenID, sanitized, stored)
+    if Framework.GetPlayerID(src) ~= citizenID then
+        return false, "no_character"
+    end
     local result, clothingPlan = sanitized, nil
     if ClothingItems.IsActive(sanitized.model) then
         result, clothingPlan = ClothingItems.Resolve(src, citizenID, stored or Framework.GetAppearance(citizenID), sanitized, "trusted")
         ClothingItems.Commit(src, clothingPlan, result)
     end
-    if not Framework.SaveAppearance(result, citizenID) then
+    if not ClothingItems.SaveLook(clothingPlan, result, citizenID) then
         if clothingPlan then
             ClothingItems.Rollback(src, clothingPlan)
         end
@@ -878,6 +881,44 @@ end
 
 -- Save rules
 
+local SLOT_LISTS = { component = { "components", "component_id", 0 }, prop = { "props", "prop_id", -1 } }
+
+-- Config.Blacklist / Config.Whitelist (and the store's own lists) hold for a changed client too: a changed piece or hair
+-- the editor hides from the player goes back to what `baseline` wears in that slot. ownership: Config.ClothingItems decides
+-- about the clothes instead (it gates what a shop sells). Changes `result`. May yield (Discord roles).
+local function refuseHidden(src, result, baseline, storeIndex, ownership)
+    local model = result.model
+    if not FREEMODE_MODELS[model] then
+        return
+    end
+    if type(baseline) ~= "table" or baseline.model ~= model then
+        baseline = EMPTY
+    end
+    for _, change in ipairs(ownership and EMPTY or Validation.GetChangedPieces({ components = baseline.components, props = baseline.props }, result)) do
+        local piece = ClothingItems.PieceFromSlot(model, change.kind, change.id, change.current)
+        if piece and piece.drawable >= 0 and not ClothingItems.IsPieceAllowed(src, piece, storeIndex) then
+            local listKey, idKey, none = table.unpack(SLOT_LISTS[change.kind])
+            local slots = {}
+            for _, slot in pairs(result[listKey]) do
+                slots[#slots + 1] = toInteger(slot[idKey]) == change.id
+                    and (change.previous or { [idKey] = change.id, drawable = none, texture = 0 }) or slot
+            end
+            result[listKey] = slots
+        end
+    end
+    local hair = result.hair
+    if type(hair) == "table" and not sameHair(hair, baseline.hair) and not ClothingItems.IsPieceAllowed(src,
+        { model = model, kind = "component", id = 2, drawable = toInteger(hair.style), texture = toInteger(hair.texture) or 0 }, storeIndex) then
+        result.hair = baseline.hair
+    end
+end
+
+-- What a new character starts from (Config.InitialPlayerClothes): never refused, whatever the lists say
+local function getInitialLook(model)
+    local initial = Config.InitialPlayerClothes[model == "mp_f_freemode_01" and "Female" or "Male"]
+    return { model = model, components = initial.Components, props = initial.Props, hair = initial.Hair }
+end
+
 -- Character creation (kind "creation") or an edit window ("edit"): the submitted look is kept whole, except the model
 -- (freemode, the stored model or a permitted Config.Peds ped; creation without NewCharacterSections.Ped: freemode only)
 -- and the tattoos (owned, paid this visit, or any Config.Tattoos entry when tattoos are free there).
@@ -895,7 +936,7 @@ end
 -- stored one, or one the character has its own saved look for (per-model skins on qb-core, Qbox and ox_core: outfits of
 -- another model). With Config.OutfitsIncludeHairAndMakeup, hair and Config.OutfitHeadOverlays may also take the values of
 -- one of the character's saved outfits. Everything else comes from the stored appearance.
-local function resolveClothingSave(citizenID, submitted, stored, outfits)
+local function resolveClothingSave(src, citizenID, submitted, stored, outfits)
     local baseline = stored
     if submitted.model ~= stored.model then
         baseline = Framework.GetAppearance(citizenID, submitted.model)
@@ -935,6 +976,7 @@ local function resolveClothingSave(citizenID, submitted, stored, outfits)
         result.components = components
     end
     result.props = submitted.props
+    refuseHidden(src, result, baseline, nil, ClothingItems.IsActive(model))
     return result
 end
 
@@ -952,8 +994,11 @@ function Validation.ResolveFreeSave(src, citizenID, appearance, context)
     local result
     if isNewCharacter(stored) or context.editWindow then
         result, err = resolveEditSave(src, submitted, stored, context.paidTattoos, isNewCharacter(stored) and "creation" or "edit")
+        if result and isNewCharacter(stored) then
+            refuseHidden(src, result, getInitialLook(result.model))
+        end
     else
-        result, err = resolveClothingSave(citizenID, submitted, stored, context.outfits)
+        result, err = resolveClothingSave(src, citizenID, submitted, stored, context.outfits)
     end
     if not result then
         return nil, err
@@ -1056,9 +1101,15 @@ function Validation.ResolvePurchase(src, appearance, shopType, stored, paidTatto
     local result, sections
     if isNewCharacter(stored) then
         result, err = resolveEditSave(src, submitted, stored, paidTattoos, "creation")
+        if result then
+            refuseHidden(src, result, getInitialLook(result.model), storeIndex)
+        end
         sections = ALL_SECTIONS
     else
         result, err = merge(src, submitted, stored, paidTattoos)
+        if result then
+            refuseHidden(src, result, stored, storeIndex, ClothingItems.IsActive(result.model))
+        end
         sections = SHOP_SECTIONS[shopType]
     end
     if not result then

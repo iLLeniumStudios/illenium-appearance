@@ -20,6 +20,23 @@ local SERVER_FEATURES = {
     starterOutfits = function() return Config.StarterOutfits.enabled end,
     randomOutfit = function() return Config.RandomOutfit.enabled end,
     faceImportExport = function() return Config.FaceImportExport end,
+    -- NUI API 2 (docs/nui-api.md)
+    cart = function() return true end,
+    paymentAccounts = function() return #(Config.ShopPayment.accounts or {}) > 1 end,
+    -- Off while no captured image is reachable (no media host answer, companion resource not started): numbers mode
+    thumbnailApi = function() return Config.Thumbnails.enabled and Config.Thumbnails.source == "capture" and client.hasCapturedThumbnails() end,
+    clothingNames = function() return true end,
+    drafts = function() return Config.CreatorDrafts.enabled end,
+    outfitManagement = function() return Config.OutfitsInEditor end,
+    outfitSharing = function() return Config.OutfitsInEditor and Config.OutfitSharing.enabled end,
+    issuedOutfits = function() return Config.OutfitsInEditor and Config.IssuedOutfits.enabled and client.hasItemInventory() end,
+    -- Fitting room: the view moves aside for the page, outfits on live figures (game/figures.lua), outfit and locker rooms
+    -- in the editor (client/outfitroom.lua)
+    viewShift = function() return true end,
+    outfitFigures = function() return Config.OutfitFigures.enabled end,
+    outfitRooms = function() return Config.OutfitsInEditor end,
+    -- Capture studio panel (client/studio.lua, docs/capture-studio.md)
+    studio = function() return Config.Thumbnails.studio.command ~= false end,
 }
 
 local variant

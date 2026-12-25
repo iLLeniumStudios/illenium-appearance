@@ -39,8 +39,12 @@ function client.getClothingItemsSettings(ped)
         if piece then
             piece.count = piece.count + entry.count
             piece.worn = piece.worn or entry.worn
+            -- Two of the same: the more worn one, so nobody is surprised by it
+            if entry.condition and (not piece.condition or entry.condition < piece.condition) then
+                piece.condition = entry.condition
+            end
         else
-            piece = { kind = entry.kind, id = id, drawable = drawable, texture = slot.texture, label = entry.label, count = entry.count, worn = entry.worn }
+            piece = { kind = entry.kind, id = id, drawable = drawable, texture = slot.texture, label = entry.label, count = entry.count, worn = entry.worn, condition = entry.condition }
             byKey[key] = piece
             owned[#owned + 1] = piece
         end
@@ -50,7 +54,7 @@ function client.getClothingItemsSettings(ped)
     local mode = config.clothingItemsMode or "wardrobe"
     local prices, free = {}, {}
     for kind, listKey in pairs(LIST_KEYS) do
-        for id, price in pairs(settings.prices[listKey] or {}) do
+        for id, price in pairs(Config.ClothingPrices.slots[listKey] or {}) do
             prices[#prices + 1] = { kind = kind, id = id, price = price }
         end
         for id, rule in pairs(freePieces[listKey] or {}) do
@@ -93,6 +97,7 @@ local function openWardrobe()
     config.components = true
     config.props = true
     config.clothingItemsMode = "wardrobe"
+    config.menu = "wardrobe"
     client.startPlayerCustomization(function(appearance)
         if appearance then
             TriggerServerEvent("illenium-appearance:server:saveAppearance", appearance)
@@ -130,16 +135,66 @@ RegisterNetEvent("illenium-appearance:client:clothingItemsMenu", function()
     end
     if worn == 0 then
         options[#options + 1] = { title = _L("clothingItems.menu.nothingWorn"), disabled = true }
+    elseif settings.outfitItem then
+        options[#options + 1] = {
+            title = _L("clothingItems.pack.title"),
+            description = _L("clothingItems.pack.description"),
+            icon = "box",
+            onSelect = function()
+                local input = lib.inputDialog(_L("clothingItems.pack.title"), {
+                    { type = "input", label = _L("clothingItems.pack.name"), required = true, max = 50 }
+                })
+                if input and input[1] then
+                    TriggerServerEvent("illenium-appearance:server:clothingItemsPack", input[1])
+                end
+            end
+        }
     end
     lib.registerContext({ id = "illenium_appearance_clothing_items_menu", title = _L("clothingItems.menu.title"), options = options })
     lib.showContext("illenium_appearance_clothing_items_menu")
 end)
+
+-- Put-on / take-off animations per slot (Config.ClothingItems.animations): { dict, clip, ms }
+local ANIMATIONS = {
+    component = {
+        [1] = { "mp_masks@standard_car@ds@", "put_on_mask", 800 },
+        [4] = { "re@construction", "out_of_breath", 1300 },
+        [5] = { "anim@heists@ornate_bank@grab_cash", "intro", 1600 },
+        [6] = { "random@domestic", "pickup_low", 1200 },
+        [7] = { "clothingtie", "try_tie_positive_a", 2100 },
+        [8] = { "clothingtie", "try_tie_negative_a", 1200 },
+        [9] = { "clothingtie", "try_tie_negative_a", 1200 },
+        [11] = { "clothingtie", "try_tie_negative_a", 1200 },
+    },
+    prop = {
+        [0] = { "mp_masks@standard_car@ds@", "put_on_mask", 600 },
+        [1] = { "clothingspecs", "take_off", 1400 },
+        [2] = { "mp_cp_stolen_tut", "b_think", 900 },
+        [6] = { "nmt_3_rcm-10", "cs_nigel_dual-10", 1200 },
+        [7] = { "nmt_3_rcm-10", "cs_nigel_dual-10", 1200 },
+    }
+}
+
+local function playChangeAnimation(kind, id)
+    local anim = settings.animations and ANIMATIONS[kind] and ANIMATIONS[kind][id]
+    if not anim or cache.vehicle or IsPedRagdoll(cache.ped) then
+        return
+    end
+    local ok = pcall(lib.requestAnimDict, anim[1], 1000)
+    if not ok then
+        return
+    end
+    TaskPlayAnim(cache.ped, anim[1], anim[2], 3.0, 3.0, anim[3], 51, 0, false, false, false)
+    RemoveAnimDict(anim[1])
+    Wait(anim[3])
+end
 
 -- The server stored a piece worn from an item (or taken off): put it on; a new top also switches the arms (Config.AutoArms)
 RegisterNetEvent("illenium-appearance:client:clothingItemsApply", function(kind, slot)
     if type(slot) ~= "table" then
         return
     end
+    playChangeAnimation(kind, kind == "component" and slot.component_id or slot.prop_id)
     if kind == "component" then
         client.setPedComponent(cache.ped, slot)
         local arms = slot.component_id == 11 and client.applyAutoArms(cache.ped)
