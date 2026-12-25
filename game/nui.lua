@@ -212,5 +212,5 @@ RegisterNUICallback("rotate_right", function(_, cb)
 end)
 
 RegisterNUICallback("get_theme_configuration", function(_, cb)
-    cb(Config.Theme)
+    cb({ currentTheme = Config.Theme.currentTheme, themes = Config.Theme.themes, scale = client.getInterfaceScale() })
 end)

@@ -170,7 +170,8 @@ The menu UI is chosen per server. `web/dist/index.html` is a loader that opens t
 
 - `Config.UI = "default"` in `shared/config.lua`, or the replicated convar `setr illenium-appearance:ui <variant>` in `server.cfg` (it takes priority over `Config.UI`). An unknown variant falls back to `default`.
 - Shipped variant: `default`, the illenium-appearance UI on Illume, the illenium design kit (MIT; fonts Barlow and JetBrains Mono under the SIL Open Font License 1.1, see `web/dist/default/licenses/`).
-- Its look follows the `illume` table of the active `Config.Theme` entry in `shared/theme.lua` (accent, light, radius, font scale, density, panel opacity, animations; see the comments there). With `light = "auto"` the panels follow the game clock: denser plates by day (07:00-19:59), lighter at night.
+- Its look follows the `illume` table of the active `Config.Theme` entry in `shared/theme.lua` (accent, light, radius, scale, font scale, density, panel opacity, animations; see the comments there). With `light = "auto"` the panels follow the game clock: denser plates by day (07:00-19:59), lighter at night.
+- `scale` (0.6-1.3, default 1) is the size of the whole menu, on top of the size of the screen. On a server with illenium-framework the menu follows its interface size instead: the player's own setting, else the server's `ui.scale`, also while it is open.
 - Optional features (orbit camera, random outfit, thumbnails, clothing items, ...) are used only when the config enables them and the running variant reports support for them; a variant that lacks one simply does not show it.
 - The UI sources and the NUI contract for custom variants are in [illenium-appearance-source](https://github.com/iLLeniumStudios/illenium-appearance-source) (`docs/nui-contract.md`). A custom variant goes in its own `web/dist/<name>/` folder.
 

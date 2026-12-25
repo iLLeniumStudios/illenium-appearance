@@ -45,6 +45,12 @@ type DisplayPayload = {
 
 `menu` is absent for editors other resources open with their own config.
 
+## Size of the interface (`appearance_scale`)
+
+`get_theme_configuration` answers `Config.Theme` plus `scale` (0.6-1.3): the size of the interface for this player. It is
+the active theme's `illume.scale`; on a server with illenium-framework the player's own setting there, else the server's
+`ui.scale`. The message `appearance_scale` (`{ scale: number }`) tells a change, also while a menu is open.
+
 ## Leaving (`appearance_exit`)
 
 `appearance_exit` is the player leaving without saving: the exit button, Escape, and the Leave action of the load

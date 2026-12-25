@@ -58,6 +58,7 @@ client_scripts {
   "game/figures.lua",
   "game/thumbnails.lua",
   "game/clothingnames.lua",
+  "game/scale.lua",
   "game/nui.lua",
   "game/ui.lua",
   "client/outfits.lua",

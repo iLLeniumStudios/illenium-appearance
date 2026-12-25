@@ -9,6 +9,7 @@ Config.Theme = {
                 accent = "#9d86ff",       -- neon accent, "#rrggbb": the one colour of focus, selection and the window key tab
                 light = "auto",           -- "day" (denser plates over bright scenes), "night", or "auto" (by the game clock)
                 radius = 4,               -- window corner radius in px, 0-8 (controls use smaller radii)
+                scale = 1,                -- size of the whole interface, 0.6-1.3; with illenium-framework its ui.scale counts instead
                 fontScale = 1,            -- every font size times this, 0.8-1.5
                 density = "comfortable",  -- "compact" | "comfortable" | "spacious"
                 panelOpacity = 0.7,       -- window face opacity at night, 0.5-1 (day adds 0.02)
