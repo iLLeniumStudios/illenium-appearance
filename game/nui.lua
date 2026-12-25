@@ -60,8 +60,14 @@ RegisterNUICallback("appearance_orbit_camera", function(data, cb)
     client.orbitCamera(tonumber(data.yaw) or 0.0, tonumber(data.height) or 0.0, tonumber(data.zoom) or 0.0, tonumber(data.pitch) or 0.0)
 end)
 
+RegisterNUICallback("appearance_set_view", function(data, cb)
+    cb(1)
+    client.setViewShift(type(data) == "table" and tonumber(data.shift) or 0.0)
+end)
+
 RegisterNUICallback("appearance_change_model", function(model, cb)
     client.forgetRemovedClothes()
+    client.clearFigures()
     local playerPed = client.setPlayerModel(model)
 
     SetEntityHeading(cache.ped, client.getHeading())

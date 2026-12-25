@@ -338,6 +338,7 @@ local function getManagementOutfitList(mType, jobName, gender, grade, showAll)
             managementOutfits[#managementOutfits + 1] = {
                 id = result[i].id,
                 name = result[i].name,
+                grade = tonumber(result[i].minrank) or 0,
                 model = result[i].model,
                 gender = result[i].gender,
                 components = json.decode(result[i].components),
@@ -576,6 +577,26 @@ lib.callback.register("illenium-appearance:server:getManagementOutfits", functio
 
     local showAll = manage == true and Framework.IsBoss(source, mType)
     return getManagementOutfitList(mType, job.name, gender, tonumber(job.grade.level), showAll)
+end)
+
+-- Outfits of the player's job / gang that need a higher grade: { { name, grade } }, never their clothes (locker rooms list them)
+lib.callback.register("illenium-appearance:server:getLockedOutfits", function(source, mType, gender)
+    if (mType ~= "Job" and mType ~= "Gang") or (gender ~= "Male" and gender ~= "Female") then
+        return {}
+    end
+    local group = getGroup(source, mType)
+    if not group then
+        return {}
+    end
+    local grade = tonumber(group.grade.level) or 0
+    local locked = {}
+    for _, outfit in ipairs(Database.ManagementOutfits.GetAllByJob(mType, group.name, gender:lower())) do
+        local needed = tonumber(outfit.minrank) or 0
+        if needed > grade then
+            locked[#locked + 1] = { name = outfit.name, grade = needed }
+        end
+    end
+    return locked
 end)
 
 -- Group outfits (exports getGroupOutfits / openGroupOutfits): the work outfits of a job or gang the player belongs to, which
@@ -835,21 +856,27 @@ lib.callback.register("illenium-appearance:server:purchaseAppearance", function(
 end)
 
 -- What saving `appearance` in this shop would cost, computed like purchaseAppearance without charging or storing
--- anything: { base, total, account, accounts, lines = { { kind, id, drawable, texture, label, price, status } } }.
+-- anything: { base, total, account, accounts, short, lines = { { kind, id, drawable, texture, label, price, status } } }.
+-- account: the one the player picked (nil: the default); short: it does not hold the total.
 -- Clothing shops list every changed piece (status "free", "owned", "buy", "missing", "blocked"); other shops only the base.
 -- nil when the request is invalid (no character, unknown shop, appearance refused).
-lib.callback.register("illenium-appearance:server:quotePurchase", function(source, appearance, shopType, storeIndex)
+lib.callback.register("illenium-appearance:server:quotePurchase", function(source, appearance, shopType, storeIndex, account)
     local citizenID = Framework.GetPlayerID(source)
-    if not citizenID or not SHOP_COST_KEYS[shopType] or type(appearance) ~= "table" then
+    account = getPaymentAccount(account)
+    if not citizenID or not SHOP_COST_KEYS[shopType] or not account or type(appearance) ~= "table" then
         return
     end
     storeIndex = getValidStoreIndex(source, storeIndex, shopType)
     return Validation.RunInOrder(citizenID, function()
         local stored = Framework.GetAppearance(citizenID)
-        local quote = { base = getMoneyForShop(shopType, storeIndex), lines = {}, account = getPaymentAccount(nil), accounts = Config.ShopPayment.accounts }
-        if Validation.IsNewCharacter(stored) or shopType ~= "clothing" then
-            quote.total = quote.base
+        local quote = { base = getMoneyForShop(shopType, storeIndex), lines = {}, account = account, accounts = Config.ShopPayment.accounts }
+        local function finish(total)
+            quote.total = total
+            quote.short = total > 0 and not Framework.HasMoney(source, account, total)
             return quote
+        end
+        if Validation.IsNewCharacter(stored) or shopType ~= "clothing" then
+            return finish(quote.base)
         end
         local merged, _, _, clothingPlan = Validation.ResolvePurchase(source, appearance, shopType, stored, nil, storeIndex)
         if not merged then
@@ -861,8 +888,7 @@ lib.callback.register("illenium-appearance:server:quotePurchase", function(sourc
         elseif isPricedPerPiece(shopType, stored, clothingPlan) then
             quote.lines, total = priceChangedPieces(stored, merged, storeIndex)
         end
-        quote.total = quote.base + total
-        return quote
+        return finish(quote.base + total)
     end)
 end)
 

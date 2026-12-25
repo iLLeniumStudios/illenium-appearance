@@ -227,6 +227,41 @@
     }
     exports("reprocessThumbnails", () => reprocess());
 
+    let measuring = false;
+
+    /**
+     * Main colours of garment images captured before they were measured (`appearancethumbs colours`): read from the images
+     * on disk a few at a time, so the server keeps running. Returns { images } at once and raises
+     * illenium-appearance:thumbnails:measured (measured, missing) when done; { error: "running" } while one runs.
+     */
+    exports("measureThumbnailColours", () => {
+        if (measuring) return { error: "running" };
+        const data = loadManifest();
+        const pieces = Manifest.uncoloured(data);
+        const total = pieces.length;
+        let measured = 0;
+        measuring = true;
+        const step = () => {
+            for (const { entry, shot } of pieces.splice(0, 5)) {
+                try {
+                    Manifest.setColour(entry, shot.texture, Image.mainColour(Image.decodePng(fs.readFileSync(path.join(ROOT, Manifest.file(shot))))));
+                    measured++;
+                } catch {
+                    // Published without a local copy, or damaged: no colour
+                }
+            }
+            if (pieces.length > 0) {
+                setTimeout(step, 0);
+                return;
+            }
+            measuring = false;
+            if (measured > 0) writeManifest(data.size);
+            emit("illenium-appearance:thumbnails:measured", measured, total - measured);
+        };
+        setTimeout(step, 0);
+        return { images: total };
+    });
+
     // A garment texture recorded without an image, re-marked by staff (server/thumbnails.lua review): "confirmed" = it
     // really shows nothing. Returns whether the piece was found.
     exports("markThumbnail", (gender, kind, id, drawable, texture, reason) => {
@@ -281,11 +316,11 @@
         }
     }
 
-    function store(session, shot, output, scale) {
+    function store(session, shot, output, scale, colour) {
         const file = path.join(ROOT, Manifest.file(shot));
         fs.mkdirSync(path.dirname(file), { recursive: true });
         fs.writeFileSync(file, output);
-        Manifest.record(loadManifest(), shot, scale);
+        Manifest.record(loadManifest(), shot, scale, colour);
         session.publishing?.push(session.publisher.publish(shot, output));
         session.seen.add(Upload.pieceKey(shot));
         session.written++;
@@ -353,7 +388,7 @@
                 return { status: 200, empty: reason };
             }
             if (result.status === "edge") return { status: 200, retry: "edge" };
-            store(session, shot, result.png, result.scale);
+            store(session, shot, result.png, result.scale, result.colour);
             return { status: 200 };
         }
         const output = Image.processShot(image, { key: settings.keyColor, size: settings.size, tolerance: 90, softness: 60 });

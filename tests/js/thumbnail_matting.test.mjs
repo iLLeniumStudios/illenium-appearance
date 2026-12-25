@@ -402,6 +402,17 @@ describe("manifest", () => {
         expect(manifest.items.male.component["11"]["204"]).toEqual({ t: [1], k: "garment", x: { 0: "empty" } });
     });
 
+    it("keeps the main colour with its image: gone with it, and asked for again only where it is missing", () => {
+        const manifest = Manifest.create();
+        const shot = { mode: "garment", gender: "male", kind: "component", id: 11, drawable: 5, texture: 0 };
+        Manifest.record(manifest, shot, 1, "24262c");
+        Manifest.record(manifest, { ...shot, texture: 1 });
+        Manifest.record(manifest, { ...shot, mode: "ped", id: 2 });
+        expect(Manifest.uncoloured(manifest).map(({ shot: { id, texture } }) => [id, texture])).toEqual([[11, 1]]);
+        Manifest.recordEmpty(manifest, shot, "empty");
+        expect(manifest.items.male.component["11"]["5"].m).toBeUndefined();
+    });
+
     it("starts over from a manifest of another version", () => {
         expect(Manifest.parse(JSON.stringify({ version: 1, items: { male: {} } })).items).toEqual({});
         expect(Manifest.parse("nope").version).toBe(2);

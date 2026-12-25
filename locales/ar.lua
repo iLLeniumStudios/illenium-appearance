@@ -270,6 +270,8 @@ Locales["ar"] = {
                 surgeon = "Plastic surgeon",
                 pedMenu = "Ped menu",
                 wardrobe = "Wardrobe",
+                outfits = "Outfits",
+                locker = "Locker room",
                 other = "Appearance"
             },
             shell = {
@@ -475,6 +477,15 @@ Locales["ar"] = {
                 male = "Male",
                 female = "Female",
                 noResults = "No model matches %s."
+            },
+            room = {
+                now = "You, now",
+                ownClothes = "Own clothes",
+                short = "Not enough money",
+                emptyWardrobe = "Nothing hangs here yet",
+                emptySlot = "Nothing here for this character",
+                showAll = "Show all",
+                share = "Share"
             }
         }
     },

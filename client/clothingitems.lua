@@ -39,8 +39,12 @@ function client.getClothingItemsSettings(ped)
         if piece then
             piece.count = piece.count + entry.count
             piece.worn = piece.worn or entry.worn
+            -- Two of the same: the more worn one, so nobody is surprised by it
+            if entry.condition and (not piece.condition or entry.condition < piece.condition) then
+                piece.condition = entry.condition
+            end
         else
-            piece = { kind = entry.kind, id = id, drawable = drawable, texture = slot.texture, label = entry.label, count = entry.count, worn = entry.worn }
+            piece = { kind = entry.kind, id = id, drawable = drawable, texture = slot.texture, label = entry.label, count = entry.count, worn = entry.worn, condition = entry.condition }
             byKey[key] = piece
             owned[#owned + 1] = piece
         end

@@ -35,6 +35,7 @@ function GetPlayerJobOutfits(job)
                 type = mType,
                 -- Config.IssuedOutfits: what "take as item" names
                 id = result[i].id,
+                grade = result[i].grade,
                 groupName = jobName,
                 groupType = job and "job" or "gang",
                 model = result[i].model,

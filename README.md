@@ -5,7 +5,7 @@ A replacement for clothing resources for various frameworks
 <div align='center'><h1><a href='https://docs.illenium.dev/free-resources/illenium-appearance/installation/'>Documentation</a></h3></div>
 <br>
 
-<img src="docs/images/shop-classic-dark.webp" alt="illenium-appearance: the clothing store, with per-piece prices and the bag" />
+<img src="docs/images/shop-classic-dark.webp" alt="illenium-appearance: the clothing store, with a price on every piece" />
 
 Discord: https://discord.illenium.dev
 
@@ -13,20 +13,20 @@ Discord: https://discord.illenium.dev
 
 ## Screenshots
 
-Clothing store with [clothing items](#clothing-items) (`Config.ClothingItems`): pieces you own show "Owned" and cost nothing, the bag tells what is in your inventory and what is new.
+Clothing store with pictures and [clothing items](#clothing-items): the body on the left with what you wear and what each change costs, your character in the middle, the clothes on the right. Pieces you own carry a hanger.
 
 <img src="docs/images/shop-items-bright.webp" alt="Clothing store with clothing items, by day" width="49%" /> <img src="docs/images/shop-items-dark.webp" alt="Clothing store with clothing items, at night" width="49%" />
 
-Classic paid store (clothing items off): every piece has its price on the tile, the bag totals them and you pick the account to pay with.
+The same store without pictures: your character is the preview, a tape measure runs through every number.
 
-<img src="docs/images/shop-classic-bright.webp" alt="Classic clothing store, by day" width="49%" /> <img src="docs/images/shop-classic-dark.webp" alt="Classic clothing store, at night" width="49%" />
+<img src="docs/images/shop-numbers-bright.webp" alt="Clothing store without pictures, by day" width="49%" /> <img src="docs/images/shop-numbers-dark.webp" alt="Clothing store without pictures, at night" width="49%" />
 
-Character creator, tattoo parlour and outfits (work outfits taken as items, share codes, handing an outfit to a nearby player):
+Wardrobe with owned clothes, barber, outfits on live figures and the locker room of a job:
 
-<img src="docs/images/creator-heritage-bright.webp" alt="Character creator, heritage" width="49%" /> <img src="docs/images/tattoos-dark.webp" alt="Tattoo parlour" width="49%" />
-<img src="docs/images/outfits-items-dark.webp" alt="Outfits with work outfits taken as items" width="49%" /> <img src="docs/images/outfit-code-dark.webp" alt="Sharing an outfit code" width="49%" />
+<img src="docs/images/wardrobe-dark.webp" alt="Wardrobe" width="49%" /> <img src="docs/images/barber-bright.webp" alt="Barber" width="49%" />
+<img src="docs/images/outfits-dark.webp" alt="Outfits on live figures" width="49%" /> <img src="docs/images/locker-dark.webp" alt="Locker room" width="49%" />
 
-Ultrawide (3440x1440): [docs/images/shop-classic-ultrawide.webp](docs/images/shop-classic-ultrawide.webp). The screens come from the UI's mock (illenium-appearance-source); in game the panels sit over your character.
+The screens come from the UI's mock (illenium-appearance-source); in game the panels sit over your character.
 
 ## Supported Frameworks
 
@@ -146,10 +146,23 @@ provides { "esx_skin", "skinchanger" }
 - Crash-safe character creation: the look being made is kept and put back after a crash or disconnect (`Config.CreatorDrafts`)
 - Gloves stay on when a top changes the arms (`Config.GloveArms`)
 - Editor extras (all opt-in, when the UI variant supports them):
-  - Outfits inside the clothing editor (`Config.OutfitsInEditor`): wear a saved or job / gang outfit, save the current look as a new outfit or overwrite one (same checks and `Config.MaxOutfits` as the outfit menu)
+  - Outfits inside the clothing editor (`Config.OutfitsInEditor`): wear a saved or job / gang outfit, save the current look as a new outfit or overwrite one (same checks and `Config.MaxOutfits` as the outfit menu). Outfit rooms and clothing rooms then open in the editor as well: every outfit is on the character as you move through them, the neighbouring ones on figures beside it (`Config.OutfitFigures`), uniforms sorted by grade. Outfit rooms keep the menu while you have outfits of another ped, or can pack outfits (`Config.OutfitBag`)
   - Starter outfits offered during character creation (`Config.StarterOutfits`): members of `adminGroup` add their current look or delete entries with `/starteroutfits`; import `sql/starter_outfits.sql`
   - "Random outfit" button: random legs, shoes, undershirt and top, a hat and glasses by chance, only in sections the menu edits, respecting blacklists, whitelists and the tracker (`Config.RandomOutfit`)
   - Face codes (`Config.FaceImportExport`): copy the face (heritage, features, overlays, hair, eyes) as text and paste it back, in character creation, the surgeon and the ped menu
+
+## The fitting room
+
+Clothing stores, barbers, tattoo parlours, surgeons, wardrobes and character creation are one room. Two switches in `shared/config.lua` decide what it looks like, in any combination:
+
+| | `Config.ClothingItems.enabled = false` | `Config.ClothingItems.enabled = true` |
+| --- | --- | --- |
+| **`Config.Thumbnails.enabled = false`** | Your character is the preview; a tape measure runs through the numbers | The same, with a wardrobe of numbered tags |
+| **`Config.Thumbnails.enabled = true`** | A wall of pictures with prices | Pictures, owned pieces marked, a wardrobe with your clothes on hangers |
+
+Both are off by default. Pictures need a set of images first (see [Clothing thumbnails](#clothing-thumbnails)), clothing items an item in your inventory (see [Clothing items](#clothing-items)). With pictures on, each player can still switch to numbers; the choice is remembered.
+
+Keys (shown on the page): Q / E body part, arrows piece (Shift: ten at once), Z / X colour, digits a number, / search, F favourite, V only favourites, Backspace put back or take off, Shift + Backspace put everything back, Space wear or apply, Enter pay or save, Esc leave. Camera: W / S closer look, A / D turn, T turn around, [ / ] side view, P pose, L light, or drag and scroll the empty screen. With `Config.EditorController` a controller does the same: d-pad, LB / RB body part, LT / RT colour, A wear, X favourite, Y turn around, Start pay, B leave, right stick camera.
 
 ## UI variants
 

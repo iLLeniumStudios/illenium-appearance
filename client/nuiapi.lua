@@ -63,7 +63,7 @@ local function getPagePrices(ped, kind, id, from, to)
     return list
 end
 
--- { kind, id, from?, to? } -> { entries = { { drawable, url, textures, mode } }, count, prices? = { { drawable, price } } }: images
+-- { kind, id, from?, to? } -> { entries = { { drawable, url, textures, mode, colours? } }, count, prices? = { { drawable, price } } }: images
 -- of a range of drawables of the current ped (lazy loading: ask for the visible range; drawables without an image are left
 -- out, and without feature thumbnailApi there are none) and, in clothing stores priced per piece, every drawable's price.
 -- mode "garment": the piece alone; "ped": hair and overlays on the head
@@ -83,7 +83,7 @@ RegisterNUICallback("appearance_get_thumbnails", function(data, cb)
         for drawable = from, to do
             local url, entry = client.getThumbnailUrl(ped, kind, id, drawable, 0)
             if url then
-                entries[#entries + 1] = { drawable = drawable, url = url, textures = entry.textures, mode = entry.mode }
+                entries[#entries + 1] = { drawable = drawable, url = url, textures = entry.textures, mode = entry.mode, colours = entry.colours }
             end
         end
     end
@@ -162,7 +162,7 @@ function client.takePaymentAccount()
     return account
 end
 
--- -> Quote { base, total, account, accounts, lines = { { kind, id, drawable, texture, label, price, status } } } for the
+-- -> Quote { base, total, account, accounts, short, lines = { { kind, id, drawable, texture, label, price, status } } } for the
 -- look on the ped now, priced by the server exactly as saving would; {} outside a shop
 RegisterNUICallback("appearance_get_cart", function(_, cb)
     local config = client.getConfig()
@@ -170,13 +170,10 @@ RegisterNUICallback("appearance_get_cart", function(_, cb)
         cb({})
         return
     end
-    local ok, quote = pcall(lib.callback.await, "illenium-appearance:server:quotePurchase", false, client.getPedAppearance(cache.ped), config.shopType, config.storeIndex)
+    local ok, quote = pcall(lib.callback.await, "illenium-appearance:server:quotePurchase", false, client.getPedAppearance(cache.ped), config.shopType, config.storeIndex, paymentAccount)
     if not ok or type(quote) ~= "table" then
         cb({})
         return
-    end
-    if paymentAccount then
-        quote.account = paymentAccount
     end
     cb(quote)
 end)

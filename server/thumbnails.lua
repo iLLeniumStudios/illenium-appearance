@@ -350,6 +350,12 @@ local function startCommand(source, args)
         end
         return
     end
+    -- Server console only: main colours of images captured before they were measured
+    if args.scope == "colours" and source <= 0 then
+        local result = exports[RESOURCE]:measureThumbnailColours()
+        print(("[illenium-appearance] %s"):format(result.error and "The colours are being measured already." or ("Measuring the main colour of %d images…"):format(result.images)))
+        return
+    end
     if source <= 0 then
         print("^3[illenium-appearance] The capture studio runs in game: it photographs the clothes on your client.^0")
         return
@@ -776,13 +782,26 @@ RegisterNetEvent("illenium-appearance:server:thumbnailUrls", function()
     TriggerLatentClientEvent("illenium-appearance:client:thumbnailUrls", src, URLS_BYTES_PER_SECOND, urls, urls and LoadResourceFile(RESOURCE, Thumbnails.MANIFEST_FILE) or nil)
 end)
 
+local function sendUrlsToAll()
+    local urls = getPackedUrls()
+    TriggerLatentClientEvent("illenium-appearance:client:thumbnailUrls", -1, URLS_BYTES_PER_SECOND, urls, urls and LoadResourceFile(RESOURCE, Thumbnails.MANIFEST_FILE) or nil)
+end
+
+-- `appearancethumbs colours` finished (server/thumbnails/capture.js)
+AddEventHandler("illenium-appearance:thumbnails:measured", function(measured, missing)
+    print(("[illenium-appearance] Measured %d images%s.%s"):format(measured, missing > 0 and (" (%d are not on disk)"):format(missing) or "",
+        publishTarget and "" or (" Run \"%s companion\" to pass the colours on to players."):format(tostring(capture.command))))
+    if publishTarget and measured > 0 then
+        sendUrlsToAll()
+    end
+end)
+
 -- A publish batch finished (server/thumbnails/capture.js): the new URLs go to every player once, the staff member who
 -- started it is told the outcome
 AddEventHandler("illenium-appearance:thumbnails:published", function(src, summary)
     packedUrls = nil
     if publishTarget and summary.published > 0 then
-        local urls = getPackedUrls()
-        TriggerLatentClientEvent("illenium-appearance:client:thumbnailUrls", -1, URLS_BYTES_PER_SECOND, urls, urls and LoadResourceFile(RESOURCE, Thumbnails.MANIFEST_FILE) or nil)
+        sendUrlsToAll()
     end
     if src > 0 and GetPlayerName(src) then
         lib.notify(src, {

@@ -666,6 +666,13 @@ local pendingCamera
 local cameraSession = 0
 -- Free mouse orbit on top of the current preset; every preset change resets it
 local orbit
+-- Where the active camera stands and looks before the view shift
+local cameraPosition, cameraPoint
+-- NUI feature viewShift: the ped's place on the screen, as a share of its width right of the centre, so the page can use the
+-- free side. viewShift is what the page asked for, shownShift what the camera shows (eased)
+local viewShift, shownShift = 0.0, 0.0
+local MAX_VIEW_SHIFT = 0.4
+local FIELD_OF_VIEW = 49.0
 -- Cameras of a closed session that still render the ease back to the gameplay camera
 local retiringCameras
 
@@ -683,10 +690,33 @@ local function flushRetiringCameras()
     end
 end
 
-local function interpolateCamera(camCoords, camPoint)
-    local tmpCamera = CreateCameraWithParams("DEFAULT_SCRIPTED_CAMERA", camCoords.x, camCoords.y, camCoords.z, 0.0, 0.0, 0.0, 49.0, false, 0)
+-- Position and look-at point move sideways together: the ped slides on the screen without being seen from another angle
+local function placeCamera(camera, position, point)
+    local x, y, px, py = position.x, position.y, point.x, point.y
+    local dx, dy = px - x, py - y
+    local horizontal = math.sqrt(dx * dx + dy * dy)
+    if shownShift ~= 0 and horizontal > 0.01 then
+        local dz = point.z - position.z
+        local screenWidth = 2 * math.sqrt(horizontal * horizontal + dz * dz) * math.tan(math.rad(FIELD_OF_VIEW / 2)) * GetAspectRatio(false)
+        local aside = -shownShift * screenWidth / horizontal
+        local ox, oy = dy * aside, -dx * aside
+        x, y, px, py = x + ox, y + oy, px + ox, py + oy
+    end
+    SetCamCoord(camera, x, y, position.z)
+    PointCamAtCoord(camera, px, py, point.z)
+end
 
-    PointCamAtCoord(tmpCamera, camPoint.x, camPoint.y, camPoint.z)
+local function createCamera(position, point)
+    local camera = CreateCameraWithParams("DEFAULT_SCRIPTED_CAMERA", position.x, position.y, position.z, 0.0, 0.0, 0.0, FIELD_OF_VIEW, false, 0)
+    cameraPosition, cameraPoint = position, point
+    -- The transition to this camera covers the shift too
+    shownShift = viewShift
+    placeCamera(camera, position, point)
+    return camera
+end
+
+local function interpolateCamera(camCoords, camPoint)
+    local tmpCamera = createCamera(camCoords, camPoint)
     SetCamActiveWithInterp(tmpCamera, cameraHandle, 1000, 1, 1)
 
     isCameraInterpolating = true
@@ -762,9 +792,7 @@ local function setCamera(key)
     else
         local camCoords = GetOffsetFromEntityInWorldCoords(cache.ped, coords.x, coords.y, coords.z)
         local camPoint = GetOffsetFromEntityInWorldCoords(cache.ped, point.x, point.y, point.z)
-        cameraHandle = CreateCameraWithParams("DEFAULT_SCRIPTED_CAMERA", camCoords.x, camCoords.y, camCoords.z, 0.0, 0.0, 0.0, 49.0, false, 0)
-
-        PointCamAtCoord(cameraHandle, camPoint.x, camPoint.y, camPoint.z)
+        cameraHandle = createCamera(camCoords, camPoint)
         SetCamActive(cameraHandle, true)
     end
 end
@@ -802,7 +830,7 @@ local ORBIT_MIN_ELEVATION, ORBIT_MAX_ELEVATION = math.rad(-35.0), math.rad(65.0)
 local function createOrbit()
     local _, point = table.unpack(constants.CAMERAS[currentCamera])
     local pivot = GetOffsetFromEntityInWorldCoords(cache.ped, point.x, point.y, point.z)
-    local camCoords = GetCamCoord(cameraHandle)
+    local camCoords = cameraPosition
     local dx, dy, dz = camCoords.x - pivot.x, camCoords.y - pivot.y, camCoords.z - pivot.z
     local horizontal = math.sqrt(dx * dx + dy * dy)
     local distance = math.sqrt(horizontal * horizontal + dz * dz)
@@ -828,13 +856,35 @@ local function applyOrbit(state)
     local horizontal = state.distance * math.cos(state.elevation)
     local pivotZ = state.pivot.z + state.height
 
-    SetCamCoord(
-        cameraHandle,
+    cameraPosition = vector3(
         state.pivot.x + math.cos(state.angle) * horizontal,
         state.pivot.y + math.sin(state.angle) * horizontal,
         pivotZ + state.distance * math.sin(state.elevation)
     )
-    PointCamAtCoord(cameraHandle, state.pivot.x, state.pivot.y, pivotZ)
+    cameraPoint = vector3(state.pivot.x, state.pivot.y, pivotZ)
+    placeCamera(cameraHandle, cameraPosition, cameraPoint)
+end
+
+local shiftingSession -- the camera session whose shift is being eased
+
+-- shift: the ped's place on the screen, a share of its width right (negative: left) of the centre
+function client.setViewShift(shift)
+    viewShift = math.min(math.max(shift, -MAX_VIEW_SHIFT), MAX_VIEW_SHIFT)
+    if not cameraHandle or shiftingSession == cameraSession then return end
+    local session = cameraSession
+    shiftingSession = session
+    CreateThread(function()
+        while session == cameraSession and shownShift ~= viewShift do
+            -- A running transition ends at its own shift; the rest is eased after it
+            if not isCameraInterpolating then
+                local rest = viewShift - shownShift
+                shownShift = math.abs(rest) < 0.0005 and viewShift or shownShift + rest * math.min(GetFrameTime() * 10.0, 1.0)
+                placeCamera(cameraHandle, cameraPosition, cameraPoint)
+            end
+            Wait(0)
+        end
+        if shiftingSession == session then shiftingSession = nil end
+    end)
 end
 
 -- yaw: degrees around the ped, height: metres to raise the view, zoom: wheel steps (positive = further away),
@@ -1103,6 +1153,7 @@ function client.startPlayerCustomization(cb, conf)
     isCameraInterpolating = false
     queuedCamera = nil
     removedClothes = {}
+    viewShift, shownShift = 0.0, 0.0
     cameraSession = cameraSession + 1
     -- The previous session may still be easing out
     flushRetiringCameras()

@@ -7,6 +7,16 @@ All notable changes to illenium-appearance are documented here. The format follo
 
 ### Changed
 
+- The clothing store, barber, tattoo parlour, surgeon, wardrobe and character creator are one fitting room: the body on
+  the left with what is worn and what each change costs, the character free in the middle, the choice on the right. With
+  pictures a wall of them, without a tape measure of numbers under the character; with clothing items the wardrobe hangs
+  your own clothes. `Config.Thumbnails.enabled` and `Config.ClothingItems.enabled` work in any combination (README "The
+  fitting room"). The bag and the separate section tabs are gone.
+- Keys: Q / E change the body part, W / S the camera view (was 1-4: digits now type a piece number), Space wears or
+  applies, Enter pays or saves at once. Only character creation still asks before saving; leaving asks when something
+  changed.
+- With `Config.OutfitsInEditor` outfit rooms and clothing rooms open in the fitting room instead of a menu: outfits on the
+  character and on figures beside it, uniforms by grade with the ones above yours named but locked.
 - No clothing images ship with the resource: `thumbnails/**/*` left `files`, so players no longer download the captured
   set (over 100 MB) on join. `thumbnails/` stays the capture studio's server-side folder. Images reach players from a
   media host (`Config.Thumbnails.publish`) or the new opt-in `illenium-appearance-thumbnails` resource, written by
@@ -21,11 +31,15 @@ All notable changes to illenium-appearance are documented here. The format follo
 
 ### Added
 
+- `Config.OutfitFigures`: how many figures show the neighbouring outfits, or none.
+- `Config.EditorController`: the whole menu with a controller.
+- The page says beforehand when the picked account cannot pay the total, and shows the condition of owned pieces.
+- Colour dots and a colour filter for pictures. New captures measure the colours; for images you already have run
+  `appearancethumbs colours` in the server console (then `appearancethumbs companion` when you use the companion resource).
 - Server export `clothingItemsEnabled()`: whether clothing items are on, so inventories can show clothing slots.
-- Numbers mode for clothing and hair lists: a piece stepper (previous / type the exact number and press Enter / next)
-  with a colour stepper beside it, over a dense list of number chips (six a row) that keeps the price, wearing, owned and
-  favourite marks, the filters and keyboard navigation. It is the default when the server has no images (thumbnails
-  off); a grid / numbers switch is always there and each player's choice is remembered.
+- Numbers instead of pictures for clothing and hair: a tape measure to drag, step through or type a number for, with
+  price, name, owned and favourite marks and the same filters. It is the default when the server has no images
+  (thumbnails off); with images each player can switch and the choice is remembered.
 - Game clothing names: base-game and DLC pieces show their shop name ("Black Smooth Fitted") on tiles, in numbers mode
   and in the selected piece, and the search finds them by name; add-on pieces keep their number. Names are read from the
   game's shop data per visible range and cached per model and slot (NUI API 2 `appearance_get_clothing_names`, feature

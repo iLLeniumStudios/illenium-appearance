@@ -1,11 +1,11 @@
 // thumbnails/manifest.json of the capture studio (README "Clothing thumbnails"; read by shared/thumbnails.lua):
 //   { version: 2, format: "png", size, updated,
-//     items: { [gender]: { [kind]: { "<id>": { "<drawable>": { t: [textures], k: "garment" | "ped", c?, l?, s?, x? } } } } } }
+//     items: { [gender]: { [kind]: { "<id>": { "<drawable>": { t: [textures], k: "garment" | "ped", c?, l?, s?, m?, x? } } } } } }
 // kind "component" / "prop" (clothing; hair is component 2) or "overlay" (head overlay index, drawable = style).
 // k "garment": the piece alone (difference matte), for item icons and shop tiles; "ped": on the head (hair, beards,
 // makeup), for barber and creator grids. c / l: the addon collection and the index inside it. s: the image's scale
 // against the slot's standard: below 1 when the piece needed a bigger canvas (long coats), above 1 when a tiny piece
-// was enlarged (badges, pins); absent = 1. x: textures captured
+// was enlarged (badges, pins); absent = 1. m: main colour of garment images, { "<texture>": "rrggbb" }. x: textures captured
 // without an image, { "<texture>": "empty" (the drawable shows nothing) | "not_loaded" (it never streamed in) }.
 // Pure (no FiveM globals): tests/js loads it with Bun. Exposed as globalThis.IlleniumThumbnailManifest.
 "use strict";
@@ -103,8 +103,20 @@
         }
     }
 
-    /** Records an image written for `shot`; `scale` (garments): below 1 for a bigger canvas, above 1 when enlarged */
-    function record(manifest, shot, scale = 1) {
+    function setColour(entry, texture, colour) {
+        if (colour) {
+            (entry.m ??= {})[String(texture)] = colour;
+        } else if (entry.m) {
+            delete entry.m[String(texture)];
+            if (Object.keys(entry.m).length === 0) delete entry.m;
+        }
+    }
+
+    /**
+     * Records an image written for `shot`; `scale` (garments): below 1 for a bigger canvas, above 1 when enlarged;
+     * `colour` (garments): image.js mainColour
+     */
+    function record(manifest, shot, scale = 1, colour = null) {
         const entry = entryOf(manifest, shot);
         if (!entry.t.includes(shot.texture)) {
             entry.t.push(shot.texture);
@@ -120,6 +132,7 @@
         } else {
             delete entry.s;
         }
+        setColour(entry, shot.texture, colour);
         setCollection(entry, shot);
         return manifest;
     }
@@ -131,9 +144,28 @@
         (entry.x ??= {})[String(shot.texture)] = reason;
         entry.k = shot.mode;
         if (entry.t.length === 0) delete entry.s;
+        setColour(entry, shot.texture, null);
         setCollection(entry, shot);
         return manifest;
     }
 
-    globalThis.IlleniumThumbnailManifest = { VERSION, create, parse, validShot, file, record, recordEmpty, isNothing, nothingShots };
+    /** The garment images without a measured main colour (captured by an earlier version): [{ entry, shot }] */
+    function uncoloured(manifest) {
+        const found = [];
+        for (const [gender, byKind] of Object.entries(manifest.items ?? {})) {
+            for (const [kind, byId] of Object.entries(byKind ?? {})) {
+                for (const [id, byDrawable] of Object.entries(byId ?? {})) {
+                    for (const [drawable, entry] of Object.entries(byDrawable ?? {})) {
+                        if (entry.k !== "garment") continue;
+                        for (const texture of entry.t ?? []) {
+                            if (!entry.m?.[String(texture)]) found.push({ entry, shot: { gender, kind, id: Number(id), drawable: Number(drawable), texture } });
+                        }
+                    }
+                }
+            }
+        }
+        return found;
+    }
+
+    globalThis.IlleniumThumbnailManifest = { VERSION, create, parse, validShot, file, record, recordEmpty, setColour, uncoloured, isNothing, nothingShots };
 })();

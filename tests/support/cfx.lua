@@ -314,6 +314,9 @@ local function newDatabase(H)
         ["SELECT * FROM users"] = function()
             return select("users", function() return true end)
         end,
+        ["SELECT * FROM management_outfits WHERE type = ? AND job_name = ? AND gender = ?"] = function(p)
+            return select("management_outfits", function(r) return r.type == p[1] and r.job_name == p[2] and sameText(r.gender, p[3]) end)
+        end,
         ["SELECT * FROM management_outfits WHERE id = ?"] = function(p)
             return select("management_outfits", function(r) return r.id == p[1] end)
         end,

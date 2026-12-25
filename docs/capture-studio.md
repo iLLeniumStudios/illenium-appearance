@@ -241,9 +241,11 @@ the client's latent event buffer and kicked the admin. Frames therefore go over 
 
 ## Manifest (version 2)
 
-`thumbnails/manifest.json`: `items[gender][kind][id][drawable] = { t = textures, k = "garment" | "ped", c, l, s, x }`,
+`thumbnails/manifest.json`: `items[gender][kind][id][drawable] = { t = textures, k = "garment" | "ped", c, l, s, m, x }`,
 kinds `component`, `prop`, `overlay` (id = overlay index, drawable = style). `s`: the image's scale against its slot's
-standard (absent = 1; below 1: a bigger canvas, long coats; above 1: enlarged, tiny pieces); `x`: textures without an
+standard (absent = 1; below 1: a bigger canvas, long coats; above 1: enlarged, tiny pieces); `m`: the main colour of each garment
+image, `{ "<texture>": "rrggbb" }` (the menu's colour dots and filter; `appearancethumbs colours` measures images captured
+before); `x`: textures without an
 image, `{ "<texture>": "empty" | "not_loaded" | "confirmed" }` (confirmed: staff checked it shows nothing). Version 1
 manifests (on-ped chroma shots) are ignored: run `/appearancethumbs all` once.
 

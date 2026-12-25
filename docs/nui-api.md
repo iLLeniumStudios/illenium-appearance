@@ -27,13 +27,16 @@ which stays valid. Lua side: `client/nuiapi.lua`; payload additions in `game/cus
 | `outfitManagement` | `Config.OutfitsInEditor` | `appearance_outfit_code`, `appearance_import_outfit_code`, `appearance_rename_outfit`, `appearance_delete_outfit` |
 | `outfitSharing` | `Config.OutfitsInEditor` and `Config.OutfitSharing.enabled` | `appearance_get_nearby_players`, `appearance_share_outfit` |
 | `issuedOutfits` | `Config.OutfitsInEditor`, `Config.IssuedOutfits.enabled`, an inventory with item metadata | `appearance_issue_outfit` |
+| `viewShift` | always | `appearance_set_view` |
+| `outfitFigures` | `Config.OutfitFigures.enabled` | `appearance_show_figures` |
+| `outfitRooms` | `Config.OutfitsInEditor` | menus `outfits` and `locker`, `appearance_wear_outfit` |
 
 ## `appearance_display` additions
 
 ```ts
 type DisplayPayload = {
   api?: 2;
-  menu?: 'creation' | 'clothing' | 'barber' | 'tattoo' | 'surgeon' | 'pedMenu' | 'wardrobe' | string; // which editor
+  menu?: 'creation' | 'clothing' | 'barber' | 'tattoo' | 'surgeon' | 'pedMenu' | 'wardrobe' | 'outfits' | 'locker' | string; // which editor
   draft?: { savedAt: number }; // unix seconds; a draft of this editor was put back on the ped (feature drafts)
   light?: 'day' | 'night';     // game hour at open (07:00-19:59 is day): what an Illume theme with light "auto" uses
   // 6.x: asynchronous, camera, features
@@ -60,6 +63,7 @@ type Quote = {
   total: number;                // what saving charges now: base + every line's price
   account: string;              // the account the save charges ("cash", "bank", ...)
   accounts: string[];           // accounts the server offers (Config.ShopPayment.accounts)
+  short?: boolean;              // the account does not hold the total
   lines: CartLine[];            // clothing shops: one per changed slot; other shops: []
 };
 type CartLine = {
@@ -91,10 +95,11 @@ collection, so images stay right when addon packs shift drawable numbers (unlike
 ```ts
 // Lazy loading: ask for the range the list shows, at most 200 drawables per call
 // appearance_get_thumbnails: { kind, id, from?: number, to?: number }
-//   -> { entries: { drawable: number, url: string, textures: number[] }[], count: number,
+//   -> { entries: { drawable: number, url: string, textures: number[], colours?: Record<string, string> }[], count: number,
 //        prices?: { drawable: number, price: number }[] }
 // count = drawables of the slot on this ped; drawables without an image are left out of entries
 // textures = textures with their own image (others show texture 0's)
+// colours = main colour per texture ("#rrggbb"), where the capture measured one
 // prices = every drawable of the range priced as a new piece in texture 0, by the server with the quote's rules (store,
 //   Config.ClothingPrices, runtime overrides; free pieces 0). Only in clothing stores that price per piece (clothing items
 //   or Config.ClothingPrices.perPiece) and with feature `cart`; the call answers prices without `thumbnailApi` too
@@ -150,13 +155,14 @@ work outfits `'job'` / `'gang'`.
 
 After rename, delete or import, call `appearance_get_outfits` again. Saving and wearing outfits stay as in 6.x.
 
-## What the UI pass needs to build
+## Fitting room (`viewShift`, `outfitFigures`, `outfitRooms`)
 
-1. A cart panel in clothing shops from `appearance_get_cart` (lines with status badges, base, total) and an account
-   picker when `paymentAccounts` is on; the save confirmation shows `total`.
-2. A thumbnail grid per slot with lazy ranges (`appearance_get_thumbnails`), the preload on open, texture images from
-   `appearance_get_thumbnail`, number fallback.
-3. The draft notice with "discard" in character creation.
-4. Outfit management in the outfits panel: share code (copy), import by code, rename, delete, hand to a nearby player
-   (player picker), "take as item" on work outfits.
-5. Nothing visual is decided here: the components come from the framework design system once the owner picks it.
+```ts
+// appearance_set_view: { shift: number } -> 1       the ped's place: a share of the screen width right of the centre
+// appearance_show_figures: { figures: { place, id? | look? }[] } -> { figures: { place, x, y }[] }   stand-ins beside the ped
+// appearance_wear_outfit: { id } -> boolean         menus 'outfits' and 'locker': close the editor and wear it
+// message appearance_key: { key }                   a controller button, as the key that does the same
+```
+
+Outfits in menu `locker` carry `group`, `grade`, `gradeLabel` and `locked`; the character's own clothes come first
+(`source: 'own'`). Wearing goes through the same client events as the outfit menu, so the server checks it as before.

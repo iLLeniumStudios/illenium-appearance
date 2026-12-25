@@ -157,6 +157,20 @@ describe("quotePurchase", function()
         assert.are.equal(1000 - quote.total, H.cash(1))
     end)
 
+    it("says when the picked account cannot pay, as the purchase would find", function()
+        local H = new(function(Config)
+            Config.ShopPayment.accounts = { "cash", "bank" }
+            Config.ClothingPrices.perPiece = true
+            Config.ClothingPrices.slots.components[11] = 600
+        end)
+        local appearance = look(H, { { "component", 11, 20 } })
+        local cash = H.callback(QUOTE, 1, appearance, "clothing", H.store)
+        assert.are.same({ "cash", 700, false }, { cash.account, cash.total, cash.short })
+        local bank = H.callback(QUOTE, 1, appearance, "clothing", H.store, "bank") -- holds 500
+        assert.are.same({ "bank", 700, true }, { bank.account, bank.total, bank.short })
+        assert.is_nil((H.callback(QUOTE, 1, appearance, "clothing", H.store, "savings")))
+    end)
+
     it("answers only the base for other shops and nothing for unknown shops", function()
         local H = new()
         local quote = H.callback(QUOTE, 1, H.getAppearance("CID1"), "barber", nil)

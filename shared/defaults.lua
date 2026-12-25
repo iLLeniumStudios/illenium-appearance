@@ -11,6 +11,7 @@ local defaults = {
     FaceImportExport = false,
     CameraLight = false,
     CameraPoses = false,
+    EditorController = true,
     CameraTurnPed = false,
     CameraEaseDuration = 0,
     Thumbnails = {
@@ -32,6 +33,7 @@ local defaults = {
     CreatorDrafts = { enabled = true, menus = { creation = true, clothing = false, barber = false, surgeon = false, tattoo = false }, interval = 5, maxAge = 86400 },
     MaxOutfits = 100,
     OutfitsInEditor = false,
+    OutfitFigures = { enabled = true, count = 4 },
     StarterOutfits = { enabled = false, command = "starteroutfits", adminGroup = "group.admin" },
     OutfitsIncludeHairAndMakeup = false,
     OutfitHeadOverlays = { "beard", "eyebrows", "chestHair", "makeUp", "blush", "lipstick" },

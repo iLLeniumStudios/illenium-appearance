@@ -654,7 +654,7 @@
      *   minExtent: a piece spanning less than this share of the canvas is enlarged to it (scale above 1);
      *   minArea: at or below this share of the standard canvas the piece counts as empty;
      *   allowEdge: keep a piece that touches the frame's border (else answer "edge": shoot it from farther away).
-     * @returns {{ status: "ok", png: Buffer, scale: number, edge: boolean } | { status: "empty", area: number } | { status: "edge" }}
+     * @returns {{ status: "ok", png: Buffer, colour: string | null, scale: number, edge: boolean } | { status: "empty", area: number } | { status: "edge" }}
      *   scale: the image's scale against the slot's standard (1; below 1 when the piece needed a bigger canvas, above 1
      *   when it was enlarged)
      */
@@ -680,7 +680,29 @@
         if (edge && !allowEdge) return { status: "edge" };
         const image = composeMatte(mask, shot, feather);
         const region = slotSquare(image, side, minExtent);
-        return { status: "ok", png: encodePng(resampleSquare(image, region, size)), scale: region.scale, edge };
+        const output = resampleSquare(image, region, size);
+        return { status: "ok", png: encodePng(output), colour: mainColour(output), scale: region.scale, edge };
+    }
+
+    /**
+     * The colour a garment has the most of, as "rrggbb" (the editor's colour dots and filter), or null when nothing is
+     * opaque. Counted in coarse steps of 32 per channel and averaged inside the winner, so folds and shadows of one cloth
+     * count together and a print does not mix into it.
+     */
+    function mainColour({ data }) {
+        const counts = new Uint32Array(512);
+        const sums = new Float64Array(512 * 3);
+        let best = -1;
+        for (let i = 0; i < data.length; i += 4) {
+            if (data[i + 3] < 200) continue;
+            const bin = ((data[i] >> 5) << 6) | ((data[i + 1] >> 5) << 3) | (data[i + 2] >> 5);
+            counts[bin]++;
+            for (let c = 0; c < 3; c++) sums[bin * 3 + c] += data[i + c];
+            if (best < 0 || counts[bin] > counts[best]) best = bin;
+        }
+        if (best < 0) return null;
+        const channel = (c) => Math.round(sums[best * 3 + c] / counts[best]).toString(16).padStart(2, "0");
+        return channel(0) + channel(1) + channel(2);
     }
 
     /** The bytes of a `data:image/png;base64,...` URI, or null */
@@ -706,6 +728,7 @@
         touchesBorder,
         slotSquare,
         processGarment,
+        mainColour,
         fromDataUri,
     };
 })();

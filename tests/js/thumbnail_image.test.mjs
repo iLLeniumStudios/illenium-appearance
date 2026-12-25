@@ -123,3 +123,14 @@ describe("processShot", () => {
         expect(Image.fromDataUri(`data:image/png;base64,${png.toString("base64")}`).equals(png)).toBe(true);
     });
 });
+
+describe("main colour", () => {
+    it("is the cloth's, not its print's, its shadow's or the transparent surroundings'", () => {
+        const image = solid(40, 40, [0, 255, 0, 0]);
+        paint(image, 5, 5, 35, 35, [40, 44, 90, 255]);
+        paint(image, 5, 30, 35, 35, [10, 12, 30, 255]);
+        paint(image, 12, 12, 24, 24, [230, 30, 30, 255]);
+        expect(Image.mainColour(image)).toBe("282c5a");
+        expect(Image.mainColour(solid(4, 4, [255, 0, 0, 40]))).toBeNull();
+    });
+});

@@ -70,7 +70,7 @@ end
 
 ---Lookup tables of one gender: { [kind] = { [id] = { drawables = { [drawable] = entry }, collections = { [name] = {
 ---[localIndex] = entry } } } } } with entry = { drawable, textures = sorted list, hasTexture = set, mode, scale,
----empty = { [texture] = "empty" | "not_loaded" | "confirmed" (staff checked it shows nothing) }, collection, localIndex }
+---colours = { ["<texture>"] = "#rrggbb" } or nil, empty = { [texture] = "empty" | "not_loaded" | "confirmed" (staff checked it shows nothing) }, collection, localIndex }
 function Thumbnails.Index(manifest, gender)
     local index = { component = {}, prop = {}, overlay = {} }
     local byKind = type(manifest) == "table" and type(manifest.items) == "table" and manifest.items[gender]
@@ -91,10 +91,17 @@ function Thumbnails.Index(manifest, gender)
                                     empty[texture] = reason
                                 end
                             end
+                            local colours
+                            for textureKey, colour in pairs(type(data.m) == "table" and data.m or {}) do
+                                if type(colour) == "string" and #colour == 6 and not colour:find("%X") then
+                                    colours = colours or {}
+                                    colours[tostring(textureKey)] = "#" .. colour
+                                end
+                            end
                             local scale = tonumber(data.s)
                             local entry = {
                                 drawable = drawable, textures = textures, hasTexture = hasTexture, mode = data.k == "ped" and "ped" or "garment",
-                                scale = scale and scale > 0 and scale or 1, empty = empty
+                                scale = scale and scale > 0 and scale or 1, colours = colours, empty = empty
                             }
                             if type(data.c) == "string" and tonumber(data.l) then
                                 entry.collection, entry.localIndex = data.c, tonumber(data.l)

@@ -143,6 +143,10 @@ New:
   checks membership and grade, and puts it on as a uniform. `locked`: an ox_inventory `swapItems` hook keeps it in its
   holder's inventory. `removeOnLeave`: taken back on login, framework group changes (`QBCore:Server:OnJobUpdate` /
   `OnGangUpdate`, `esx:setJob`, `ox:setGroup`) and use. `max` per character.
+- **Outfit and locker rooms** (`client/outfitroom.lua`, `Config.OutfitsInEditor`): `OpenMenu` opens `"outfit"` and
+  `"job-outfit"` in the editor (menus `outfits`, `locker`) when the UI supports it, else the ox_lib menu. Wearing closes the
+  editor and triggers the menu's own events. `game/figures.lua` puts the neighbours of the chosen outfit on local clones of
+  the ped; `game/controller.lua` sends controller buttons to the page as keys.
 
 ## 5. Crash-safe editors and migrations
 

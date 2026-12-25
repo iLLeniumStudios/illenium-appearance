@@ -750,11 +750,11 @@ lib.callback.register("illenium-appearance:server:getClothingItems", function(so
         local state = loadState(source, citizenID, model, stored)
         local owned = {}
         for _, piece in pairs(state.worn) do
-            owned[#owned + 1] = { kind = piece.kind, slot = slotFromPiece(piece), label = getPieceLabel(piece), count = 0, worn = true }
+            owned[#owned + 1] = { kind = piece.kind, slot = slotFromPiece(piece), label = getPieceLabel(piece), count = 0, worn = true, condition = piece.condition }
         end
         for _, stack in ipairs(getStacks(source)) do
             if stack.piece.model == model then
-                owned[#owned + 1] = { kind = stack.piece.kind, slot = slotFromPiece(stack.piece), label = getPieceLabel(stack.piece), count = stack.count, worn = false }
+                owned[#owned + 1] = { kind = stack.piece.kind, slot = slotFromPiece(stack.piece), label = getPieceLabel(stack.piece), count = stack.count, worn = false, condition = stack.piece.condition }
             end
         end
         return owned

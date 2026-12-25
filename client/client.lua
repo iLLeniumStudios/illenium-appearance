@@ -744,8 +744,23 @@ function client.issueOutfit(outfit)
     }) == true
 end
 
+local function allFitPed(outfits)
+    local model = client.getPedModel(cache.ped)
+    for i = 1, #outfits do
+        if outfits[i].model ~= model then
+            return false
+        end
+    end
+    return true
+end
+
 -- storeIndex: the clothing store (Config.Stores index) the "default" menu was opened at, if any
 function OpenMenu(isPedMenu, menuType, menuData, storeIndex)
+    -- Config.OutfitsInEditor: work outfits on live figures (client/outfitroom.lua)
+    if menuType == "job-outfit" and client.openOutfitRoom("locker", menuData) then
+        return
+    end
+
     local mainMenuID = "illenium_appearance_main_menu"
     local mainMenu = {
         id = mainMenuID
@@ -753,6 +768,12 @@ function OpenMenu(isPedMenu, menuType, menuData, storeIndex)
     local menuItems = {}
 
     local outfits = lib.callback.await("illenium-appearance:server:getOutfits", false) or {}
+    local canPack = Config.OutfitBag.enabled and Config.OutfitBag.outfitItem and client.hasItemInventory()
+    -- The editor shows the outfits of the ped the player is; packing one and outfits of other peds stay in the menu
+    local inEditor = menuType == "outfit" and allFitPed(outfits)
+    if inEditor and not canPack and client.openOutfitRoom("outfits") then
+        return
+    end
     local changeOutfitMenuID = "illenium_appearance_change_outfit_menu"
     local updateOutfitMenuID = "illenium_appearance_update_outfit_menu"
     local renameOutfitMenuID = "illenium_appearance_rename_outfit_menu"
@@ -774,7 +795,11 @@ function OpenMenu(isPedMenu, menuType, menuData, storeIndex)
         WithOutfitIcon({
             title = _L("outfits.change.title"),
             description = _L("outfits.change.pDescription"),
-            menu = changeOutfitMenuID
+            onSelect = function()
+                if not inEditor or not client.openOutfitRoom("outfits") then
+                    lib.showContext(changeOutfitMenuID)
+                end
+            end
         }, "change"),
         WithOutfitIcon({
             title = _L("outfits.update.title"),
@@ -819,7 +844,7 @@ function OpenMenu(isPedMenu, menuType, menuData, storeIndex)
         event = "illenium-appearance:client:importOutfitCode"
     }, "import")
     -- The server only packs outfits with a supported inventory (Config.Inventory)
-    if Config.OutfitBag.enabled and Config.OutfitBag.outfitItem and client.hasItemInventory() then
+    if canPack then
         RegisterOutfitListMenu(packOutfitMenuID, mainMenuID, _L("outfits.pack.title"), outfits, "pack", function(outfit)
             TriggerServerEvent("illenium-appearance:server:packOutfit", outfit.id)
         end)

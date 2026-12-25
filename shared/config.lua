@@ -23,6 +23,7 @@ Config.RandomOutfit = { enabled = false, components = { 4, 6, 8, 11 }, props = {
 Config.FaceImportExport = false -- Face code export / import (copy a face as text, paste it back) wherever the face is editable: creation, surgeon, ped menu (when the UI variant supports it)
 Config.CameraLight = false -- Soft key light on the ped while the menu is open (helps in dark shops and at night); the UI may offer a toggle
 Config.CameraPoses = false -- Pose selector in the menu: idle, arms out, hands up (when the UI variant supports it)
+Config.EditorController = true -- The menu works with a controller: d-pad and shoulder buttons choose, A wears, Start pays, B leaves, the right stick turns the camera
 Config.CameraTurnPed = false -- Dragging with the right mouse button turns the ped instead of orbiting the camera (needs EnableOrbitCamera and UI support)
 Config.CameraEaseDuration = 0 -- ms; eases from the gameplay camera into the menu camera and back (e.g. 600), 0 = cut
 Config.Thumbnails = { -- Clothing images in the menu (when the UI variant supports it); see the README "Clothing thumbnails"
@@ -129,7 +130,8 @@ Config.NotifyOptions = {
 
 Config.OutfitCodeLength = 10
 Config.MaxOutfits = 100 -- Maximum number of saved outfits per character
-Config.OutfitsInEditor = false -- Saved and job / gang outfits listed inside the clothing editor: wear one, save or overwrite one with the current look (when the UI variant supports it)
+Config.OutfitsInEditor = false -- Saved and job / gang outfits listed inside the clothing editor: wear one, save or overwrite one with the current look (when the UI variant supports it). Outfit and clothing rooms then open in the editor too instead of a menu
+Config.OutfitFigures = { enabled = true, count = 4 } -- Inside the editor's outfits, up to `count` (6 at most) figures beside the character wear the outfits next to the chosen one; only the player sees them. Lower it if small interiors get crowded
 Config.StarterOutfits = { enabled = false, command = "starteroutfits", adminGroup = "group.admin" } -- Outfits offered during character creation; members of `adminGroup` (ace principal) curate them in-game with /`command` from their current look. Needs sql/starter_outfits.sql
 Config.OutfitsIncludeHairAndMakeup = false -- Saved player outfits also store hair and the head overlays below (freemode peds only); outfits saved without them keep the current hair / makeup
 Config.OutfitHeadOverlays = { "beard", "eyebrows", "chestHair", "makeUp", "blush", "lipstick" } -- Head overlays saved with outfits when OutfitsIncludeHairAndMakeup is on (skin traits like ageing or blemishes are left out)
