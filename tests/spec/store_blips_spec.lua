@@ -17,7 +17,7 @@ local function load(nearestOnly)
                 { type = "clothing", coords = { x = 7, y = 8, z = 9 }, job = "police" },
             },
         },
-        vector3 = function(x, y, z) return { x = x, y = y, z = z } end,
+        vector3 = function() error("a vector does not reach a JavaScript resource") end,
         AddBlipForCoord = function() last = last + 1 state.blips[last] = true return last end,
         RemoveBlip = function(blip) state.blips[blip] = nil end,
         SetBlipSprite = none, SetBlipColour = none, SetBlipScale = none, SetBlipAsShortRange = none,

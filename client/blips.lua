@@ -37,7 +37,9 @@ local function GetVisibleStores()
     for _, store in pairs(Config.Stores) do
         local blipConfig = Config.Blips[store.type]
         if ShowBlip(blipConfig, store) then
-            stores[#stores + 1] = { type = store.type, name = blipConfig.Name, coords = vector3(store.coords.x, store.coords.y, store.coords.z) }
+            -- Plain numbers: a vector reaches a JavaScript resource as undecoded bytes
+            local coords = { x = store.coords.x, y = store.coords.y, z = store.coords.z }
+            stores[#stores + 1] = { type = store.type, name = blipConfig.Name, coords = coords }
         end
     end
     return stores
