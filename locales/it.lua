@@ -486,6 +486,34 @@ Locales["it"] = {
                 emptySlot = "Qui non c'è nulla per questo personaggio",
                 showAll = "Mostra tutto",
                 share = "Condividi"
+            },
+            staff = {
+                title = "Modalità staff",
+                note = "Ogni modifica viene salvata subito per tutti i giocatori.",
+                noStore = "Questo non è un negozio: qui si regolano solo le braccia.",
+                done = "Fatto",
+                sold = "In vendita qui",
+                notSold = "Non in vendita qui",
+                onlyHidden = "Non in vendita",
+                sellAll = "Vendi tutti i mostrati",
+                hideAll = "Togli tutti i mostrati",
+                hideTitle = "Togliere %d capi dalla vendita?",
+                hideBody = "I giocatori non potranno più comprarli in questo negozio. Puoi rimetterli quando vuoi.",
+                count = "%d su %d in vendita qui",
+                arms = "Braccia",
+                armsBack = "Braccia precedenti",
+                armsNext = "Braccia successive",
+                armsSave = "Salva braccia",
+                armsReset = "Torna alle braccia abituali",
+                sources = {
+                    forced = "Dal gioco",
+                    staff = "Scelte dallo staff",
+                    config = "Dalla config",
+                    auto = "Dallo studio fotografico",
+                    review = "Ancora incerte",
+                    none = "Nessuna nota"
+                },
+                failed = "Non è stato salvato. Riprova."
             }
         }
     },

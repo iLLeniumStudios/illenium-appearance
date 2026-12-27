@@ -486,6 +486,34 @@ Locales["id"] = {
                 emptySlot = "Tidak ada apa pun untuk karakter ini",
                 showAll = "Tampilkan semua",
                 share = "Bagikan"
+            },
+            staff = {
+                title = "Mode staf",
+                note = "Setiap perubahan langsung tersimpan untuk semua pemain.",
+                noStore = "Ini bukan toko: hanya lengan yang bisa diatur di sini.",
+                done = "Selesai",
+                sold = "Dijual di sini",
+                notSold = "Tidak dijual di sini",
+                onlyHidden = "Tidak dijual",
+                sellAll = "Jual semua yang tampil",
+                hideAll = "Tarik semua yang tampil",
+                hideTitle = "Tarik %d potong dari penjualan?",
+                hideBody = "Pemain tidak bisa lagi membelinya di toko ini. Kamu bisa mengembalikannya kapan saja.",
+                count = "%d dari %d dijual di sini",
+                arms = "Lengan",
+                armsBack = "Lengan sebelumnya",
+                armsNext = "Lengan berikutnya",
+                armsSave = "Simpan lengan",
+                armsReset = "Kembali ke lengan biasa",
+                sources = {
+                    forced = "Dari game",
+                    staff = "Dipilih staf",
+                    config = "Dari config",
+                    auto = "Dari studio foto",
+                    review = "Belum pasti",
+                    none = "Tidak ada yang diketahui"
+                },
+                failed = "Tidak tersimpan. Coba lagi."
             }
         }
     },

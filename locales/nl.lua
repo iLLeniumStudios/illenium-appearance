@@ -486,6 +486,34 @@ Locales["nl"] = {
                 emptySlot = "Hier is niets voor dit personage",
                 showAll = "Alles tonen",
                 share = "Delen"
+            },
+            staff = {
+                title = "Staffmodus",
+                note = "Elke wijziging wordt meteen opgeslagen, voor alle spelers.",
+                noStore = "Dit is geen winkel: hier kun je alleen de armen instellen.",
+                done = "Klaar",
+                sold = "Hier te koop",
+                notSold = "Hier niet te koop",
+                onlyHidden = "Niet te koop",
+                sellAll = "Alles in beeld verkopen",
+                hideAll = "Alles in beeld weghalen",
+                hideTitle = "%d stukken uit de verkoop halen?",
+                hideBody = "Spelers kunnen ze in deze winkel niet meer kopen. Je kunt ze altijd terugzetten.",
+                count = "%d van %d hier te koop",
+                arms = "Armen",
+                armsBack = "Vorige armen",
+                armsNext = "Volgende armen",
+                armsSave = "Armen opslaan",
+                armsReset = "Terug naar de gewone armen",
+                sources = {
+                    forced = "Uit het spel",
+                    staff = "Gekozen door staff",
+                    config = "Uit de config",
+                    auto = "Uit de fotostudio",
+                    review = "Nog niet zeker",
+                    none = "Geen bekend"
+                },
+                failed = "Dat is niet opgeslagen. Probeer het opnieuw."
             }
         }
     },

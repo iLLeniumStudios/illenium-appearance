@@ -118,6 +118,10 @@ Config.Thumbnails = { -- Clothing images in the menu (when the UI variant suppor
 -- back when the same character opens that editor again after a crash or disconnect (drafts older than maxAge are dropped)
 Config.CreatorDrafts = { enabled = true, menus = { creation = true, clothing = false, barber = false, surgeon = false, tattoo = false }, interval = 5, maxAge = 86400 }
 
+-- Staff mode in the clothing stores: whoever has the ace chooses there which pieces the store sells (data/stock.json) and
+-- which arms belong to a top (data/autoarms.json). `add_ace group.admin command allow` already covers the default ace
+Config.StaffMode = { enabled = true, ace = "command.appearancestaff" }
+
 Config.UseTarget = false
 
 Config.TextUIOptions = {

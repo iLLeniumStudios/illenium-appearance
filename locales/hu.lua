@@ -486,6 +486,34 @@ Locales["hu"] = {
                 emptySlot = "Itt nincs semmi ehhez a karakterhez",
                 showAll = "Összes mutatása",
                 share = "Megosztás"
+            },
+            staff = {
+                title = "Stáb mód",
+                note = "Minden változás azonnal mentődik, minden játékosnak.",
+                noStore = "Ez nem bolt: itt csak a karok állíthatók.",
+                done = "Kész",
+                sold = "Itt kapható",
+                notSold = "Itt nem kapható",
+                onlyHidden = "Nem kapható",
+                sellAll = "Minden látható árusítása",
+                hideAll = "Minden látható levétele",
+                hideTitle = "Leveszel %d darabot az árusításból?",
+                hideBody = "A játékosok nem vehetik meg őket ebben a boltban. Bármikor visszateheted őket.",
+                count = "%d / %d kapható itt",
+                arms = "Karok",
+                armsBack = "Előző karok",
+                armsNext = "Következő karok",
+                armsSave = "Karok mentése",
+                armsReset = "Vissza a szokásos karokhoz",
+                sources = {
+                    forced = "A játékból",
+                    staff = "A stáb választotta",
+                    config = "A configból",
+                    auto = "A fotóstúdióból",
+                    review = "Még bizonytalan",
+                    none = "Nincs ismert"
+                },
+                failed = "Nem sikerült menteni. Próbáld újra."
             }
         }
     },

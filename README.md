@@ -164,6 +164,15 @@ Both are off by default. Pictures need a set of images first (see [Clothing thum
 
 Keys (shown on the page): Q / E body part, arrows piece (Shift: ten at once), Z / X colour, digits a number, / search, F favourite, V only favourites, Backspace put back or take off, Shift + Backspace put everything back, Space wear or apply, Enter pay or save, Esc leave. Camera: W / S closer look, A / D turn, T turn around, [ / ] side view, P pose, L light, or drag and scroll the empty screen. With `Config.EditorController` a controller does the same: d-pad, LB / RB body part, LT / RT colour, A wear, X favourite, Y turn around, Start pay, B leave, right stick camera.
 
+## Staff mode
+
+In a clothing store, players with the ace `command.appearancestaff` (`Config.StaffMode.ace`; `add_ace group.admin command allow` covers it) press **M**:
+
+- **Stock**: Space puts the chosen piece on sale in this store or takes it off; two buttons do it for everything the search and filters show, N shows only what is not sold. The arms and hair have no stock.
+- **Arms of a top**: with a top chosen, `,` and `.` step through the arms on your own character and Enter saves them. They then come with that top for everybody, before GTA's own data. "Back to the usual arms" forgets the choice.
+
+Every change saves at once for all players, in `data/stock.json` and `data/autoarms.json`: keep the `data` folder when you update. Add-on pieces are remembered by their clothing pack, so they stay right when packs are added or removed. The stock works on top of `Config.Blacklist`, `Config.Whitelist` and the lists of the store, which staff mode cannot lift. Players keep and wear what they already own. A store is known by its type and place: moving it in `Config.Stores` starts its stock over. Nothing can be bought while staff mode is on.
+
 ## UI variants
 
 The menu UI is chosen per server. `web/dist/index.html` is a loader that opens the variant in `web/dist/<variant>/`:

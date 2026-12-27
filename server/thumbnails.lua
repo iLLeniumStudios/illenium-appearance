@@ -417,6 +417,30 @@ lib.callback.register("illenium-appearance:server:studioArms", function(source, 
     return outcome
 end)
 
+-- Staff mode in a clothing store (client/staffmode.lua): the arms staff chose for a top, or `reset` to forget them.
+-- Returns the arms data when saved
+lib.callback.register("illenium-appearance:server:staffArms", function(source, gender, top, data)
+    local fit = parseFit(data)
+    if not IsShopStaff(source) or (gender ~= "male" and gender ~= "female") or not isIndex(top) or not fit then
+        return
+    end
+    top = math.tointeger(top)
+    if data.reset == true then
+        if not ArmsData.ForgetTop(ArmsData.autoarms, gender, top, fit.c, fit.l) then
+            return
+        end
+    else
+        -- One choice per top, also when addon packs moved its number since
+        ArmsData.ForgetTop(ArmsData.autoarms, gender, top, fit.c, fit.l)
+        fit.confidence = 1
+        ArmsData.RecordTop(ArmsData.autoarms, gender, top, fit, 1, "staff")
+    end
+    saveArmsData()
+    LogShopStaff(source, data.reset == true and ("reset the arms of top %d (%s)"):format(top, gender)
+        or ("set the arms of top %d (%s) to %d"):format(top, gender, fit.drawable))
+    return ArmsData.autoarms
+end)
+
 -- Layering step, first per gender: undershirt families and the two probe undershirts from the captured undershirt
 -- images (server/thumbnails/arms.js groupUndershirts / chooseProbes), stored in data/layering.json. Returns
 -- { probes, families } for the step (probes nil: the client falls back to Config.Layering.probes)

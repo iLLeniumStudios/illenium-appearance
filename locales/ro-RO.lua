@@ -486,6 +486,34 @@ Locales["ro-RO"] = {
                 emptySlot = "Nu este nimic aici pentru acest personaj",
                 showAll = "Arată tot",
                 share = "Distribuie"
+            },
+            staff = {
+                title = "Mod staff",
+                note = "Fiecare schimbare se salvează imediat, pentru toți jucătorii.",
+                noStore = "Acesta nu este un magazin: aici se pot alege doar brațele.",
+                done = "Gata",
+                sold = "Se vinde aici",
+                notSold = "Nu se vinde aici",
+                onlyHidden = "Nevândute",
+                sellAll = "Vinde tot ce se vede",
+                hideAll = "Retrage tot ce se vede",
+                hideTitle = "Retragi %d piese de la vânzare?",
+                hideBody = "Jucătorii nu le mai pot cumpăra din acest magazin. Le poți pune la loc oricând.",
+                count = "%d din %d la vânzare aici",
+                arms = "Brațe",
+                armsBack = "Brațele anterioare",
+                armsNext = "Brațele următoare",
+                armsSave = "Salvează brațele",
+                armsReset = "Înapoi la brațele obișnuite",
+                sources = {
+                    forced = "Din joc",
+                    staff = "Alese de staff",
+                    config = "Din config",
+                    auto = "Din studioul foto",
+                    review = "Încă nesigur",
+                    none = "Niciunele cunoscute"
+                },
+                failed = "Nu s-a salvat. Încearcă din nou."
             }
         }
     },

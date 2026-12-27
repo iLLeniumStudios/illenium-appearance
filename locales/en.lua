@@ -486,6 +486,34 @@ Locales["en"] = {
                 emptySlot = "Nothing here for this character",
                 showAll = "Show all",
                 share = "Share"
+            },
+            staff = {
+                title = "Staff mode",
+                note = "Every change saves at once, for all players.",
+                noStore = "This is not a store: only the arms can be set here.",
+                done = "Done",
+                sold = "Sold here",
+                notSold = "Not sold here",
+                onlyHidden = "Not sold",
+                sellAll = "Sell all shown",
+                hideAll = "Take all shown off sale",
+                hideTitle = "Take %d pieces off sale?",
+                hideBody = "Players can no longer buy them in this store. You can put them back at any time.",
+                count = "%d of %d sold here",
+                arms = "Arms",
+                armsBack = "Previous arms",
+                armsNext = "Next arms",
+                armsSave = "Save arms",
+                armsReset = "Back to the usual arms",
+                sources = {
+                    forced = "From the game",
+                    staff = "Chosen by staff",
+                    config = "From the config",
+                    auto = "From the capture studio",
+                    review = "Not sure yet",
+                    none = "None known"
+                },
+                failed = "That wasn't saved. Try again."
             }
         }
     },

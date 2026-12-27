@@ -91,9 +91,6 @@ end
 -- What a top's arms come from: "forced" (GTA's data), "staff", "config" (Config.AutoArmsOverrides by hand), "auto"
 -- (an earlier fit), "review" (queued) or nil
 local function armsSource(ped, gender, top)
-    if client.getForcedArms(ped, top, 0) then
-        return "forced"
-    end
     local section = ArmsData.autoarms and ArmsData.autoarms[gender] or {}
     local entry = section.tops and section.tops[tostring(top)]
     local collection, localIndex = collectionOf(ped, 11, top)
@@ -107,6 +104,9 @@ local function armsSource(ped, gender, top)
     if entry then
         return entry.source == "staff" and "staff" or "auto"
     end
+    if client.getForcedArms(ped, top, 0) then
+        return "forced"
+    end
     if section.review and section.review[tostring(top)] then
         return "review"
     end
@@ -114,6 +114,8 @@ local function armsSource(ped, gender, top)
         return "config"
     end
 end
+
+client.getArmsSource = armsSource
 
 local function candidatesFor(plan, gender, ped)
     local listed = plan.armsCandidates and plan.armsCandidates[gender] or ArmsData.Shapes(gender) or DEFAULT_CANDIDATES

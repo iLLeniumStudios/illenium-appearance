@@ -486,6 +486,34 @@ Locales["ja"] = {
                 emptySlot = "このキャラクターに合うものはありません",
                 showAll = "すべて表示",
                 share = "共有"
+            },
+            staff = {
+                title = "スタッフモード",
+                note = "変更はすぐに全プレイヤーへ保存されます。",
+                noStore = "ここは店舗ではありません。腕だけ設定できます。",
+                done = "完了",
+                sold = "この店で販売中",
+                notSold = "この店では非売品",
+                onlyHidden = "非売品",
+                sellAll = "表示中をすべて販売",
+                hideAll = "表示中をすべて外す",
+                hideTitle = "%d点を販売から外しますか？",
+                hideBody = "この店では買えなくなります。いつでも戻せます。",
+                count = "%d / %d 点を販売中",
+                arms = "腕",
+                armsBack = "前の腕",
+                armsNext = "次の腕",
+                armsSave = "腕を保存",
+                armsReset = "いつもの腕に戻す",
+                sources = {
+                    forced = "ゲームのデータ",
+                    staff = "スタッフが選択",
+                    config = "設定ファイル",
+                    auto = "撮影スタジオ",
+                    review = "未確認",
+                    none = "データなし"
+                },
+                failed = "保存できませんでした。もう一度お試しください。"
             }
         }
     },

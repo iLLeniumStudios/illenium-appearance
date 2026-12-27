@@ -297,6 +297,9 @@ local function isPieceAllowed(src, piece, storeIndex)
     if store then
         lists[2] = { store.blacklist, store.whitelist }
     end
+    if store and Stock.IsHidden(store, piece) then
+        return false
+    end
     for i = 1, #lists do
         local blacklist, whitelist = getGateEntries(lists[i][1], piece), getGateEntries(lists[i][2], piece)
         if (blacklist and isBlacklisted(src, blacklist, piece)) or (whitelist and isOutsideWhitelist(src, whitelist, piece)) then

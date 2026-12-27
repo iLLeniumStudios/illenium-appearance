@@ -17,6 +17,7 @@ shared_scripts {
   "shared/armsdata.lua",
   "shared/layering.lua",
   "shared/drafts.lua",
+  "shared/stock.lua",
   "shared/thumbnails.lua",
   "shared/blacklist.lua",
   "shared/whitelist.lua",
@@ -98,6 +99,7 @@ client_scripts {
   "client/nuiapi.lua",
   "client/thumbstudio.lua",
   "client/studio.lua",
+  "client/staffmode.lua",
   "client/exports.lua",
 }
 
@@ -132,6 +134,7 @@ server_scripts {
   "server/outfitbag.lua",
   "server/starteroutfits.lua",
   "server/migrate.lua",
+  "server/staffmode.lua",
   "server/thumbnails.lua",
   "server/thumbnails/image.js",
   "server/thumbnails/manifest.js",

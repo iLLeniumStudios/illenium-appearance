@@ -486,6 +486,34 @@ Locales["de"] = {
                 emptySlot = "Hier gibt es nichts für diesen Charakter",
                 showAll = "Alle anzeigen",
                 share = "Teilen"
+            },
+            staff = {
+                title = "Team-Modus",
+                note = "Jede Änderung wird sofort für alle Spieler gespeichert.",
+                noStore = "Das ist kein Laden: Hier lassen sich nur die Arme einstellen.",
+                done = "Fertig",
+                sold = "Wird hier verkauft",
+                notSold = "Wird hier nicht verkauft",
+                onlyHidden = "Nicht im Verkauf",
+                sellAll = "Alle gezeigten verkaufen",
+                hideAll = "Alle gezeigten herausnehmen",
+                hideTitle = "%d Teile aus dem Verkauf nehmen?",
+                hideBody = "Spieler können sie in diesem Laden nicht mehr kaufen. Du kannst sie jederzeit zurückholen.",
+                count = "%d von %d hier im Verkauf",
+                arms = "Arme",
+                armsBack = "Vorherige Arme",
+                armsNext = "Nächste Arme",
+                armsSave = "Arme speichern",
+                armsReset = "Zurück zu den üblichen Armen",
+                sources = {
+                    forced = "Aus dem Spiel",
+                    staff = "Vom Team gewählt",
+                    config = "Aus der Config",
+                    auto = "Aus dem Fotostudio",
+                    review = "Noch unsicher",
+                    none = "Keine bekannt"
+                },
+                failed = "Das wurde nicht gespeichert. Versuche es noch einmal."
             }
         }
     },

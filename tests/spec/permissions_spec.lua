@@ -206,6 +206,6 @@ describe("GetPlayerPermissions", function()
         end, { resources = { "Badger_Discord_API" }, player = { discord = "42" } })
         H.resourceExports.Badger_Discord_API = { GetDiscordRoles = function() return { "111", "999" } end }
         H.players[1].aces = { ["illenium.vip"] = true, ["other.ace"] = true }
-        assert.are.same({ aces = { "illenium.vip" }, discordRoles = { "111" }, characterId = "CID1" }, H.callback("illenium-appearance:server:GetPlayerPermissions", 1))
+        assert.are.same({ aces = { "illenium.vip" }, discordRoles = { "111" }, characterId = "CID1", staff = false }, H.callback("illenium-appearance:server:GetPlayerPermissions", 1))
     end)
 end)

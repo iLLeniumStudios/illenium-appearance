@@ -196,6 +196,14 @@ local PROP_SLOTS = { [0] = "hats", [1] = "glasses", [2] = "ear", [6] = "watches"
 -- Clothing slot id -> its key in the menu config's componentConfig / propConfig (client/editor.lua)
 client.componentSlots, client.propSlots = COMPONENT_SLOTS, PROP_SLOTS
 
+local slotIds = { components = {}, props = {} } -- the same the other way round
+for id, slot in pairs(COMPONENT_SLOTS) do
+    slotIds.components[slot] = id
+end
+for id, slot in pairs(PROP_SLOTS) do
+    slotIds.props[slot] = id
+end
+
 -- Entries of a Config.Blacklist-shaped table for one slot (slot = nil for hair); every level is optional since per-store lists are usually partial
 local function getSlotEntries(lists, gender, group, slot)
     local entries = lists and lists[gender] and lists[gender][group]
@@ -221,6 +229,7 @@ local function getBlacklistSettings(group, slot, drawableId, maxDrawable, maxTex
     if store then
         addBlacklistEntries(blacklistSettings, getSlotEntries(store.blacklist, gender, group, slot), drawableId)
         addWhitelistEntries(blacklistSettings, getSlotEntries(store.whitelist, gender, group, slot), drawableId, maxDrawable, maxTexture)
+        client.addStockBlacklist(blacklistSettings.drawables, store, group == "props" and "prop" or "component", slotIds[group] and slotIds[group][slot])
     end
 
     return blacklistSettings
@@ -276,6 +285,8 @@ local function getAutoArms(ped)
     end
     return client.getForcedArms(ped, top, GetPedTextureVariation(ped, 11))
 end
+
+client.getAutoArms = getAutoArms
 
 -- Layering (Config.Layering, shared/layering.lua): the undershirt the player wears while the top shows another one (or
 -- none). worn: the worn undershirt; visual: what the ped renders instead; nil while both are the same.
@@ -1154,6 +1165,7 @@ function client.startPlayerCustomization(cb, conf)
     permissions = permissions or {}
     allowedAces = permissions.aces or {}
     allowedDiscordRoles = permissions.discordRoles or {}
+    client.setStaffPermission(permissions.staff)
 
     playerAppearance = client.getPedAppearance(cache.ped)
     playerHeading = GetEntityHeading(cache.ped)

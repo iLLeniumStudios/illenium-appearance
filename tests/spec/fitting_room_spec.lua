@@ -18,7 +18,7 @@ describe("view shift", function()
             client = {
                 NUI_API_VERSION = 2, isAppearanceLocked = function() return false end, waitForUIReady = function() end,
                 getPedAppearance = function() return {} end, startCameraExtras = function() return {} end,
-                getUIFeatures = function() return {} end, restoreDraft = function() end, rememberRestraints = function() end,
+                getUIFeatures = function() return {} end, restoreDraft = function() end, setStaffPermission = function() end, rememberRestraints = function() end,
             },
             cache = { ped = 1 },
             Config = { CameraEaseDuration = 0 },

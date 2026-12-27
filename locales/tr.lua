@@ -486,6 +486,34 @@ Locales["tr"] = {
                 emptySlot = "Burada bu karakter için bir şey yok",
                 showAll = "Tümünü göster",
                 share = "Paylaş"
+            },
+            staff = {
+                title = "Yetkili modu",
+                note = "Her değişiklik tüm oyuncular için hemen kaydedilir.",
+                noStore = "Burası bir mağaza değil: yalnızca kollar ayarlanabilir.",
+                done = "Bitti",
+                sold = "Burada satılıyor",
+                notSold = "Burada satılmıyor",
+                onlyHidden = "Satılmayanlar",
+                sellAll = "Görünenlerin hepsini sat",
+                hideAll = "Görünenlerin hepsini kaldır",
+                hideTitle = "%d parça satıştan kaldırılsın mı?",
+                hideBody = "Oyuncular bunları bu mağazadan artık alamaz. İstediğin zaman geri koyabilirsin.",
+                count = "%d / %d burada satışta",
+                arms = "Kollar",
+                armsBack = "Önceki kollar",
+                armsNext = "Sonraki kollar",
+                armsSave = "Kolları kaydet",
+                armsReset = "Normal kollara dön",
+                sources = {
+                    forced = "Oyundan",
+                    staff = "Yetkili seçti",
+                    config = "Ayar dosyasından",
+                    auto = "Çekim stüdyosundan",
+                    review = "Henüz kesin değil",
+                    none = "Bilinen yok"
+                },
+                failed = "Kaydedilmedi. Tekrar dene."
             }
         }
     },

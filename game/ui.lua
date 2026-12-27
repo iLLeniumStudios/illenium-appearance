@@ -35,6 +35,8 @@ local SERVER_FEATURES = {
     viewShift = function() return true end,
     outfitFigures = function() return Config.OutfitFigures.enabled end,
     outfitRooms = function() return Config.OutfitsInEditor end,
+    -- Staff in a clothing store: its stock and the arms of the tops (client/staffmode.lua)
+    staffMode = function() return client.canUseStaffMode() end,
     -- Capture studio panel (client/studio.lua, docs/capture-studio.md)
     studio = function() return Config.Thumbnails.studio.command ~= false end,
 }

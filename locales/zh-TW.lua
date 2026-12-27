@@ -486,6 +486,34 @@ Locales["zh-TW"] = {
                 emptySlot = "這裡沒有適合此角色的衣物",
                 showAll = "顯示全部",
                 share = "分享"
+            },
+            staff = {
+                title = "管理模式",
+                note = "每次更改都會立即為所有玩家儲存。",
+                noStore = "這裡不是商店：只能設定手臂。",
+                done = "完成",
+                sold = "本店販售",
+                notSold = "本店不販售",
+                onlyHidden = "未販售",
+                sellAll = "販售目前顯示的全部",
+                hideAll = "下架目前顯示的全部",
+                hideTitle = "下架 %d 件？",
+                hideBody = "玩家將無法在本店購買。你可以隨時重新上架。",
+                count = "本店販售 %d / %d",
+                arms = "手臂",
+                armsBack = "上一個手臂",
+                armsNext = "下一個手臂",
+                armsSave = "儲存手臂",
+                armsReset = "恢復預設手臂",
+                sources = {
+                    forced = "來自遊戲",
+                    staff = "由管理選擇",
+                    config = "來自設定檔",
+                    auto = "來自拍攝工作室",
+                    review = "尚未確定",
+                    none = "無已知資料"
+                },
+                failed = "未儲存，請再試一次。"
             }
         }
     },

@@ -208,6 +208,21 @@ function ArmsData.RecordTop(data, gender, top, fit, threshold, source)
     return "review"
 end
 
+---Forgets what staff chose for a top (by its collection when it has one); returns whether there was something
+function ArmsData.ForgetTop(data, gender, top, c, l)
+    local tops, found = section(data, gender).tops or {}, false
+    for key, entry in pairs(tops) do
+        local same = key == tostring(top)
+        if entry.c and entry.c ~= "" and entry.l then
+            same = entry.c == c and entry.l == l
+        end
+        if same and entry.source == "staff" then
+            tops[key], found = nil, true
+        end
+    end
+    return found
+end
+
 ---Stores a glove generation (server/thumbnails/arms.js groupGloves) for a gender, keeping staff decisions: a confirmed
 ---drawable goes to its confirmed style (or nowhere) and leaves the review
 function ArmsData.RecordGloves(data, gender, result)

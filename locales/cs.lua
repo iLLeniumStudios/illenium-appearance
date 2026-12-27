@@ -486,6 +486,34 @@ Locales["cs"] = {
                 emptySlot = "Pro tuto postavu tu nic není",
                 showAll = "Zobrazit vše",
                 share = "Sdílet"
+            },
+            staff = {
+                title = "Režim správy",
+                note = "Každá změna se hned uloží pro všechny hráče.",
+                noStore = "Tohle není obchod: tady lze nastavit jen paže.",
+                done = "Hotovo",
+                sold = "Zde se prodává",
+                notSold = "Zde se neprodává",
+                onlyHidden = "Neprodávané",
+                sellAll = "Prodávat vše zobrazené",
+                hideAll = "Stáhnout vše zobrazené",
+                hideTitle = "Stáhnout z prodeje (%d ks)?",
+                hideBody = "Hráči je v tomto obchodě už nekoupí. Kdykoli je můžete vrátit.",
+                count = "%d z %d v prodeji",
+                arms = "Paže",
+                armsBack = "Předchozí paže",
+                armsNext = "Další paže",
+                armsSave = "Uložit paže",
+                armsReset = "Zpět k obvyklým pažím",
+                sources = {
+                    forced = "Ze hry",
+                    staff = "Vybrala správa",
+                    config = "Z konfigurace",
+                    auto = "Z fotostudia",
+                    review = "Zatím nejisté",
+                    none = "Žádné známé"
+                },
+                failed = "Neuložilo se. Zkuste to znovu."
             }
         }
     },

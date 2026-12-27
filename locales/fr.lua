@@ -486,6 +486,34 @@ Locales["fr"] = {
                 emptySlot = "Rien ici pour ce personnage",
                 showAll = "Tout afficher",
                 share = "Partager"
+            },
+            staff = {
+                title = "Mode staff",
+                note = "Chaque modification est enregistrée aussitôt, pour tous les joueurs.",
+                noStore = "Ce n'est pas un magasin : seuls les bras se règlent ici.",
+                done = "Terminé",
+                sold = "Vendu ici",
+                notSold = "Pas vendu ici",
+                onlyHidden = "Non vendus",
+                sellAll = "Vendre tout ce qui est affiché",
+                hideAll = "Retirer tout ce qui est affiché",
+                hideTitle = "Retirer %d pièces de la vente ?",
+                hideBody = "Les joueurs ne pourront plus les acheter dans ce magasin. Vous pouvez les remettre à tout moment.",
+                count = "%d sur %d vendus ici",
+                arms = "Bras",
+                armsBack = "Bras précédents",
+                armsNext = "Bras suivants",
+                armsSave = "Enregistrer les bras",
+                armsReset = "Revenir aux bras habituels",
+                sources = {
+                    forced = "Du jeu",
+                    staff = "Choisis par le staff",
+                    config = "De la config",
+                    auto = "Du studio photo",
+                    review = "Pas encore sûr",
+                    none = "Aucun connu"
+                },
+                failed = "Ce n'est pas enregistré. Réessayez."
             }
         }
     },

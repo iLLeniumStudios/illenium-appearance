@@ -486,6 +486,34 @@ Locales["pl"] = {
                 emptySlot = "Nie ma tu nic dla tej postaci",
                 showAll = "Pokaż wszystko",
                 share = "Udostępnij"
+            },
+            staff = {
+                title = "Tryb obsługi",
+                note = "Każda zmiana zapisuje się od razu dla wszystkich graczy.",
+                noStore = "To nie jest sklep: tutaj można ustawić tylko ramiona.",
+                done = "Gotowe",
+                sold = "W sprzedaży tutaj",
+                notSold = "Nie w sprzedaży tutaj",
+                onlyHidden = "Niesprzedawane",
+                sellAll = "Sprzedawaj wszystkie widoczne",
+                hideAll = "Wycofaj wszystkie widoczne",
+                hideTitle = "Wycofać ze sprzedaży (%d szt.)?",
+                hideBody = "Gracze nie kupią ich już w tym sklepie. Możesz je przywrócić w każdej chwili.",
+                count = "%d z %d w sprzedaży",
+                arms = "Ramiona",
+                armsBack = "Poprzednie ramiona",
+                armsNext = "Następne ramiona",
+                armsSave = "Zapisz ramiona",
+                armsReset = "Wróć do zwykłych ramion",
+                sources = {
+                    forced = "Z gry",
+                    staff = "Wybrane przez obsługę",
+                    config = "Z konfiguracji",
+                    auto = "Ze studia zdjęć",
+                    review = "Jeszcze niepewne",
+                    none = "Brak znanych"
+                },
+                failed = "Nie zapisano. Spróbuj ponownie."
             }
         }
     },

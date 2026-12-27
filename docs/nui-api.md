@@ -30,6 +30,7 @@ which stays valid. Lua side: `client/nuiapi.lua`; payload additions in `game/cus
 | `viewShift` | always | `appearance_set_view` |
 | `outfitFigures` | `Config.OutfitFigures.enabled` | `appearance_show_figures` |
 | `outfitRooms` | `Config.OutfitsInEditor` | menus `outfits` and `locker`, `appearance_wear_outfit` |
+| `staffMode` | `Config.StaffMode.enabled`, a clothing store, a freemode ped and a player with `Config.StaffMode.ace` | `appearance_staff_mode`, `appearance_staff_slot`, `appearance_staff_stock`, `appearance_staff_arms` |
 
 ## `appearance_display` additions
 
@@ -172,3 +173,23 @@ After rename, delete or import, call `appearance_get_outfits` again. Saving and 
 
 Outfits in menu `locker` carry `group`, `grade`, `gradeLabel` and `locked`; the character's own clothes come first
 (`source: 'own'`). Wearing goes through the same client events as the outfit menu, so the server checks it as before.
+
+## Staff mode (`staffMode`)
+
+Staff choose in an open clothing store which pieces it sells and which arms belong to a top. The feature is only on for
+players with the ace; the server checks it again on every change.
+
+```ts
+// appearance_staff_mode: { enabled } -> { success, stock, appearanceSettings?, appearanceData? }
+//   replace settings and data like after appearance_change_model. While it is on the settings also hold the pieces the
+//   store does not sell. stock = the editor belongs to a store; without one only the arms can be set
+// appearance_staff_slot: { kind, id } -> { hidden: number[], arms?: { source, drawable? } }
+//   arms (component 11 only) = what the worn top gets by itself; source: 'forced' (GTA's data) | 'staff' | 'config' |
+//   'auto' and 'review' (capture studio) | 'none'. Ask again for every top
+// appearance_staff_stock: { kind, id, drawables: number[], sold: boolean } -> { success, hidden: number[] }
+//   not for the arms (component 3) and hair (component 2)
+// appearance_staff_arms: { reset?: boolean } -> { success, arms?, appearanceSettings?, appearanceData? }
+//   the worn arms become the arms of the worn top; reset forgets what staff chose for it
+```
+
+Offer no purchase while it is on, and put the clothes from before back when it ends.
