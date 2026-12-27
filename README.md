@@ -197,6 +197,7 @@ The menus and dialogs around the editor (outfits, `/pedmenu`, the boss menu's ou
 Config.Interface = { menus = "ox_lib", notices = "ox_lib", hints = "ox_lib", progress = "ox_lib" }
 ```
 
+- **Outfits** are managed from one list: pick an outfit, then wear, overwrite, rename, share, copy its code, pack or delete it. With `Config.OutfitsInEditor` the fitting room does this instead, on live figures. ox_lib's menus keep a list of actions.
 - Menus work with the mouse, or with the arrows and Enter; Backspace goes back and Esc closes. Long ones have a search field.
 - ox_lib is still needed. It also draws everything while a UI variant runs that cannot (feature `interface`).
 - With illenium-framework the notices, key hints and progress bar go through its `illenium-overlay`, unless set to `"ox_lib"`.

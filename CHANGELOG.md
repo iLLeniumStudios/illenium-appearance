@@ -9,6 +9,8 @@ All notable changes to illenium-appearance are documented here. The format follo
 
 - Menus, dialogs, notices, key hints and the progress bar are drawn by the resource's own page, in the look of the
   fitting room, instead of ox_lib. `Config.Interface` gives each kind back to ox_lib (`"ox_lib"`).
+- On that page the outfit menus are grouped: pick an outfit (player, work or managed), then what to do with it. In a store
+  and in `/pedmenu`, "Outfits" opens the fitting room when `Config.OutfitsInEditor` is on.
 - The clothing store, barber, tattoo parlour, surgeon, wardrobe and character creator are one fitting room: the body on
   the left with what is worn and what each change costs, the character free in the middle, the choice on the right. With
   pictures a wall of them, without a tape measure of numbers under the character; with clothing items the wardrobe hangs

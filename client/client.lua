@@ -237,7 +237,7 @@ end
 
 RegisterNetEvent("illenium-appearance:client:openClothingShop", OpenClothingShop)
 
-RegisterNetEvent("illenium-appearance:client:importOutfitCode", function()
+local function ImportOutfitCode()
     local response = Interface.inputDialog(_L("outfits.import.title"), {
         {
             type = "input",
@@ -262,50 +262,45 @@ RegisterNetEvent("illenium-appearance:client:importOutfitCode", function()
     local outfitCode = response[2]
     if outfitCode ~= nil then
         Wait(500)
-        lib.callback("illenium-appearance:server:importOutfitCode", false, function(success)
-            if success then
-                Interface.notify({
-                    title = _L("outfits.import.success.title"),
-                    description = _L("outfits.import.success.description"),
-                    type = "success",
-                    position = Config.NotifyOptions.position
-                })
-            else
-                Interface.notify({
-                    title = _L("outfits.import.failure.title"),
-                    description = _L("outfits.import.failure.description"),
-                    type = "error",
-                    position = Config.NotifyOptions.position
-                })
-            end
-        end, outfitName, outfitCode)
-    end
-end)
-
-RegisterNetEvent("illenium-appearance:client:generateOutfitCode", function(id)
-    lib.callback("illenium-appearance:server:generateOutfitCode", false, function(code)
-        if not code then
-            Interface.notify({
-                title = _L("outfits.generate.failure.title"),
-                description = _L("outfits.generate.failure.description"),
-                type = "error",
-                position = Config.NotifyOptions.position
-            })
-            return
-        end
-        lib.setClipboard(code)
-        Interface.inputDialog(_L("outfits.generate.success.title"), {
-            {
-                type = "input",
-                label = _L("outfits.generate.success.description"),
-                default = code,
-                disabled = true
-            }
+        local success = lib.callback.await("illenium-appearance:server:importOutfitCode", false, outfitName, outfitCode)
+        local key = success and "success" or "failure"
+        Interface.notify({
+            title = _L(("outfits.import.%s.title"):format(key)),
+            description = _L(("outfits.import.%s.description"):format(key)),
+            type = success and "success" or "error",
+            position = Config.NotifyOptions.position
         })
-    end, id)
-end)
+    end
+end
 
-RegisterNetEvent("illenium-appearance:client:saveOutfit", function()
+RegisterNetEvent("illenium-appearance:client:importOutfitCode", ImportOutfitCode)
+
+local function ShowOutfitCode(id)
+    local code = lib.callback.await("illenium-appearance:server:generateOutfitCode", false, id)
+    if not code then
+        Interface.notify({
+            title = _L("outfits.generate.failure.title"),
+            description = _L("outfits.generate.failure.description"),
+            type = "error",
+            position = Config.NotifyOptions.position
+        })
+        return
+    end
+    lib.setClipboard(code)
+    Interface.inputDialog(_L("outfits.generate.success.title"), {
+        {
+            type = "input",
+            label = _L("outfits.generate.success.description"),
+            default = code,
+            disabled = true
+        }
+    })
+end
+
+RegisterNetEvent("illenium-appearance:client:generateOutfitCode", ShowOutfitCode)
+
+-- The name for a new outfit, nil when the player changed their mind
+local function AskOutfitName()
     local response = Interface.inputDialog(_L("outfits.save.title"), {
         {
             type = "input",
@@ -314,12 +309,11 @@ RegisterNetEvent("illenium-appearance:client:saveOutfit", function()
             required = true
         }
     })
+    return response and response[1]
+end
 
-    if not response then
-        return
-    end
-
-    local outfitName = response[1]
+RegisterNetEvent("illenium-appearance:client:saveOutfit", function()
+    local outfitName = AskOutfitName()
     if outfitName then
         Wait(500)
         lib.callback("illenium-appearance:server:getOutfits", false, function(outfits)
@@ -442,6 +436,7 @@ local function RegisterOutfitListMenu(id, parent, title, outfits, action, onSele
     Interface.registerContext(menu)
 end
 
+-- True when the outfit got its new name
 local function RenameOutfit(outfit)
     local response = Interface.inputDialog(string.format(_L("outfits.rename.dialogTitle"), outfit.name), {
         {
@@ -463,7 +458,7 @@ local function RenameOutfit(outfit)
             type = "success",
             position = Config.NotifyOptions.position
         })
-        return
+        return true
     end
     local key = reason == "exists" and "exists" or "failure"
     Interface.notify({
@@ -509,6 +504,20 @@ local function ShareOutfit(outfit)
     TriggerServerEvent("illenium-appearance:server:shareOutfit", outfit.id, tonumber(response[1]))
 end
 
+-- What illenium-appearance:client:changeOutfit takes; mType: a work outfit, worn without saving it
+local function OutfitWearArgs(outfit, mType)
+    return {
+        type = mType,
+        name = outfit.name,
+        model = outfit.model,
+        components = outfit.components,
+        props = outfit.props,
+        hair = outfit.hair,
+        headOverlays = outfit.headOverlays,
+        disableSave = mType and true or false
+    }
+end
+
 local function RegisterChangeOutfitMenu(id, parent, outfits, mType)
     local changeOutfitMenu = {
         id = id,
@@ -521,16 +530,7 @@ local function RegisterChangeOutfitMenu(id, parent, outfits, mType)
             title = outfits[i].name,
             description = outfits[i].model,
             event = "illenium-appearance:client:changeOutfit",
-            args = {
-                type = mType,
-                name = outfits[i].name,
-                model = outfits[i].model,
-                components = outfits[i].components,
-                props = outfits[i].props,
-                hair = outfits[i].hair,
-                headOverlays = outfits[i].headOverlays,
-                disableSave = mType and true or false
-            }
+            args = OutfitWearArgs(outfits[i], mType)
         }, "change")
     end
 
@@ -542,7 +542,7 @@ local function RegisterChangeOutfitMenu(id, parent, outfits, mType)
     Interface.registerContext(changeOutfitMenu)
 end
 
--- Asks before deleting: deleteEvent receives the outfit id
+-- Asks before deleting: deleteEvent receives the outfit id. True when it was deleted
 local function ConfirmDeleteOutfit(outfit, deleteEvent)
     local result = Interface.alertDialog({
         header = _L("outfits.delete.confirm.title"),
@@ -556,7 +556,9 @@ local function ConfirmDeleteOutfit(outfit, deleteEvent)
     })
     if result == "confirm" then
         TriggerEvent(deleteEvent, outfit.id)
+        return true
     end
+    return false
 end
 
 local function RegisterDeleteOutfitMenu(id, parent, outfits, deleteEvent)
@@ -589,6 +591,10 @@ end
 RegisterNetEvent("illenium-appearance:client:OutfitManagementMenu", function(args)
     -- Bosses manage every outfit of their group, including ones outside their own grade range
     local outfits = lib.callback.await("illenium-appearance:server:getManagementOutfits", false, args.type, Framework.GetGender(), true) or {}
+    if Interface.drawsMenus() then
+        OutfitMenu.openManagement(args, outfits)
+        return
+    end
     local managementMenuID = "illenium_appearance_outfit_management_menu"
     local changeManagementOutfitMenuID = "illenium_appearance_change_management_outfit_menu"
     local deleteManagementOutfitMenuID = "illenium_appearance_delete_management_outfit_menu"
@@ -744,20 +750,38 @@ function client.issueOutfit(outfit)
     }) == true
 end
 
-local function allFitPed(outfits)
-    local model = client.getPedModel(cache.ped)
-    for i = 1, #outfits do
-        if outfits[i].model ~= model then
-            return false
-        end
-    end
-    return true
+-- The server only packs outfits with a supported inventory (Config.Inventory)
+local function CanPackOutfits()
+    return Config.OutfitBag.enabled and Config.OutfitBag.outfitItem and client.hasItemInventory()
 end
+
+-- What client/outfitmenu.lua, the same menus on the own page, shares with these
+OutfitMenu.withIcon = WithOutfitIcon
+OutfitMenu.wearArgs = OutfitWearArgs
+OutfitMenu.rename = RenameOutfit
+OutfitMenu.share = ShareOutfit
+OutfitMenu.showCode = ShowOutfitCode
+OutfitMenu.import = ImportOutfitCode
+OutfitMenu.askName = AskOutfitName
+OutfitMenu.confirmDelete = ConfirmDeleteOutfit
+OutfitMenu.canPack = CanPackOutfits
+OutfitMenu.openShop = OpenClothingShop
 
 -- storeIndex: the clothing store (Config.Stores index) the "default" menu was opened at, if any
 function OpenMenu(isPedMenu, menuType, menuData, storeIndex)
     -- Config.OutfitsInEditor: work outfits on live figures (client/outfitroom.lua)
     if menuType == "job-outfit" and client.openOutfitRoom("locker", menuData) then
+        return
+    end
+
+    if Interface.drawsMenus() then
+        if menuType == "job-outfit" then
+            OutfitMenu.openWork(menuData)
+        elseif menuType == "outfit" then
+            OutfitMenu.openOutfits()
+        else
+            OutfitMenu.openStore(isPedMenu, storeIndex)
+        end
         return
     end
 
@@ -768,9 +792,9 @@ function OpenMenu(isPedMenu, menuType, menuData, storeIndex)
     local menuItems = {}
 
     local outfits = lib.callback.await("illenium-appearance:server:getOutfits", false) or {}
-    local canPack = Config.OutfitBag.enabled and Config.OutfitBag.outfitItem and client.hasItemInventory()
+    local canPack = CanPackOutfits()
     -- The editor shows the outfits of the ped the player is; packing one and outfits of other peds stay in the menu
-    local inEditor = menuType == "outfit" and allFitPed(outfits)
+    local inEditor = menuType == "outfit" and OutfitMenu.allFitPed(outfits)
     if inEditor and not canPack and client.openOutfitRoom("outfits") then
         return
     end

@@ -93,6 +93,7 @@ client_scripts {
   "client/defaults.lua",
   "client/blips.lua",
   "client/props.lua",
+  "client/outfitmenu.lua",
   "client/client.lua",
   "client/outfitbag.lua",
   "client/clothingitems.lua",

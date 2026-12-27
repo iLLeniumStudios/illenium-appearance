@@ -40,6 +40,11 @@ local function answerLabels(labels)
     }
 end
 
+-- The titles made for ox_lib start with an emoji and a bar
+local function withoutEmoji(title)
+    return (title:gsub("^%S+ | ", ""))
+end
+
 -- A freemode model's name tells a player nothing; ox_lib's menus show it as they always did
 local function withoutModelNames(text)
     return not (text and text:find("mp_[mf]_freemode_01")) and text or nil
@@ -58,6 +63,10 @@ local function releaseFocus()
 end
 
 -- Menus
+
+function Interface.drawsMenus()
+    return drawnBy("menus") == "page"
+end
 
 function Interface.registerContext(menu)
     contexts[menu.id] = menu
@@ -87,11 +96,11 @@ function Interface.showContext(id)
             icon = option.icon,
             iconColor = option.iconColor,
             disabled = option.disabled or nil,
-            opens = option.menu ~= nil or nil,
+            opens = option.menu ~= nil or option.arrow or nil,
         }
     end
     openMenu = { id = id, token = nextToken() }
-    send("interface_menu", { token = openMenu.token, title = menu.title, back = menu.menu and _L("menu.returnTitle") or nil, options = options })
+    send("interface_menu", { token = openMenu.token, title = withoutEmoji(menu.title), back = menu.menu and _L("menu.returnTitle") or nil, options = options })
     takeFocus()
 end
 

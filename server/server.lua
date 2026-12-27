@@ -1042,12 +1042,12 @@ RegisterNetEvent("illenium-appearance:server:updateOutfit", function(id, model, 
     updatePlayerOutfit(source, id, model, components, props)
 end)
 
--- Outfit panel of the editor (Config.OutfitsInEditor, client/editor.lua). target: { name = string } saves a new outfit,
+-- Outfit panel of the editor (client/editor.lua) and the outfit menu (client/outfitmenu.lua). target: { name = string } saves a new outfit,
 -- { id = number } overwrites one. The clothes are the ones the client reads from its ped; the same checks as the outfit
 -- menu apply. Answers success, the error ("invalid", "exists", "limit", "failed") and the player's outfits.
 lib.callback.register("illenium-appearance:server:saveEditorOutfit", function(source, target, model, components, props)
     local citizenID = Framework.GetPlayerID(source)
-    if not Config.OutfitsInEditor or not citizenID or type(target) ~= "table" then
+    if not citizenID or type(target) ~= "table" then
         return false, "invalid", {}
     end
     local saved, err
