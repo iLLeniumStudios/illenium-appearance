@@ -100,7 +100,7 @@ end
 
 local MAX_PRICE = 1000000000
 
--- data: { name?, price?, jobs?, gangs? }; what is missing goes back to usual. Returns true when saved
+-- data: { name?, price?, jobs?, gangs?, colour? }; what is missing goes back to usual. Returns true when saved
 lib.callback.register("illenium-appearance:server:staffSavePiece", function(source, model, kind, id, slot, data)
     local piece = toStaffPiece(source, model, kind, id, slot)
     if not piece or type(data) ~= "table" then
@@ -121,11 +121,11 @@ lib.callback.register("illenium-appearance:server:staffSavePiece", function(sour
         return false
     end
     local jobs, gangs = toGroupNames(data.jobs), toGroupNames(data.gangs)
-    if jobs == false or gangs == false then
+    if jobs == false or gangs == false or (data.colour ~= nil and not Pieces.IsColour(data.colour)) then
         return false
     end
     piece.texture = 0
-    Pieces.Set(Pieces.data, piece, name, jobs, gangs)
+    Pieces.Set(Pieces.data, piece, name, jobs, gangs, data.colour)
     save(Pieces.FILE, Pieces.data)
     Prices.Set(piece, "*", price)
     TriggerLatentClientEvent("illenium-appearance:client:pieces", -1, 100000, Pieces.data)
@@ -133,4 +133,90 @@ lib.callback.register("illenium-appearance:server:staffSavePiece", function(sour
         name or "usual", price and tostring(math.floor(price + 0.5)) or "usual",
         (jobs or gangs) and table.concat({ table.concat(jobs or {}, ", "), table.concat(gangs or {}, ", ") }, " ") or "everybody"))
     return true
+end)
+
+-- Outfits of a store (shared/storeoutfits.lua)
+
+local storeOutfits = StoreOutfits.Decode(LoadResourceFile(RESOURCE, StoreOutfits.FILE))
+
+local function getClothingStore(storeIndex)
+    storeIndex = math.tointeger(storeIndex)
+    local store = storeIndex and Config.Stores[storeIndex]
+    return store and store.type == "clothing" and store or nil, storeIndex
+end
+
+lib.callback.register("illenium-appearance:server:storeOutfits", function(_, storeIndex, model)
+    local store = getClothingStore(storeIndex)
+    local list = {}
+    for _, outfit in ipairs(store and storeOutfits.stores[Stock.StoreKey(store)] or {}) do
+        if outfit.model == model then
+            list[#list + 1] = outfit
+        end
+    end
+    return list
+end)
+
+-- Hair is the barber's and the face nobody's to sell
+local function withoutBody(components)
+    local list = {}
+    for _, component in pairs(components) do
+        if component.component_id ~= 0 and component.component_id ~= 2 then
+            list[#list + 1] = component
+        end
+    end
+    return list
+end
+
+-- Returns the id, or false and "invalid" | "exists" | "limit" | "notSold" (a piece this store does not sell)
+lib.callback.register("illenium-appearance:server:staffSaveOutfit", function(source, storeIndex, name, model, components, props)
+    local store, index = getClothingStore(storeIndex)
+    if not IsShopStaff(source) or not store or not MODELS[model] or type(name) ~= "string" then
+        return false, "invalid"
+    end
+    name = name:gsub("%c", " "):match("^%s*(.-)%s*$")
+    local length = utf8.len(name)
+    local look = Validation.SanitizeAppearance({ model = model, components = components, props = props }, { partial = true })
+    if not length or length < 1 or length > StoreOutfits.MAX_NAME or not look or not look.components or not look.props then
+        return false, "invalid"
+    end
+    local key = Stock.StoreKey(store)
+    local list = storeOutfits.stores[key] or {}
+    if #list >= StoreOutfits.MAX_PER_STORE then
+        return false, "limit"
+    end
+    for _, outfit in ipairs(list) do
+        if outfit.model == model and outfit.name:lower() == name:lower() then
+            return false, "exists"
+        end
+    end
+    local outfit = { id = storeOutfits.nextId, name = name, model = model, components = withoutBody(look.components), props = look.props }
+    if StoreOutfits.Any(outfit, function(piece) return Stock.IsHidden(store, piece) end) then
+        return false, "notSold"
+    end
+    storeOutfits.nextId = storeOutfits.nextId + 1
+    list[#list + 1] = outfit
+    storeOutfits.stores[key] = list
+    save(StoreOutfits.FILE, storeOutfits)
+    LogShopStaff(source, ("put the outfit \"%s\" (%s) on sale in store %d"):format(name, model, index))
+    return outfit.id
+end)
+
+lib.callback.register("illenium-appearance:server:staffDeleteOutfit", function(source, storeIndex, id)
+    local store, index = getClothingStore(storeIndex)
+    id = math.tointeger(id)
+    if not IsShopStaff(source) or not store or not id then
+        return false
+    end
+    local key = Stock.StoreKey(store)
+    local list = storeOutfits.stores[key] or {}
+    for i, outfit in ipairs(list) do
+        if outfit.id == id then
+            table.remove(list, i)
+            storeOutfits.stores[key] = #list > 0 and list or nil
+            save(StoreOutfits.FILE, storeOutfits)
+            LogShopStaff(source, ("took the outfit \"%s\" off sale in store %d"):format(outfit.name, index))
+            return true
+        end
+    end
+    return false
 end)

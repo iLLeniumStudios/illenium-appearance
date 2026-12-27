@@ -34,8 +34,10 @@ All notable changes to illenium-appearance are documented here. The format follo
 
 - Staff mode in the clothing stores (`Config.StaffMode`, key M, ace `command.appearancestaff`): choose piece by piece, or
   for everything shown, what this store sells, and set the arms of a top on your own character. Key C gives a piece
-  its own name and price and keeps it for some jobs and gangs, in every store. Works with pictures and with numbers, with
-  and without clothing items. Saved at once for every player in `data/stock.json`, `data/pieces.json` and `data/autoarms.json`; the server refuses to sell what a store does not have.
+  its own name, price and colour (for the colour filter, also without pictures) and keeps it for some jobs and gangs, in every store. Under Outfits staff put the look they wear on
+  sale: players try it on and pay for the pieces they do not own. Works with pictures and with numbers, with
+  and without clothing items. Saved at once for every player in `data/stock.json`, `data/pieces.json`,
+  `data/storeoutfits.json` and `data/autoarms.json`; the server refuses to sell what a store does not have.
 - `scale` in the theme (`shared/theme.lua`, 0.6-1.3, default 1): the size of the whole menu. On a server with
   illenium-framework the menu follows the server's and the player's interface size, also while it is open.
 - `Config.OutfitFigures`: how many figures show the neighbouring outfits, or none.

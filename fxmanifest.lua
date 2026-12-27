@@ -19,6 +19,7 @@ shared_scripts {
   "shared/drafts.lua",
   "shared/stock.lua",
   "shared/pieces.lua",
+  "shared/storeoutfits.lua",
   "shared/thumbnails.lua",
   "shared/blacklist.lua",
   "shared/whitelist.lua",

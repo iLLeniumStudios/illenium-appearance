@@ -105,11 +105,11 @@ local function addWorkOutfits(list, isJob, model)
     end
 end
 
--- EditorOutfitList: the player's outfits (all models, from the server) for the current ped, then the work outfits (not in
+-- EditorOutfitList: what the store sells (client/staffmode.lua), the player's outfits (all models, from the server) for the current ped, then the work outfits (not in
 -- an outfit room: uniforms belong to the locker room)
 local function getOutfitList(playerOutfits)
     local model = client.getPedModel(cache.ped)
-    local list = {}
+    local list = client.getStoreOutfits()
     for i = 1, #playerOutfits do
         local outfit = playerOutfits[i]
         if outfit.model == model then

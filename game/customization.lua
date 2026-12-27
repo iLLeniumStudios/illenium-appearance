@@ -90,6 +90,8 @@ local function allowedForPlayer(item)
         or (item.discordRoles and listContainsAny(item.discordRoles, allowedDiscordRoles))
 end
 
+client.isAllowedForPlayer = allowedForPlayer
+
 -- Each model once: a ped listed in several entries (an open list and a gated one) would repeat in the UI's model list
 local function filterPedModelsForPlayer(pedConfigs)
     local playerPeds, listed = {}, {}

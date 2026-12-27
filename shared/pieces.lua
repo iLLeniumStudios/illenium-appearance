@@ -1,6 +1,7 @@
 -- What staff wrote on single pieces of clothing in staff mode (Config.StaffMode, client/staffmode.lua), for every store:
 --   data/pieces.json { version = 1, pieces = { [model] = { ["component:11"] = { [Stock.PieceKey] =
---     { drawable, name?, jobs? = { "police" }, gangs? = { "ballas" } } } } } }
+--     { drawable, name?, jobs? = { "police" }, gangs? = { "ballas" }, colour? = "#rrggbb" } } } } }
+-- colour: for the colour filter, over the colour measured from the piece's picture.
 -- jobs / gangs: only they are offered the piece, on top of Config.Blacklist and Config.Whitelist. The price is kept with
 -- the other price overrides (server/prices.lua).
 Pieces = {
@@ -32,6 +33,11 @@ function Pieces.OfSlot(model, kind, id)
     return slots and slots[("%s:%d"):format(kind, id)] or nil
 end
 
+---Whether a value is a colour as the page sends it ("#rrggbb")
+function Pieces.IsColour(value)
+    return type(value) == "string" and value:match("^#%x%x%x%x%x%x$") ~= nil
+end
+
 function Pieces.Find(piece)
     local entries = Pieces.OfSlot(piece.model, piece.kind, piece.id)
     if not entries then
@@ -49,12 +55,13 @@ function Pieces.Find(piece)
     return entry
 end
 
----Writes on one piece; an entry without name, jobs and gangs goes, and so do empty tables
-function Pieces.Set(data, piece, name, jobs, gangs)
+---Writes on one piece; an entry with nothing on it goes, and so do empty tables
+function Pieces.Set(data, piece, name, jobs, gangs, colour)
     local slotKey = ("%s:%d"):format(piece.kind, piece.id)
     local slots = data.pieces[piece.model] or {}
     local entries = slots[slotKey] or {}
-    entries[Stock.PieceKey(piece)] = (name or jobs or gangs) and { drawable = piece.drawable, name = name, jobs = jobs, gangs = gangs } or nil
+    entries[Stock.PieceKey(piece)] = (name or jobs or gangs or colour)
+        and { drawable = piece.drawable, name = name, jobs = jobs, gangs = gangs, colour = colour } or nil
     slots[slotKey] = next(entries) and entries or nil
     data.pieces[piece.model] = next(slots) and slots or nil
 end

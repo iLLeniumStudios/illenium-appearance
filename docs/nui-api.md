@@ -192,10 +192,17 @@ players with the ace; the server checks it again on every change.
 // appearance_staff_arms: { reset?: boolean } -> { success, arms?, appearanceSettings?, appearanceData? }
 //   the worn arms become the arms of the worn top; reset forgets what staff chose for it
 // appearance_staff_piece: { kind, id, drawable }
-//   -> { success, name?, price?, usualPrice?, jobs: string[], gangs: string[], groups: { type, name, label }[] }
+//   -> { success, name?, price?, usualPrice?, colour?, jobs: string[], gangs: string[], groups: { type, name, label }[] }
 //   what staff wrote on a piece, for every store; usualPrice is absent where stores do not charge per piece
-// appearance_staff_save_piece: { kind, id, drawable, name?, price?, jobs, gangs } -> { success, limited? }
+// appearance_staff_save_piece: { kind, id, drawable, name?, price?, colour?, jobs, gangs } -> { success, limited? }
+//   colour: '#rrggbb' for the colour filter; appearance_get_thumbnails answers it as `marked` (whole slot, over `colours`)
 //   replaces it; what is missing goes back to usual. Ask for the names and prices of the piece again after it
+// appearance_staff_save_outfit: { name } -> { success, id?, error?: 'invalid' | 'exists' | 'limit' | 'notSold' | 'failed' }
+//   the worn clothes become an outfit this store sells; notSold: a piece of it is not sold here
+// appearance_staff_delete_outfit: { id } -> { success }
 ```
+
+`appearance_get_outfits` lists the outfits of the store first, with `source: 'store'`, for every player: without the ones
+holding a piece the player cannot buy there. Trying one on puts its pieces into the cart; it has no price of its own.
 
 Offer no purchase while it is on, and put the clothes from before back when it ends.

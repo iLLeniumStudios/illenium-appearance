@@ -95,6 +95,18 @@ local function writtenOn(ped, kind, id, drawable)
     return Pieces.Find({ model = model, kind = kind, id = id, drawable = drawable, collection = slot.collection, localIndex = slot.localIndex })
 end
 
+---Colours staff gave pieces of a slot: { { drawable, colour } }
+function client.getStaffColours(kind, id)
+    local list, ped = {}, cache.ped
+    for key, entry in pairs(Pieces.OfSlot(client.getPedModel(ped), kind, id) or {}) do
+        local drawable = entry.colour and drawableOfKey(ped, kind, id, key)
+        if drawable then
+            list[#list + 1] = { drawable = drawable, colour = entry.colour }
+        end
+    end
+    return list
+end
+
 ---The name staff gave a piece, or nil
 function client.getStaffName(kind, id, drawable)
     local entry = writtenOn(cache.ped, kind, id, drawable)
@@ -214,7 +226,7 @@ local function toStaffSlot(data)
     return data.kind, id, withCollection(cache.ped, data.kind, id, drawable)
 end
 
--- { kind, id, drawable } -> { success, name?, price?, usualPrice?, jobs, gangs, groups }: what staff wrote on a piece
+-- { kind, id, drawable } -> { success, name?, price?, usualPrice?, colour?, jobs, gangs, groups }: what staff wrote on a piece
 RegisterNUICallback("appearance_staff_piece", function(data, cb)
     local kind, id, slot = toStaffSlot(data)
     if not kind then
@@ -228,11 +240,11 @@ RegisterNUICallback("appearance_staff_piece", function(data, cb)
         return
     end
     local entry = writtenOn(ped, kind, id, slot.drawable) or {}
-    answer.success, answer.name, answer.jobs, answer.gangs = true, entry.name, entry.jobs or {}, entry.gangs or {}
+    answer.success, answer.name, answer.colour, answer.jobs, answer.gangs = true, entry.name, entry.colour, entry.jobs or {}, entry.gangs or {}
     cb(answer)
 end)
 
--- { kind, id, drawable, name?, price?, jobs, gangs } -> { success, limited? }; what is missing goes back to usual
+-- { kind, id, drawable, name?, price?, colour?, jobs, gangs } -> { success, limited? }; what is missing goes back to usual
 RegisterNUICallback("appearance_staff_save_piece", function(data, cb)
     local kind, id, slot = toStaffSlot(data)
     if not kind then
@@ -240,7 +252,7 @@ RegisterNUICallback("appearance_staff_save_piece", function(data, cb)
         return
     end
     local model = client.getPedModel(cache.ped)
-    local written = { name = data.name, price = data.price, jobs = data.jobs, gangs = data.gangs }
+    local written = { name = data.name, price = data.price, jobs = data.jobs, gangs = data.gangs, colour = data.colour }
     local ok, saved = pcall(lib.callback.await, "illenium-appearance:server:staffSavePiece", false, model, kind, id, slot, written)
     if not ok or saved ~= true then
         cb({ success = false })
@@ -252,6 +264,57 @@ RegisterNUICallback("appearance_staff_save_piece", function(data, cb)
         return type(list) == "table" and #list > 0 and list or nil
     end
     Pieces.Set(Pieces.data, { model = model, kind = kind, id = id, drawable = slot.drawable, collection = slot.collection, localIndex = slot.localIndex },
-        type(data.name) == "string" and data.name:find("%S") and data.name or nil, filled(data.jobs), filled(data.gangs))
+        type(data.name) == "string" and data.name:find("%S") and data.name or nil, filled(data.jobs), filled(data.gangs), data.colour)
     cb({ success = true, limited = getSlotState(kind, id).limited })
+end)
+
+-- Outfits of the store
+
+---What the open store sells as outfits for this ped, offered to the page (client/editor.lua). An outfit with a piece the
+---player cannot buy here is left out; staff mode shows every one.
+function client.getStoreOutfits()
+    local list, store = {}, currentStore()
+    if not store or store.type ~= "clothing" then
+        return list
+    end
+    local config = client.getConfig()
+    local outfits = lib.callback.await("illenium-appearance:server:storeOutfits", false, config.storeIndex, client.getPedModel(cache.ped)) or {}
+    for _, outfit in ipairs(outfits) do
+        local refused = not isStaffMode() and StoreOutfits.Any(outfit, function(piece)
+            local entry = Pieces.Find(piece)
+            return Stock.IsHidden(store, piece) or (entry ~= nil and (entry.jobs or entry.gangs) ~= nil and not client.isAllowedForPlayer(entry))
+        end)
+        if not refused then
+            local id = ("store:%d"):format(outfit.id)
+            client.offerOutfit(id, outfit, "outfitsInEditor")
+            list[#list + 1] = { id = id, name = outfit.name, source = "store" }
+        end
+    end
+    return list
+end
+
+-- { name } -> { success, id?, error? }: the worn clothes become an outfit this store sells
+RegisterNUICallback("appearance_staff_save_outfit", function(data, cb)
+    if not isStaffMode() or not currentStore() or type(data) ~= "table" then
+        cb({ success = false, error = "invalid" })
+        return
+    end
+    local ped = cache.ped
+    local ok, id, reason = pcall(lib.callback.await, "illenium-appearance:server:staffSaveOutfit", false, client.getConfig().storeIndex, data.name,
+        client.getPedModel(ped), client.getPedComponents(ped), client.getPedProps(ped))
+    if not ok or not id then
+        cb({ success = false, error = ok and reason or "failed" })
+        return
+    end
+    cb({ success = true, id = ("store:%d"):format(id) })
+end)
+
+-- { id } of a store outfit -> { success }
+RegisterNUICallback("appearance_staff_delete_outfit", function(data, cb)
+    local id = isStaffMode() and currentStore() and type(data) == "table" and type(data.id) == "string" and data.id:match("^store:(%d+)$")
+    local ok, deleted = false, false
+    if id then
+        ok, deleted = pcall(lib.callback.await, "illenium-appearance:server:staffDeleteOutfit", false, client.getConfig().storeIndex, tonumber(id))
+    end
+    cb({ success = ok and deleted == true })
 end)

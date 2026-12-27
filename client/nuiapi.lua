@@ -63,10 +63,10 @@ local function getPagePrices(ped, kind, id, from, to)
     return list
 end
 
--- { kind, id, from?, to? } -> { entries = { { drawable, url, textures, mode, colours? } }, count, prices? = { { drawable, price } } }: images
+-- { kind, id, from?, to? } -> { entries = { { drawable, url, textures, mode, colours? } }, count, prices? = { { drawable, price } }, marked = { { drawable, colour } } }: images
 -- of a range of drawables of the current ped (lazy loading: ask for the visible range; drawables without an image are left
 -- out, and without feature thumbnailApi there are none) and, in clothing stores priced per piece, every drawable's price.
--- mode "garment": the piece alone; "ped": hair and overlays on the head
+-- marked: colours staff gave pieces of the whole slot (client/staffmode.lua). mode "garment": the piece alone; "ped": hair and overlays on the head
 RegisterNUICallback("appearance_get_thumbnails", function(data, cb)
     local kind, id = type(data) == "table" and data.kind, type(data) == "table" and tonumber(data.id)
     local images = isFeature("thumbnailApi")
@@ -87,7 +87,7 @@ RegisterNUICallback("appearance_get_thumbnails", function(data, cb)
             end
         end
     end
-    cb({ entries = entries, count = count, prices = getPagePrices(ped, kind, id, from, to) })
+    cb({ entries = entries, count = count, prices = getPagePrices(ped, kind, id, from, to), marked = client.getStaffColours(kind, id) })
 end)
 
 -- { kind, id, drawable, texture } -> { url } (nil when there is no image): one piece, e.g. a texture of the selected drawable
