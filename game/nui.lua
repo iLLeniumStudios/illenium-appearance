@@ -211,6 +211,21 @@ RegisterNUICallback("rotate_right", function(_, cb)
     client.pedTurn(cache.ped, -10.0)
 end)
 
+-- A theme made for the default UI (it has an `illume` table) gives another UI variant only its flat colours: those keep
+-- the black and white of the "default" theme, their own look
+local function currentTheme()
+    local current = Config.Theme.currentTheme
+    if client.getUIVariant() ~= "default" then
+        local hasDefault, forIllume = false, false
+        for _, theme in ipairs(Config.Theme.themes) do
+            hasDefault = hasDefault or theme.id == "default"
+            forIllume = forIllume or theme.id == current and theme.illume ~= nil
+        end
+        return hasDefault and forIllume and "default" or current
+    end
+    return current
+end
+
 RegisterNUICallback("get_theme_configuration", function(_, cb)
-    cb({ currentTheme = Config.Theme.currentTheme, themes = Config.Theme.themes, scale = client.getInterfaceScale() })
+    cb({ currentTheme = currentTheme(), themes = Config.Theme.themes, scale = client.getInterfaceScale() })
 end)

@@ -16,7 +16,7 @@ Config.RCoreTattoosCompatibility = false
 
 Config.AsynchronousLoading = false -- Change this to false if you want the NUI data to load before displaying the appearance UI
 
-Config.UI = "default" -- UI variant for the whole server (a folder in web/dist); the replicated convar `setr illenium-appearance:ui <variant>` overrides it
+Config.UI = "default" -- UI variant for the whole server (a folder in web/dist): "default", or "classic" for the look of 6.x; the replicated convar `setr illenium-appearance:ui <variant>` overrides it
 Config.EnableOrbitCamera = true -- Drag / scroll the empty screen area to orbit and zoom the camera (when the UI variant supports it)
 Config.EnableRandomize = true -- "Randomize appearance" button for new characters and the ped menu (when the UI variant supports it)
 Config.RandomOutfit = { enabled = false, components = { 4, 6, 8, 11 }, props = { 0, 1 }, propChance = 0.35 } -- "Random outfit" button: random legs, shoes, undershirt and top, and each prop with `propChance`; only sections open in the menu (when the UI variant supports it)

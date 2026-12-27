@@ -153,7 +153,8 @@ and APIs: [docs/core-api.md](docs/core-api.md), [docs/nui-api.md](docs/nui-api.m
 
 ### Removed
 
-- The `chase` and `murderface` UI variants (`Config.UI` falls back to `default`).
+- The `chase` and `murderface` UI variants (`Config.UI` falls back to `default`). The UI of 6.x stays as
+  `Config.UI = "classic"`.
 
 ### Changed
 

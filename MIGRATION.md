@@ -6,6 +6,8 @@ Nothing changes until you turn the new options on, except:
   no `Config.ClothingPrices` keeps its prices; move them when you next edit the config.
 - **`/migrateskins`:** takes the source (`qb-clothing`, `fivem-appearance`, `skinchanger`) on every framework and only
   previews; add `apply` to write. Back up first.
+- **The UI is new.** `Config.UI = "classic"` (or `setr illenium-appearance:ui classic`) keeps the one of 6.x, without
+  staff mode and the other new screens. The `chase` and `murderface` variants are gone.
 - **Shops** open when any account in `Config.ShopPayment.accounts` (default `{ "cash" }`) can pay the store price.
 - **Character creation drafts** are on (`Config.CreatorDrafts`): a creation interrupted by a crash resumes where it
   stopped. Set `enabled = false` to turn it off.
