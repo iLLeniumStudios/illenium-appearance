@@ -26,6 +26,15 @@ Wardrobe with owned clothes, barber, outfits on live figures and the locker room
 <img src="docs/images/wardrobe-dark.webp" alt="Wardrobe" width="49%" /> <img src="docs/images/barber-bright.webp" alt="Barber" width="49%" />
 <img src="docs/images/outfits-dark.webp" alt="Outfits on live figures" width="49%" /> <img src="docs/images/locker-dark.webp" alt="Locker room" width="49%" />
 
+Character creator and tattoo parlour:
+
+<img src="docs/images/creator-bright.webp" alt="Character creator" width="49%" /> <img src="docs/images/tattoos-dark.webp" alt="Tattoo parlour" width="49%" />
+
+[Staff mode](#staff-mode): what a store sells, the arms of a top, the name, price, colour and jobs of a piece, and outfits for sale:
+
+<img src="docs/images/staff-dark.webp" alt="Staff mode with pictures" width="49%" /> <img src="docs/images/staff-numbers-dark.webp" alt="Staff mode with numbers" width="49%" />
+<img src="docs/images/staff-piece-dark.webp" alt="Name, price, colour and jobs of a piece" width="49%" /> <img src="docs/images/store-outfits-dark.webp" alt="Outfits a store sells" width="49%" />
+
 The screens come from the UI's mock (illenium-appearance-source); in game the panels sit over your character.
 
 ## Supported Frameworks
