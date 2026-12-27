@@ -177,7 +177,7 @@ end
 function OpenGroupOutfits(groupName, groupType)
     local outfits = GetGroupOutfits(groupName, groupType)
     if not outfits then
-        lib.notify({
+        Interface.notify({
             title = _L("outfits.group.failure.title"),
             description = string.format(_L("outfits.group.failure.description"), tostring(groupName)),
             type = "error",
@@ -193,7 +193,7 @@ end
 local pendingShareRequestID
 
 RegisterNetEvent("illenium-appearance:client:outfitShareRequest", function(data)
-    -- One dialog at a time (lib.alertDialog refuses a second one): a request arriving while one is open expires on the
+    -- One dialog at a time (Interface.alertDialog refuses a second one): a request arriving while one is open expires on the
     -- server, and the open dialog keeps its id so its timer and answer still apply
     if pendingShareRequestID then
         return
@@ -201,10 +201,10 @@ RegisterNetEvent("illenium-appearance:client:outfitShareRequest", function(data)
     pendingShareRequestID = data.id
     SetTimeout(data.timeout * 1000, function()
         if pendingShareRequestID == data.id then
-            lib.closeAlertDialog()
+            Interface.closeAlertDialog()
         end
     end)
-    local result = lib.alertDialog({
+    local result = Interface.alertDialog({
         header = _L("outfits.share.request.title"),
         content = string.format(_L("outfits.share.request.description"), data.sender, data.outfitName),
         centered = true,
@@ -228,6 +228,6 @@ end)
 RegisterNetEvent("illenium-appearance:client:outfitShareCancelled", function(requestID)
     if pendingShareRequestID == requestID then
         pendingShareRequestID = nil
-        lib.closeAlertDialog()
+        Interface.closeAlertDialog()
     end
 end)

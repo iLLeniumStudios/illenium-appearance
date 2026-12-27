@@ -43,17 +43,37 @@ function Framework.GetPlayerID(playerId)
     end
 end
 
-function Framework.HasMoney(playerId, type, amount)
-    return exports.ox_inventory:GetItemCount(playerId, moneyItems[type] or type) >= amount
+-- "bank" is the character's ox_core account (Config.ShopPayment); every other type is an ox_inventory item
+local function getBankAccount(playerId)
+    local player = getActivePlayer(playerId)
+    return player and Ox.GetCharacterAccount(player.charId) or nil
+end
+
+function Framework.HasMoney(playerId, moneyType, amount)
+    if moneyType == "bank" then
+        local account = getBankAccount(playerId)
+        return account ~= nil and (tonumber(account.balance) or 0) >= amount
+    end
+    return exports.ox_inventory:GetItemCount(playerId, moneyItems[moneyType] or moneyType) >= amount
 end
 
 -- ox_inventory's RemoveItem takes no reason; it logs the invoking resource instead
-function Framework.RemoveMoney(playerId, type, amount)
-    return (exports.ox_inventory:RemoveItem(playerId, moneyItems[type] or type, amount))
+function Framework.RemoveMoney(playerId, moneyType, amount)
+    if moneyType == "bank" then
+        local account = getBankAccount(playerId)
+        local result = account and account.removeBalance({ amount = amount, message = "illenium-appearance" })
+        return type(result) == "table" and result.success == true
+    end
+    return (exports.ox_inventory:RemoveItem(playerId, moneyItems[moneyType] or moneyType, amount))
 end
 
-function Framework.AddMoney(playerId, type, amount)
-    return (exports.ox_inventory:AddItem(playerId, moneyItems[type] or type, amount))
+function Framework.AddMoney(playerId, moneyType, amount)
+    if moneyType == "bank" then
+        local account = getBankAccount(playerId)
+        local result = account and account.addBalance({ amount = amount, message = "illenium-appearance" })
+        return type(result) == "table" and result.success == true
+    end
+    return (exports.ox_inventory:AddItem(playerId, moneyItems[moneyType] or moneyType, amount))
 end
 
 function Framework.GetJob(playerId)
@@ -62,6 +82,18 @@ end
 
 function Framework.GetGang(playerId)
     return (getGroupByType(playerId, "gang"))
+end
+
+---Every job and gang for the pickers of staff: { { name, label, type = "job" | "gang" } }
+function Framework.GetGroups()
+    local lists = { job = {}, gang = {} }
+    for _, name in ipairs(GlobalState.groups or {}) do
+        local group = Ox.GetGroup(name)
+        if group and lists[group.type] then
+            lists[group.type][name] = group
+        end
+    end
+    return Framework.ListGroups(lists.job, lists.gang)
 end
 
 -- Group outfits: any group of the player called groupName; groups of type "gang" are gangs, every other group counts as a job.
@@ -112,8 +144,9 @@ function Framework.GetAppearance(charId, model)
 end
 
 -- Server-side events from ox_core (server/player/class.ts); the client's ox:playerLogout fires after charId is cleared
-AddEventHandler("ox:playerLogout", function(_, _, charId)
+AddEventHandler("ox:playerLogout", function(playerId, _, charId)
     ResetOutfitCache(tostring(charId))
+    EndTattooVisit(playerId)
 end)
 
 AddEventHandler("ox:deletedCharacter", function(_, _, charId)

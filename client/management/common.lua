@@ -23,6 +23,7 @@ function Management.AddBackMenuItem(managementMenu, args)
     managementMenu.options[#managementMenu.options+1] = {
         title = _L("menu.returnTitle"),
         icon = "fa-solid fa-angle-left",
+        action = true,
         event = bossMenuEvent
     }
 end

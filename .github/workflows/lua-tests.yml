@@ -19,3 +19,13 @@ jobs:
         run: luarocks install busted
       - name: Run the specs (tests/spec, configured in .busted)
         run: busted
+
+  js:
+    name: bun test (thumbnail image processing)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+      - name: Run the JS tests (tests/js)
+        working-directory: tests
+        run: bun test js

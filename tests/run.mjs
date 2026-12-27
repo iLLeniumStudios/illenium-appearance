@@ -41,6 +41,11 @@ if (lauxlib.luaL_loadfile(L, to_luastring("tests/support/run_specs.lua")) !== lu
     console.error(lua.lua_tojsstring(L, -1));
     process.exit(1);
 }
+// Room for one argument per spec (a new state guarantees only LUA_MINSTACK = 20 free slots)
+if (!lua.lua_checkstack(L, specs.length + 1)) {
+    console.error("Too many specs for the Lua stack");
+    process.exit(1);
+}
 for (const spec of specs) {
     lua.lua_pushstring(L, to_luastring(spec));
 }

@@ -66,6 +66,11 @@ end
 Framework.GetJob = getJob
 Framework.GetGang = getJob
 
+---Every job for the pickers of staff: { { name, label, type = "job" } }
+function Framework.GetGroups()
+    return Framework.ListGroups(ESX.GetJobs(), {})
+end
+
 -- Group outfits: ESX has one job, which also serves as the gang. groupType: nil, "job" or "gang"
 function Framework.GetGroupMembership(src, groupName, groupType)
     local job = getJob(src)
@@ -106,6 +111,7 @@ end
 -- ESX drops the player object right after this event, so the per-character outfit cache is cleared here (logout and disconnect)
 AddEventHandler("esx:playerDropped", function(playerId)
     ResetOutfitCache(Framework.GetPlayerID(playerId))
+    EndTattooVisit(playerId)
 end)
 
 function Framework.GetAppearance(citizenID)

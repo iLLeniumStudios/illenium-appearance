@@ -25,6 +25,9 @@ local function getOfferedOutfit(id)
     end
     return offered[id]
 end
+-- client/nuiapi.lua: outfit management by the ids of appearance_get_outfits ({ outfit, feature }; player outfits carry
+-- their database id, work outfits their GetPlayerJobOutfits entry as `work`)
+client.getOfferedOutfit, client.offerOutfit = getOfferedOutfit, offerOutfit
 
 -- Clothing slots the current menu edits (the tracker keeps "scarf and chains" locked)
 local function isComponentEditable(config, componentId)
@@ -75,6 +78,7 @@ local function fromJobOutfitData(data)
     end
     return components, props
 end
+client.fromJobOutfitData = fromJobOutfitData
 
 -- Work outfits of the player's job (isJob) or gang for the current ped
 local function addWorkOutfits(list, isJob, model)
@@ -95,16 +99,17 @@ local function addWorkOutfits(list, isJob, model)
         local fits = outfit.model == model or (outfit.model == nil and client.isPedFreemodeModel(cache.ped))
         if type(components) == "table" and fits then
             local id = ("%s:%d"):format(source, i)
-            offerOutfit(id, { components = components, props = type(props) == "table" and props or {} }, "outfitsInEditor")
+            offerOutfit(id, { components = components, props = type(props) == "table" and props or {}, work = outfit }, "outfitsInEditor")
             list[#list + 1] = { id = id, name = tostring(outfit.name), source = source }
         end
     end
 end
 
--- EditorOutfitList: the player's outfits (all models, from the server) for the current ped, then the work outfits
+-- EditorOutfitList: what the store sells (client/staffmode.lua), the player's outfits (all models, from the server) for the current ped, then the work outfits (not in
+-- an outfit room: uniforms belong to the locker room)
 local function getOutfitList(playerOutfits)
     local model = client.getPedModel(cache.ped)
-    local list = {}
+    local list = client.getStoreOutfits()
     for i = 1, #playerOutfits do
         local outfit = playerOutfits[i]
         if outfit.model == model then
@@ -113,8 +118,10 @@ local function getOutfitList(playerOutfits)
             list[#list + 1] = { id = id, name = outfit.name, source = "player" }
         end
     end
-    addWorkOutfits(list, true, model)
-    addWorkOutfits(list, false, model)
+    if client.getConfig().menu ~= "outfits" then
+        addWorkOutfits(list, true, model)
+        addWorkOutfits(list, false, model)
+    end
     return { outfits = list, saved = #playerOutfits, max = Config.MaxOutfits }
 end
 
@@ -123,8 +130,7 @@ local function isOutfitsPanelOpen(config)
 end
 
 -- Only the clothing sections this menu edits; hair and makeup stored with the outfit only where the menu edits them
-local function applyOutfit(outfit, config)
-    local ped = cache.ped
+local function applyOutfit(ped, outfit, config)
     for _, component in pairs(outfit.components or {}) do
         if type(component) == "table" and isComponentEditable(config, component.component_id) then
             client.setPedComponent(ped, component)
@@ -150,13 +156,14 @@ local function applyOutfit(outfit, config)
         end
     end
 end
+client.applyOutfit = applyOutfit
 
 RegisterNUICallback("appearance_get_outfits", function(_, cb)
     if not isOutfitsPanelOpen(client.getConfig()) then
         cb({ outfits = {}, saved = 0, max = Config.MaxOutfits })
         return
     end
-    cb(getOutfitList(lib.callback.await("illenium-appearance:server:getOutfits", false) or {}))
+    cb(client.getLockerList() or getOutfitList(lib.callback.await("illenium-appearance:server:getOutfits", false) or {}))
 end)
 
 RegisterNUICallback("appearance_apply_outfit", function(data, cb)
@@ -169,7 +176,7 @@ RegisterNUICallback("appearance_apply_outfit", function(data, cb)
     end
     -- The answer comes with every clothes toggle on: slots the outfit leaves alone get back what was taken off
     client.restoreRemovedClothes()
-    applyOutfit(entry.outfit, config)
+    applyOutfit(cache.ped, entry.outfit, config)
     cb(getAppearanceUpdate())
 end)
 
@@ -232,7 +239,7 @@ RegisterNUICallback("appearance_get_starter_outfits", function(_, cb)
 end)
 
 local function addStarterOutfit()
-    local response = lib.inputDialog(_L("starterOutfits.add.title"), {
+    local response = Interface.inputDialog(_L("starterOutfits.add.title"), {
         { type = "input", label = _L("starterOutfits.add.name"), required = true, min = 1, max = MAX_OUTFIT_NAME_LENGTH }
     })
     if not response or not response[1] then
@@ -243,7 +250,7 @@ local function addStarterOutfit()
 end
 
 local function deleteStarterOutfit(outfit)
-    local result = lib.alertDialog({
+    local result = Interface.alertDialog({
         header = _L("starterOutfits.delete.title"),
         content = string.format(_L("starterOutfits.delete.description"), outfit.name),
         centered = true,
@@ -261,6 +268,7 @@ RegisterNetEvent("illenium-appearance:client:starterOutfitsMenu", function(outfi
             title = _L("starterOutfits.add.title"),
             description = _L("starterOutfits.add.description"),
             icon = "plus",
+            action = true,
             onSelect = addStarterOutfit
         }
     }
@@ -275,8 +283,8 @@ RegisterNetEvent("illenium-appearance:client:starterOutfitsMenu", function(outfi
             end
         }
     end
-    lib.registerContext({ id = "illenium_appearance_starter_outfits", title = _L("starterOutfits.title"), options = options })
-    lib.showContext("illenium_appearance_starter_outfits")
+    Interface.registerContext({ id = "illenium_appearance_starter_outfits", title = _L("starterOutfits.title"), options = options })
+    Interface.showContext("illenium_appearance_starter_outfits")
 end)
 
 -- Random outfit
@@ -366,5 +374,6 @@ RegisterNUICallback("appearance_random_outfit", function(_, cb)
     if topChanged then
         client.applyAutoArms(ped)
     end
+    client.applyLayering(ped)
     cb(getAppearanceUpdate())
 end)

@@ -130,29 +130,3 @@ function Framework.ConvertSkinchangerSkin(oldSkin, gender)
 
     return skin
 end
-
-lib.addCommand("migrateskins", { help = "Migrate skins", restricted = "group.admin" }, function(source)
-    local users = Database.Users.GetAll()
-    local convertedSkins = 0
-    if users then
-        for i = 1, #users do
-            local user = users[i]
-            if user.skin then
-                local oldSkin = json.decode(user.skin)
-                if oldSkin.hair_1 then -- Convert only if its an old skin
-                    local skin = json.encode(Framework.ConvertSkinchangerSkin(oldSkin, user.sex))
-                    local affectedRows = Database.Users.UpdateSkinForUser(user.identifier, skin)
-                    if affectedRows then
-                        convertedSkins = convertedSkins + 1
-                    end
-                end
-            end
-        end
-    end
-    lib.notify(source, {
-        title = _L("migrate.success.title"),
-        description = string.format(_L("migrate.success.description"), tostring(convertedSkins)),
-        type = "success",
-        position = Config.NotifyOptions.position
-    })
-end)

@@ -36,7 +36,7 @@ local function canManage(src)
 end
 
 local function notify(src, key, notifyType, ...)
-    lib.notify(src, {
+    Notify(src, {
         title = _L(("starterOutfits.%s.title"):format(key)),
         description = string.format(_L(("starterOutfits.%s.description"):format(key)), ...),
         type = notifyType,

@@ -10,6 +10,11 @@ function IsResourceRunning(name)
     return (state == "started" or state == "starting") and GetResourcePath(name) ~= GetResourcePath(GetCurrentResourceName())
 end
 
+-- Shows the player a notice (fields of lib.notify); the client draws it as Config.Interface says
+function Notify(src, data)
+    TriggerClientEvent("illenium-appearance:client:notify", src, data)
+end
+
 function GenerateNanoID(size)
     local id = ""
     for _ = 1, size do
