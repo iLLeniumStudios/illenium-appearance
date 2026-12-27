@@ -45,6 +45,25 @@ function Framework.Ox()
     return Framework.Name == "ox"
 end
 
+---{ [name] = { label } } of the jobs and the gangs as one list, sorted by label; "none" is qb's word for no gang
+function Framework.ListGroups(jobs, gangs)
+    local list = {}
+    for type, groups in pairs({ job = jobs or {}, gang = gangs or {} }) do
+        for name, group in pairs(groups) do
+            if name ~= "none" then
+                list[#list + 1] = { name = name, label = group.label or name, type = type }
+            end
+        end
+    end
+    table.sort(list, function(a, b)
+        if a.label ~= b.label then
+            return a.label < b.label
+        end
+        return a.name < b.name
+    end)
+    return list
+end
+
 if not Framework.Name then
     print("^1[illenium-appearance] No supported framework is started (qbx_core, ox_core, es_extended or qb-core). Make sure your framework starts before illenium-appearance.^0")
 end

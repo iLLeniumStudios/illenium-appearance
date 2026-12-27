@@ -149,7 +149,9 @@ end
 local function getPieceLabel(piece)
     local name = _L(("clothingItems.slots.%s_%d"):format(piece.kind, piece.id))
     local number = piece.collection and piece.localIndex or piece.drawable
-    local label = piece.texture > 0 and ("%s #%d (%d)"):format(name, number, piece.texture) or ("%s #%d"):format(name, number)
+    local written = Pieces.Find(piece)
+    local label = written and written.name and (piece.texture > 0 and ("%s (%d)"):format(written.name, piece.texture) or written.name)
+        or piece.texture > 0 and ("%s #%d (%d)"):format(name, number, piece.texture) or ("%s #%d"):format(name, number)
     if piece.condition == 0 then
         label = string.format(_L("clothingItems.wornOut"), label)
     end
@@ -298,6 +300,10 @@ local function isPieceAllowed(src, piece, storeIndex)
         lists[2] = { store.blacklist, store.whitelist }
     end
     if store and Stock.IsHidden(store, piece) then
+        return false
+    end
+    local written = Pieces.Find(piece)
+    if written and isGated(written) and not IsEntryAllowedForPlayer(src, written) then
         return false
     end
     for i = 1, #lists do

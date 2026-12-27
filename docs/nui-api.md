@@ -183,13 +183,19 @@ players with the ace; the server checks it again on every change.
 // appearance_staff_mode: { enabled } -> { success, stock, appearanceSettings?, appearanceData? }
 //   replace settings and data like after appearance_change_model. While it is on the settings also hold the pieces the
 //   store does not sell. stock = the editor belongs to a store; without one only the arms can be set
-// appearance_staff_slot: { kind, id } -> { hidden: number[], arms?: { source, drawable? } }
+// appearance_staff_slot: { kind, id } -> { hidden: number[], limited: number[], arms?: { source, drawable? } }
+//   limited = pieces kept for some jobs or gangs;
 //   arms (component 11 only) = what the worn top gets by itself; source: 'forced' (GTA's data) | 'staff' | 'config' |
 //   'auto' and 'review' (capture studio) | 'none'. Ask again for every top
 // appearance_staff_stock: { kind, id, drawables: number[], sold: boolean } -> { success, hidden: number[] }
 //   not for the arms (component 3) and hair (component 2)
 // appearance_staff_arms: { reset?: boolean } -> { success, arms?, appearanceSettings?, appearanceData? }
 //   the worn arms become the arms of the worn top; reset forgets what staff chose for it
+// appearance_staff_piece: { kind, id, drawable }
+//   -> { success, name?, price?, usualPrice?, jobs: string[], gangs: string[], groups: { type, name, label }[] }
+//   what staff wrote on a piece, for every store; usualPrice is absent where stores do not charge per piece
+// appearance_staff_save_piece: { kind, id, drawable, name?, price?, jobs, gangs } -> { success, limited? }
+//   replaces it; what is missing goes back to usual. Ask for the names and prices of the piece again after it
 ```
 
 Offer no purchase while it is on, and put the clothes from before back when it ends.

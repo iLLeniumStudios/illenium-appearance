@@ -24,7 +24,7 @@ local function load()
         [0x5D6160275CAEC8DD] = hashName("p"),
     }
     local env = setmetatable({
-        client = {},
+        client = { getStaffName = function() end },
         Citizen = {
             ResultAsInteger = function() end,
             InvokeNative = function(native, ...) return assert(natives[native], "unexpected native")(...) end,

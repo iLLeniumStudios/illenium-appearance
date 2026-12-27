@@ -171,7 +171,9 @@ In a clothing store, players with the ace `command.appearancestaff` (`Config.Sta
 - **Stock**: Space puts the chosen piece on sale in this store or takes it off; two buttons do it for everything the search and filters show, N shows only what is not sold. The arms and hair have no stock.
 - **Arms of a top**: with a top chosen, `,` and `.` step through the arms on your own character and Enter saves them. They then come with that top for everybody, before GTA's own data. "Back to the usual arms" forgets the choice.
 
-Every change saves at once for all players, in `data/stock.json` and `data/autoarms.json`: keep the `data` folder when you update. Add-on pieces are remembered by their clothing pack, so they stay right when packs are added or removed. The stock works on top of `Config.Blacklist`, `Config.Whitelist` and the lists of the store, which staff mode cannot lift. Players keep and wear what they already own. A store is known by its type and place: moving it in `Config.Stores` starts its stock over. Nothing can be bought while staff mode is on.
+- **Name, price and jobs of a piece**: C opens them for the chosen piece, for every store. An empty field keeps the usual. "Only for" offers the piece to the chosen jobs and gangs only (any grade; grades stay in `Config.Blacklist`), in every clothing menu. The price is the same override as `exports.setClothingPrice` and shows where stores charge per piece.
+
+Every change saves at once for all players, in `data/stock.json`, `data/pieces.json` and `data/autoarms.json` (prices in the resource's KVP): keep the `data` folder when you update. Add-on pieces are remembered by their clothing pack, so they stay right when packs are added or removed. The stock works on top of `Config.Blacklist`, `Config.Whitelist` and the lists of the store, which staff mode cannot lift. Players keep and wear what they already own. A store is known by its type and place: moving it in `Config.Stores` starts its stock over. Nothing can be bought while staff mode is on.
 
 ## UI variants
 

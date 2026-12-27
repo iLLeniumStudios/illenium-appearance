@@ -32,6 +32,12 @@ local function toPiece(data)
     return piece
 end
 
+---Sets or (price nil) removes an override; texture "*" for every texture
+function Prices.Set(piece, texture, price)
+    Prices.GetOverrides()[Pricing.Key(piece, texture)] = price and math.floor(price + 0.5) or nil
+    SetResourceKvp(KVP_KEY, json.encode(overrides))
+end
+
 ---exports.setClothingPrice(piece, price): price of one drawable (every texture when piece.texture is nil) in every
 ---clothing store; price nil removes the override. Returns true when stored.
 exports("setClothingPrice", function(data, price)
@@ -39,9 +45,7 @@ exports("setClothingPrice", function(data, price)
     if not piece or (price ~= nil and (type(price) ~= "number" or price < 0 or price ~= price)) then
         return false
     end
-    local key = Pricing.Key(piece, data.texture == nil and "*" or piece.texture)
-    Prices.GetOverrides()[key] = price and math.floor(price + 0.5) or nil
-    SetResourceKvp(KVP_KEY, json.encode(overrides))
+    Prices.Set(piece, data.texture == nil and "*" or piece.texture, price)
     return true
 end)
 

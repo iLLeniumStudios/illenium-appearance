@@ -1,16 +1,22 @@
 -- Staff mode in the clothing stores (Config.StaffMode; docs/nui-api.md "Staff mode"): staff choose in the open store which
--- pieces it sells and which arms belong to a top. The server checks the permission again on every change.
+-- pieces it sells, which arms belong to a top, and the name, price and jobs of a piece. The server checks the permission again on every change.
 local client = client
 
 local permitted = false -- the server's answer for this session
 local active = false
 
 CreateThread(function()
-    local ok, data = pcall(lib.callback.await, "illenium-appearance:server:stock", false)
-    -- A change sent meanwhile is newer
-    if ok and type(data) == "table" and not Stock.data then
-        Stock.data = data
+    local ok, stock, pieces = pcall(lib.callback.await, "illenium-appearance:server:stock", false)
+    if not ok then
+        return
     end
+    -- A change sent meanwhile is newer
+    Stock.data = Stock.data or stock
+    Pieces.data = Pieces.data or pieces
+end)
+
+RegisterNetEvent("illenium-appearance:client:pieces", function(data)
+    Pieces.data = data
 end)
 
 RegisterNetEvent("illenium-appearance:client:stock", function(data)
@@ -33,18 +39,20 @@ local function currentStore()
     return config and config.storeIndex and Config.Stores[config.storeIndex] or nil
 end
 
+-- A piece key (Stock.PieceKey) as this client's drawable; nil when its pack is not installed any more
+local function drawableOfKey(ped, kind, id, key)
+    local collection, localIndex = key:match("^(.+):(%d+)$")
+    if collection then
+        return client.getGlobalIndexFromCollection(ped, id, collection, tonumber(localIndex), kind == "prop")
+    end
+    return tonumber(key)
+end
+
 ---Drawables of a slot the open store does not sell, on this client's numbers
 local function hiddenDrawables(store, kind, id)
     local ped, list = cache.ped, {}
-    for key, drawable in pairs(store and Stock.Hidden(store, client.getPedModel(ped), kind, id) or {}) do
-        local collection, localIndex = key:match("^(.+):(%d+)$")
-        if collection then
-            -- A pack that is not installed any more hides nothing
-            drawable = client.getGlobalIndexFromCollection(ped, id, collection, tonumber(localIndex), kind == "prop")
-        end
-        if drawable then
-            list[#list + 1] = drawable
-        end
+    for key in pairs(store and Stock.Hidden(store, client.getPedModel(ped), kind, id) or {}) do
+        list[#list + 1] = drawableOfKey(ped, kind, id, key)
     end
     table.sort(list)
     return list
@@ -58,6 +66,39 @@ function client.addStockBlacklist(drawables, store, kind, id)
     for _, drawable in ipairs(hiddenDrawables(store, kind, id)) do
         drawables[#drawables + 1] = drawable
     end
+end
+
+---Pieces staff kept for some jobs and gangs, for everybody else
+function client.addStaffBlacklist(drawables, kind, id, isAllowed)
+    if active or not id then
+        return
+    end
+    local ped = cache.ped
+    for key, entry in pairs(Pieces.OfSlot(client.getPedModel(ped), kind, id) or {}) do
+        if (entry.jobs or entry.gangs) and not isAllowed(entry) then
+            drawables[#drawables + 1] = drawableOfKey(ped, kind, id, key)
+        end
+    end
+end
+
+local function withCollection(ped, kind, id, drawable)
+    local collection, localIndex, collectionDrawable = client.getCollectionData(ped, id, drawable, kind == "prop")
+    return { drawable = drawable, texture = 0, collection = collection, localIndex = localIndex, collectionDrawable = collectionDrawable }
+end
+
+local function writtenOn(ped, kind, id, drawable)
+    local model = client.getPedModel(ped)
+    if not Pieces.OfSlot(model, kind, id) then
+        return
+    end
+    local slot = withCollection(ped, kind, id, drawable)
+    return Pieces.Find({ model = model, kind = kind, id = id, drawable = drawable, collection = slot.collection, localIndex = slot.localIndex })
+end
+
+---The name staff gave a piece, or nil
+function client.getStaffName(kind, id, drawable)
+    local entry = writtenOn(cache.ped, kind, id, drawable)
+    return entry and entry.name
 end
 
 local function isStaffMode()
@@ -81,7 +122,12 @@ RegisterNUICallback("appearance_staff_mode", function(data, cb)
 end)
 
 local function getSlotState(kind, id)
-    local state = { hidden = hiddenDrawables(currentStore(), kind, id) }
+    local state = { hidden = hiddenDrawables(currentStore(), kind, id), limited = {} }
+    for key, entry in pairs(Pieces.OfSlot(client.getPedModel(cache.ped), kind, id) or {}) do
+        if entry.jobs or entry.gangs then
+            state.limited[#state.limited + 1] = drawableOfKey(cache.ped, kind, id, key)
+        end
+    end
     if kind == "component" and id == 11 then
         local ped = cache.ped
         local arms = client.getAutoArms(ped)
@@ -93,20 +139,15 @@ local function getSlotState(kind, id)
     return state
 end
 
--- { kind, id } -> { hidden: number[], arms? = { source, drawable? } }; arms: what the worn top gets by itself
+-- { kind, id } -> { hidden: number[], limited: number[], arms? = { source, drawable? } }; arms: what the worn top gets by itself
 RegisterNUICallback("appearance_staff_slot", function(data, cb)
     local id = type(data) == "table" and tonumber(data.id)
     if not isStaffMode() or not id or not Stock.IsSlot(data.kind, id) then
-        cb({ hidden = {} })
+        cb({ hidden = {}, limited = {} })
         return
     end
     cb(getSlotState(data.kind, id))
 end)
-
-local function withCollection(ped, kind, id, drawable)
-    local collection, localIndex, collectionDrawable = client.getCollectionData(ped, id, drawable, kind == "prop")
-    return { drawable = drawable, texture = 0, collection = collection, localIndex = localIndex, collectionDrawable = collectionDrawable }
-end
 
 -- { kind, id, drawables, sold } -> { success, hidden }
 RegisterNUICallback("appearance_staff_stock", function(data, cb)
@@ -163,4 +204,54 @@ RegisterNUICallback("appearance_staff_arms", function(data, cb)
         appearanceSettings = client.getAppearanceSettings(),
         appearanceData = client.getPedAppearance(ped)
     })
+end)
+
+local function toStaffSlot(data)
+    local id, drawable = type(data) == "table" and tonumber(data.id), type(data) == "table" and math.tointeger(tonumber(data.drawable))
+    if not isStaffMode() or not id or not drawable or drawable < 0 or not Stock.IsSlot(data.kind, id) then
+        return
+    end
+    return data.kind, id, withCollection(cache.ped, data.kind, id, drawable)
+end
+
+-- { kind, id, drawable } -> { success, name?, price?, usualPrice?, jobs, gangs, groups }: what staff wrote on a piece
+RegisterNUICallback("appearance_staff_piece", function(data, cb)
+    local kind, id, slot = toStaffSlot(data)
+    if not kind then
+        cb({ success = false })
+        return
+    end
+    local ped = cache.ped
+    local ok, answer = pcall(lib.callback.await, "illenium-appearance:server:staffPiece", false, client.getConfig().storeIndex, client.getPedModel(ped), kind, id, slot)
+    if not ok or type(answer) ~= "table" then
+        cb({ success = false })
+        return
+    end
+    local entry = writtenOn(ped, kind, id, slot.drawable) or {}
+    answer.success, answer.name, answer.jobs, answer.gangs = true, entry.name, entry.jobs or {}, entry.gangs or {}
+    cb(answer)
+end)
+
+-- { kind, id, drawable, name?, price?, jobs, gangs } -> { success, limited? }; what is missing goes back to usual
+RegisterNUICallback("appearance_staff_save_piece", function(data, cb)
+    local kind, id, slot = toStaffSlot(data)
+    if not kind then
+        cb({ success = false })
+        return
+    end
+    local model = client.getPedModel(cache.ped)
+    local written = { name = data.name, price = data.price, jobs = data.jobs, gangs = data.gangs }
+    local ok, saved = pcall(lib.callback.await, "illenium-appearance:server:staffSavePiece", false, model, kind, id, slot, written)
+    if not ok or saved ~= true then
+        cb({ success = false })
+        return
+    end
+    -- The server's own copy is on its way; the page is answered with the change in it
+    Pieces.data = Pieces.data or Pieces.Empty()
+    local function filled(list)
+        return type(list) == "table" and #list > 0 and list or nil
+    end
+    Pieces.Set(Pieces.data, { model = model, kind = kind, id = id, drawable = slot.drawable, collection = slot.collection, localIndex = slot.localIndex },
+        type(data.name) == "string" and data.name:find("%S") and data.name or nil, filled(data.jobs), filled(data.gangs))
+    cb({ success = true, limited = getSlotState(kind, id).limited })
 end)

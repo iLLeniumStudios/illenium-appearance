@@ -38,6 +38,11 @@ function Framework.GetGang(src)
     return PlayerData and PlayerData.gang
 end
 
+---Every job and gang for the pickers of staff: { { name, label, type = "job" | "gang" } }
+function Framework.GetGroups()
+    return Framework.ListGroups(exports.qbx_core:GetJobs(), exports.qbx_core:GetGangs())
+end
+
 -- The primary group, or a secondary one from PlayerData.jobs / gangs ([name] = grade level)
 local function findGroup(primary, groups, groupName)
     if primary and primary.name == groupName then

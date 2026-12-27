@@ -84,6 +84,18 @@ function Framework.GetGang(playerId)
     return (getGroupByType(playerId, "gang"))
 end
 
+---Every job and gang for the pickers of staff: { { name, label, type = "job" | "gang" } }
+function Framework.GetGroups()
+    local lists = { job = {}, gang = {} }
+    for _, name in ipairs(GlobalState.groups or {}) do
+        local group = Ox.GetGroup(name)
+        if group and lists[group.type] then
+            lists[group.type][name] = group
+        end
+    end
+    return Framework.ListGroups(lists.job, lists.gang)
+end
+
 -- Group outfits: any group of the player called groupName; groups of type "gang" are gangs, every other group counts as a job.
 -- groupType: nil (either), "job" or "gang"
 function Framework.GetGroupMembership(playerId, groupName, groupType)

@@ -223,13 +223,15 @@ local function getBlacklistSettings(group, slot, drawableId, maxDrawable, maxTex
 
     addBlacklistEntries(blacklistSettings, getSlotEntries(Config.Blacklist, gender, group, slot), drawableId)
     addWhitelistEntries(blacklistSettings, getSlotEntries(Config.Whitelist, gender, group, slot), drawableId, maxDrawable, maxTexture)
+    local kind, id = group == "props" and "prop" or "component", slotIds[group] and slotIds[group][slot]
+    client.addStaffBlacklist(blacklistSettings.drawables, kind, id, allowedForPlayer)
 
     local sessionConfig = client.getConfig()
     local store = sessionConfig and sessionConfig.storeIndex and Config.Stores[sessionConfig.storeIndex]
     if store then
         addBlacklistEntries(blacklistSettings, getSlotEntries(store.blacklist, gender, group, slot), drawableId)
         addWhitelistEntries(blacklistSettings, getSlotEntries(store.whitelist, gender, group, slot), drawableId, maxDrawable, maxTexture)
-        client.addStockBlacklist(blacklistSettings.drawables, store, group == "props" and "prop" or "component", slotIds[group] and slotIds[group][slot])
+        client.addStockBlacklist(blacklistSettings.drawables, store, kind, id)
     end
 
     return blacklistSettings

@@ -48,6 +48,11 @@ function Framework.GetGang(src)
     end
 end
 
+---Every job and gang for the pickers of staff: { { name, label, type = "job" | "gang" } }
+function Framework.GetGroups()
+    return Framework.ListGroups(QBCore.Shared.Jobs, QBCore.Shared.Gangs)
+end
+
 -- Group outfits: the player's job or gang called groupName (qb-core has one of each). groupType: nil (either), "job" or "gang"
 function Framework.GetGroupMembership(src, groupName, groupType)
     local Player = QBCore.Functions.GetPlayer(src)

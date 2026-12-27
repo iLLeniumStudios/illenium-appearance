@@ -18,6 +18,7 @@ shared_scripts {
   "shared/layering.lua",
   "shared/drafts.lua",
   "shared/stock.lua",
+  "shared/pieces.lua",
   "shared/thumbnails.lua",
   "shared/blacklist.lua",
   "shared/whitelist.lua",

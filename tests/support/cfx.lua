@@ -36,6 +36,7 @@ local SHARED_FILES = {
     "shared/layering.lua",
     "shared/drafts.lua",
     "shared/stock.lua",
+    "shared/pieces.lua",
     "shared/thumbnails.lua",
     "shared/blacklist.lua",
     "shared/whitelist.lua",
@@ -526,6 +527,8 @@ local function installFramework(H, name)
         end
         if name == "qbx" then
             H.resourceExports.qbx_core = {
+                GetJobs = function() return { police = { label = "Police" }, mechanic = { label = "Mechanic" } } end,
+                GetGangs = function() return { none = { label = "No gang" }, ballas = { label = "Ballas" } } end,
                 GetPlayer = function(_, src)
                     local p = player(src)
                     return p and { PlayerData = playerData(p) }

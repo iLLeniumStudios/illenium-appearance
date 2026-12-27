@@ -9,6 +9,7 @@ end)
 
 local MALE = "mp_m_freemode_01"
 local STOCK, ARMS = "illenium-appearance:server:staffStock", "illenium-appearance:server:staffArms"
+local PIECE, SAVE = "illenium-appearance:server:staffPiece", "illenium-appearance:server:staffSavePiece"
 local QUOTE, PERMISSIONS = "illenium-appearance:server:quotePurchase", "illenium-appearance:server:GetPlayerPermissions"
 
 -- Player 1 is staff, player 2 a customer in the same store, wearing top 5
@@ -104,5 +105,49 @@ describe("staff mode", function()
         assert.is_table(H.callback(ARMS, 1, "male", 20, { drawable = 4, reset = true }))
         assert.are.equal(before, H.env.Config.AutoArmsOverrides.male[20])
         assert.is_nil((H.callback(ARMS, 1, "male", 20, { drawable = 4, reset = true })))
+    end)
+
+    it("names and prices a piece in every store, and puts the usual ones back", function()
+        local H = new()
+        local usual = H.callback(PIECE, 1, H.store, MALE, "component", 11, { drawable = 20 }).usualPrice
+        assert.is_true(H.callback(SAVE, 1, MALE, "component", 11, { drawable = 20 }, { name = "  Mechanic jacket ", price = 1234 }))
+        local look = Cfx.with(H.getAppearance("CID2"), "component", 11, 20, 0)
+        local line = H.callback(QUOTE, 2, look, "clothing", H.store, "cash").lines[1]
+        assert.are.equal(1234, line.price)
+        local now = H.callback(PIECE, 1, H.store, MALE, "component", 11, { drawable = 20 })
+        assert.are.equal(1234, now.price)
+        assert.are.equal(usual, now.usualPrice)
+        assert.are.same({ { name = "ballas", label = "Ballas", type = "gang" }, { name = "mechanic", label = "Mechanic", type = "job" }, { name = "police", label = "Police", type = "job" } }, now.groups)
+        assert.are.equal("Mechanic jacket", H.env.Pieces.Find({ model = MALE, kind = "component", id = 11, drawable = 20 }).name)
+        assert.is_true(H.callback(SAVE, 1, MALE, "component", 11, { drawable = 20 }, {}))
+        assert.is_nil(H.callback(PIECE, 1, H.store, MALE, "component", 11, { drawable = 20 }).price)
+        assert.are.same({}, H.env.Pieces.data.pieces)
+    end)
+
+    it("sells a piece only to the jobs it is for", function()
+        local H = new()
+        assert.is_true(H.callback(SAVE, 1, MALE, "component", 11, addon, { jobs = { "police", "police" } }))
+        assert.are.equal("refused", status(H, 410))
+        assert.are.equal("refused", status(H, 412, { collection = "pack", localIndex = 3, collectionDrawable = 412 }))
+        H.players[2].job = { name = "police", grade = { level = 0 } }
+        assert.are.equal("buy", status(H, 410))
+        local again = new({ ["data/pieces.json"] = H.resourceFiles["data/pieces.json"] })
+        assert.are.equal("refused", status(again, 410))
+    end)
+
+    it("refuses bad writing and customers", function()
+        local H = new()
+        local function save(src, data)
+            return H.callback(SAVE, src, MALE, "component", 11, { drawable = 20 }, data)
+        end
+        assert.is_false(save(2, { price = 0 }))
+        assert.is_false(save(1, { price = -1 }))
+        assert.is_false(save(1, { price = 0 / 0 }))
+        assert.is_false(save(1, { name = ("x"):rep(41) }))
+        assert.is_false(save(1, { jobs = { {} } }))
+        assert.is_false(save(1, "free"))
+        assert.is_nil((H.callback(PIECE, 2, H.store, MALE, "component", 11, { drawable = 20 })))
+        assert.are.same({}, H.env.Pieces.data.pieces)
+        assert.are.same({}, H.env.Prices.GetOverrides())
     end)
 end)

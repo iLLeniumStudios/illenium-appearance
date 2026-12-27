@@ -63,6 +63,7 @@ function client.getClothingNames(ped, kind, id, from, to)
             name = resolve(ped, isProp, id, drawable)
             slot[drawable] = name
         end
+        name = client.getStaffName(kind, id, drawable) or name
         if name then
             names[#names + 1] = { drawable = drawable, name = name }
         end
