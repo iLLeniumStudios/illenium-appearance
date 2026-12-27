@@ -134,7 +134,7 @@ Config.NotifyOptions = {
 
 Config.OutfitCodeLength = 10
 Config.MaxOutfits = 100 -- Maximum number of saved outfits per character
-Config.OutfitsInEditor = false -- Saved and job / gang outfits listed inside the clothing editor: wear one, save or overwrite one with the current look (when the UI variant supports it). Outfit and clothing rooms then open in the editor too instead of a menu
+Config.OutfitsInEditor = GetConvar("illenium-appearance:outfitsInEditor", "false") == "true" -- true, or `setr illenium-appearance:outfitsInEditor true` in server.cfg. Saved and job / gang outfits listed inside the clothing editor: wear one, save or overwrite one with the current look (when the UI variant supports it). Outfit and clothing rooms then open in the editor too instead of a menu
 Config.OutfitFigures = { enabled = true, count = 4 } -- Inside the editor's outfits, up to `count` (6 at most) figures beside the character wear the outfits next to the chosen one; only the player sees them. Lower it if small interiors get crowded
 Config.StarterOutfits = { enabled = false, command = "starteroutfits", adminGroup = "group.admin" } -- Outfits offered during character creation; members of `adminGroup` (ace principal) curate them in-game with /`command` from their current look. Needs sql/starter_outfits.sql
 Config.OutfitsIncludeHairAndMakeup = false -- Saved player outfits also store hair and the head overlays below (freemode peds only); outfits saved without them keep the current hair / makeup

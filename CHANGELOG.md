@@ -40,6 +40,7 @@ All notable changes to illenium-appearance are documented here. The format follo
   `data/storeoutfits.json` and `data/autoarms.json`; the server refuses to sell what a store does not have.
 - `scale` in the theme (`shared/theme.lua`, 0.6-1.3, default 1): the size of the whole menu. On a server with
   illenium-framework the menu follows the server's and the player's interface size, also while it is open.
+- Convar `illenium-appearance:outfitsInEditor` (`setr`, `true`): turns `Config.OutfitsInEditor` on from server.cfg.
 - `Config.OutfitFigures`: how many figures show the neighbouring outfits, or none.
 - `Config.EditorController`: the whole menu with a controller.
 - The page says beforehand when the picked account cannot pay the total, and shows the condition of owned pieces.
