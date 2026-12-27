@@ -6,7 +6,7 @@ local client = client
 RegisterNetEvent("illenium-appearance:client:wearPackedOutfit", function(outfit)
     -- A packed outfit only fits the model it was saved on; changing the model would need a saved appearance for it
     if client.getPedModel(cache.ped) ~= outfit.model then
-        lib.notify({
+        Interface.notify({
             title = _L("outfits.pack.wear.failure.title"),
             description = _L("outfits.pack.wear.failure.description"),
             type = "error",

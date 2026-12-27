@@ -84,7 +84,7 @@ local function isStaff(src)
 end
 
 local function notify(src, key, kind)
-    lib.notify(src, { title = _L("thumbnails.title"), description = _L(key), type = kind or "error", position = Config.NotifyOptions.position })
+    Notify(src, { title = _L("thumbnails.title"), description = _L(key), type = kind or "error", position = Config.NotifyOptions.position })
 end
 
 -- Who started a publish, for the console log
@@ -333,7 +333,7 @@ local function startCommand(source, args)
         if source <= 0 then
             print("[illenium-appearance] " .. message)
         else
-            lib.notify(source, { title = _L("thumbnails.title"), description = message, type = result.error and "error" or "inform", position = Config.NotifyOptions.position })
+            Notify(source, { title = _L("thumbnails.title"), description = message, type = result.error and "error" or "inform", position = Config.NotifyOptions.position })
         end
         return
     end
@@ -828,7 +828,7 @@ AddEventHandler("illenium-appearance:thumbnails:published", function(src, summar
         sendUrlsToAll()
     end
     if src > 0 and GetPlayerName(src) then
-        lib.notify(src, {
+        Notify(src, {
             title = _L("thumbnails.title"),
             description = _L("thumbnails.publish.done"):format(summary.published, summary.unchanged, summary.failed),
             type = summary.failed > 0 and "warning" or "success",

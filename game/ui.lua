@@ -37,6 +37,8 @@ local SERVER_FEATURES = {
     outfitRooms = function() return Config.OutfitsInEditor end,
     -- Staff in a clothing store: its stock and the arms of the tops (client/staffmode.lua)
     staffMode = function() return client.canUseStaffMode() end,
+    -- Menus, dialogs, notices, key hints and progress bars of this resource (client/interface.lua)
+    interface = function() return true end,
     -- Capture studio panel (client/studio.lua, docs/capture-studio.md)
     studio = function() return Config.Thumbnails.studio.command ~= false end,
 }
@@ -111,6 +113,7 @@ RegisterNUICallback("appearance_get_ui", function(_, cb)
     uiReady = nil
     readyDeadline = GetGameTimer() + READY_TIMEOUT_SECONDS * 1000
     readyWarned = false
+    client.interfaceReloaded()
     cb({ variant = client.getUIVariant() })
 end)
 

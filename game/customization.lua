@@ -318,7 +318,7 @@ local function applyLayering(ped)
         SetPedComponentVariation(ped, 8, result.undershirt.drawable, result.undershirt.texture, 0)
     end
     if result.refused and not layeringRefused then
-        lib.notify({ title = _L("layering.title"), description = _L("layering.clips"), type = "inform", position = Config.NotifyOptions.position })
+        Interface.notify({ title = _L("layering.title"), description = _L("layering.clips"), type = "inform", position = Config.NotifyOptions.position })
     end
     layeringRefused = result.refused == true
     return result

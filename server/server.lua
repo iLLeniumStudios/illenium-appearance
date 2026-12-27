@@ -262,7 +262,7 @@ local function settleLedger(src, ledger, keptAppearance)
         return
     end
     if Framework.AddMoney(src, "cash", refund) then
-        lib.notify(src, {
+        Notify(src, {
             title = _L("purchase.tattoo.refund.title"),
             description = string.format(_L("purchase.tattoo.refund.description"), refund, count),
             type = "inform",
@@ -308,7 +308,7 @@ local function hasReachedOutfitLimit(src, outfits)
     if #outfits < maxOutfits then
         return false
     end
-    lib.notify(src, {
+    Notify(src, {
         title = _L("outfits.save.limit.title"),
         description = string.format(_L("outfits.save.limit.description"), maxOutfits),
         type = "error",
@@ -399,7 +399,7 @@ local function getUniqueOutfitName(citizenID, outfits, name)
 end
 
 local function notifyOutfitShare(src, key, notifyType, ...)
-    lib.notify(src, {
+    Notify(src, {
         title = _L(("outfits.share.%s.title"):format(key)),
         description = string.format(_L(("outfits.share.%s.description"):format(key)), ...),
         type = notifyType,
@@ -546,7 +546,7 @@ lib.callback.register("illenium-appearance:server:payForTattoo", function(source
     end
     if charged then
         ledger.paid[key] = cost
-        lib.notify(src, {
+        Notify(src, {
             title = _L("purchase.tattoo.success.title"),
             description = string.format(_L("purchase.tattoo.success.description"), configTattoo.label, cost),
             type = "success",
@@ -554,7 +554,7 @@ lib.callback.register("illenium-appearance:server:payForTattoo", function(source
         })
         return true
     else
-        lib.notify(src, {
+        Notify(src, {
             title = _L("purchase.tattoo.failure.title"),
             description = _L("purchase.tattoo.failure.description"),
             type = "error",
@@ -669,7 +669,7 @@ end)
 
 -- localeKey: a locale entry with title and description
 local function notifyError(src, localeKey)
-    lib.notify(src, {
+    Notify(src, {
         title = _L(localeKey .. ".title"),
         description = _L(localeKey .. ".description"),
         type = "error",
@@ -843,7 +843,7 @@ lib.callback.register("illenium-appearance:server:purchaseAppearance", function(
             return false
         end
         if money > 0 then
-            lib.notify(src, {
+            Notify(src, {
                 title = _L("purchase.store.success.title"),
                 description = string.format(_L("purchase.store.success.description"), money, shopType),
                 type = "success",
@@ -978,7 +978,7 @@ local function addPlayerOutfit(src, name, model, components, props)
         hair = hairAndMakeup.hair,
         headOverlays = hairAndMakeup.headOverlays
     }
-    lib.notify(src, {
+    Notify(src, {
         title = _L("outfits.save.success.title"),
         description = string.format(_L("outfits.save.success.description"), name),
         type = "success",
@@ -1018,7 +1018,7 @@ local function updatePlayerOutfit(src, id, model, components, props)
             break
         end
     end
-    lib.notify(src, {
+    Notify(src, {
         title = _L("outfits.update.success.title"),
         description = string.format(_L("outfits.update.success.description"), outfitName),
         type = "success",
@@ -1092,7 +1092,7 @@ RegisterNetEvent("illenium-appearance:server:saveManagementOutfit", function(out
         return
     end
 
-    lib.notify(src, {
+    Notify(src, {
         title = _L("outfits.save.success.title"),
             description = string.format(_L("outfits.save.success.description"), outfitData.Name),
         type = "success",
@@ -1451,7 +1451,7 @@ if Config.EnablePedMenu then
             if citizenID then
                 target = args.playerID
             else
-                lib.notify(source, {
+                Notify(source, {
                     title = _L("commands.pedmenu.failure.title"),
                     description = _L("commands.pedmenu.failure.description"),
                     type = "error",

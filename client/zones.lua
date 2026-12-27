@@ -43,7 +43,7 @@ local function onStoreEnter(data)
         }
         local prefix = Config.UseRadialMenu and "" or "[E] "
         if currentZone.name == "clothing" or currentZone.name == "barber" or currentZone.name == "tattoo" or currentZone.name == "surgeon" then
-            lib.showTextUI(prefix .. string.format(_L("textUI." .. currentZone.name), GetShopCost(currentZone.name, index)), Config.TextUIOptions)
+            Interface.showTextUI(prefix .. string.format(_L("textUI." .. currentZone.name), GetShopCost(currentZone.name, index)), Config.TextUIOptions)
         end
         Radial.AddOption(currentZone)
     end
@@ -61,7 +61,7 @@ local function onClothingRoomEnter(data)
                 index = index
             }
             local prefix = Config.UseRadialMenu and "" or "[E] "
-            lib.showTextUI(prefix .. _L("textUI.clothingRoom"), Config.TextUIOptions)
+            Interface.showTextUI(prefix .. _L("textUI.clothingRoom"), Config.TextUIOptions)
             Radial.AddOption(currentZone)
         end
     end
@@ -78,7 +78,7 @@ local function onPlayerOutfitRoomEnter(data)
             index = index
         }
         local prefix = Config.UseRadialMenu and "" or "[E] "
-        lib.showTextUI(prefix .. _L("textUI.playerOutfitRoom"), Config.TextUIOptions)
+        Interface.showTextUI(prefix .. _L("textUI.playerOutfitRoom"), Config.TextUIOptions)
         Radial.AddOption(currentZone)
     end
 end
@@ -86,7 +86,7 @@ end
 local function onZoneExit()
     currentZone = nil
     Radial.RemoveOption()
-    lib.hideTextUI()
+    Interface.hideTextUI()
 end
 
 local function SetupZone(store, onEnter, onExit)

@@ -30,6 +30,7 @@ which stays valid. Lua side: `client/nuiapi.lua`; payload additions in `game/cus
 | `viewShift` | always | `appearance_set_view` |
 | `outfitFigures` | `Config.OutfitFigures.enabled` | `appearance_show_figures` |
 | `outfitRooms` | `Config.OutfitsInEditor` | menus `outfits` and `locker`, `appearance_wear_outfit` |
+| `interface` | always; `Config.Interface` decides per kind | messages `interface_menu`, `interface_input`, `interface_alert`, `interface_notice`, `interface_hint`, `interface_progress`; callbacks `interface_menu_select`, `interface_answer` |
 | `staffMode` | `Config.StaffMode.enabled`, a clothing store, a freemode ped and a player with `Config.StaffMode.ace` | `appearance_staff_mode`, `appearance_staff_slot`, `appearance_staff_stock`, `appearance_staff_arms` |
 
 ## `appearance_display` additions

@@ -357,6 +357,10 @@ local function sendPanel(kind, payload)
     end
 end
 
+function client.isStudioOpen()
+    return panelOpen
+end
+
 local function setPanel(open, payload)
     panelOpen = open
     SetNuiFocus(open, open)
@@ -370,7 +374,7 @@ RegisterNetEvent("illenium-appearance:client:studioOpen", function(info)
     end
     -- Only a UI that has the panel (feature "studio") gets the focus; others would trap the cursor on nothing
     if not client.isUIFeatureActive("studio") then
-        lib.notify({ title = _L("thumbnails.title"), description = _L("thumbnails.noPanel"), type = "error", position = Config.NotifyOptions.position })
+        Interface.notify({ title = _L("thumbnails.title"), description = _L("thumbnails.noPanel"), type = "error", position = Config.NotifyOptions.position })
         return
     end
     info = type(info) == "table" and info or {}

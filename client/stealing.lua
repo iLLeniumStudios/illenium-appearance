@@ -6,11 +6,11 @@ local stealing = settings.stealing
 if not settings.enabled or not stealing.enabled then return end
 
 local function notify(key, notifyType)
-    lib.notify({ title = _L("clothingItems.steal.title"), description = _L(key), type = notifyType, position = Config.NotifyOptions.position })
+    Interface.notify({ title = _L("clothingItems.steal.title"), description = _L(key), type = notifyType, position = Config.NotifyOptions.position })
 end
 
 local function takePiece(victim, piece)
-    local done = lib.progressBar({
+    local done = Interface.progressBar({
         duration = stealing.duration,
         label = string.format(_L("clothingItems.steal.progress"), piece.label),
         canCancel = true,
@@ -47,8 +47,8 @@ local function openStealMenu(victim)
             end
         }
     end
-    lib.registerContext({ id = "illenium_appearance_steal_menu", title = _L("clothingItems.steal.title"), options = options })
-    lib.showContext("illenium_appearance_steal_menu")
+    Interface.registerContext({ id = "illenium_appearance_steal_menu", title = _L("clothingItems.steal.title"), options = options })
+    Interface.showContext("illenium_appearance_steal_menu")
 end
 
 exports("openStealClothingMenu", openStealMenu)

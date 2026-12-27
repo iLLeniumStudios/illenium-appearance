@@ -29,7 +29,7 @@ inventory.RegisterUsableItem(outfitItem, function(src, item)
 end)
 
 local function notify(src, key, notifyType, ...)
-    lib.notify(src, {
+    Notify(src, {
         title = _L(("outfits.pack.%s.title"):format(key)),
         description = string.format(_L(("outfits.pack.%s.description"):format(key)), ...),
         type = notifyType,

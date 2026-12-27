@@ -1233,6 +1233,10 @@ function Cfx.new(opts)
     end
     env.RegisterServerEvent = env.RegisterNetEvent
     env.TriggerClientEvent = function(name, target, ...)
+        if name == "illenium-appearance:client:notify" then -- Notify (server/util.lua)
+            H.notifications[#H.notifications + 1] = { src = target, data = deepCopy((...)) }
+            return
+        end
         H.clientEvents[#H.clientEvents + 1] = { name = name, target = target, args = deepCopy(table.pack(...)) }
     end
     env.TriggerLatentClientEvent = function(name, target, _, ...)

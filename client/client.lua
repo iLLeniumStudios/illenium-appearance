@@ -148,7 +148,7 @@ function OpenShop(config, isPedMenu, shopType, storeIndex)
     -- Head blend, overlays and tattoos only exist on the freemode peds; addon/story peds would get an empty menu. The
     -- clothing shop and the full menu (ped selection, e.g. qb-clothing:client:openMenu) work on any ped
     if not isPedMenu and FREEMODE_ONLY_SHOPS[shopType] and not client.isPedFreemodeModel(cache.ped) then
-        lib.notify({
+        Interface.notify({
             title = _L("purchase.notFreemode.title"),
             description = _L("purchase.notFreemode.description"),
             type = "error",
@@ -168,7 +168,7 @@ function OpenShop(config, isPedMenu, shopType, storeIndex)
     lib.callback("illenium-appearance:server:hasMoney", false, function(hasMoney, money, reason)
         -- Config.PurchaseRequiresStore: refuse up front instead of after the player edited everything
         if not hasMoney and not isPedMenu and reason == "notAtStore" then
-            lib.notify({
+            Interface.notify({
                 title = _L("purchase.store.notAtStore.title"),
                 description = _L("purchase.store.notAtStore.description"),
                 type = "error",
@@ -177,7 +177,7 @@ function OpenShop(config, isPedMenu, shopType, storeIndex)
             return
         end
         if not hasMoney and not isPedMenu then
-            lib.notify({
+            Interface.notify({
                 title = "Cannot Enter Shop",
                 description = "Not enough cash. Need $" .. money,
                 type = "error",
@@ -206,7 +206,7 @@ function OpenShop(config, isPedMenu, shopType, storeIndex)
                     RestorePlayerStats()
                 end
             else
-                lib.notify({
+                Interface.notify({
                     title = _L("cancelled.title"),
                     description = _L("cancelled.description"),
                     type = "inform",
@@ -238,7 +238,7 @@ end
 RegisterNetEvent("illenium-appearance:client:openClothingShop", OpenClothingShop)
 
 RegisterNetEvent("illenium-appearance:client:importOutfitCode", function()
-    local response = lib.inputDialog(_L("outfits.import.title"), {
+    local response = Interface.inputDialog(_L("outfits.import.title"), {
         {
             type = "input",
             label = _L("outfits.import.name.label"),
@@ -264,14 +264,14 @@ RegisterNetEvent("illenium-appearance:client:importOutfitCode", function()
         Wait(500)
         lib.callback("illenium-appearance:server:importOutfitCode", false, function(success)
             if success then
-                lib.notify({
+                Interface.notify({
                     title = _L("outfits.import.success.title"),
                     description = _L("outfits.import.success.description"),
                     type = "success",
                     position = Config.NotifyOptions.position
                 })
             else
-                lib.notify({
+                Interface.notify({
                     title = _L("outfits.import.failure.title"),
                     description = _L("outfits.import.failure.description"),
                     type = "error",
@@ -285,7 +285,7 @@ end)
 RegisterNetEvent("illenium-appearance:client:generateOutfitCode", function(id)
     lib.callback("illenium-appearance:server:generateOutfitCode", false, function(code)
         if not code then
-            lib.notify({
+            Interface.notify({
                 title = _L("outfits.generate.failure.title"),
                 description = _L("outfits.generate.failure.description"),
                 type = "error",
@@ -294,7 +294,7 @@ RegisterNetEvent("illenium-appearance:client:generateOutfitCode", function(id)
             return
         end
         lib.setClipboard(code)
-        lib.inputDialog(_L("outfits.generate.success.title"), {
+        Interface.inputDialog(_L("outfits.generate.success.title"), {
             {
                 type = "input",
                 label = _L("outfits.generate.success.description"),
@@ -306,7 +306,7 @@ RegisterNetEvent("illenium-appearance:client:generateOutfitCode", function(id)
 end)
 
 RegisterNetEvent("illenium-appearance:client:saveOutfit", function()
-    local response = lib.inputDialog(_L("outfits.save.title"), {
+    local response = Interface.inputDialog(_L("outfits.save.title"), {
         {
             type = "input",
             label = _L("outfits.save.name.label"),
@@ -333,7 +333,7 @@ RegisterNetEvent("illenium-appearance:client:saveOutfit", function()
             end
 
             if outfitExists then
-                lib.notify({
+                Interface.notify({
                     title = _L("outfits.save.failure.title"),
                     description = _L("outfits.save.failure.description"),
                     type = "error",
@@ -366,7 +366,7 @@ RegisterNetEvent('illenium-appearance:client:updateOutfit', function(outfitID)
         end
 
         if not outfitExists then
-            lib.notify({
+            Interface.notify({
                 title = _L("outfits.update.failure.title"),
                 description = _L("outfits.update.failure.description"),
                 type = "error",
@@ -439,11 +439,11 @@ local function RegisterOutfitListMenu(id, parent, title, outfits, action, onSele
     end)
 
     AddNoOutfitsOption(menu)
-    lib.registerContext(menu)
+    Interface.registerContext(menu)
 end
 
 local function RenameOutfit(outfit)
-    local response = lib.inputDialog(string.format(_L("outfits.rename.dialogTitle"), outfit.name), {
+    local response = Interface.inputDialog(string.format(_L("outfits.rename.dialogTitle"), outfit.name), {
         {
             type = "input",
             label = _L("outfits.save.name.label"),
@@ -457,7 +457,7 @@ local function RenameOutfit(outfit)
     end
     local success, reason = lib.callback.await("illenium-appearance:server:renameOutfit", false, outfit.id, response[1])
     if success then
-        lib.notify({
+        Interface.notify({
             title = _L("outfits.rename.success.title"),
             description = string.format(_L("outfits.rename.success.description"), response[1]),
             type = "success",
@@ -466,7 +466,7 @@ local function RenameOutfit(outfit)
         return
     end
     local key = reason == "exists" and "exists" or "failure"
-    lib.notify({
+    Interface.notify({
         title = _L(("outfits.rename.%s.title"):format(key)),
         description = _L(("outfits.rename.%s.description"):format(key)),
         type = "error",
@@ -478,7 +478,7 @@ end
 local function ShareOutfit(outfit)
     local nearbyPlayers = lib.getNearbyPlayers(GetEntityCoords(cache.ped), Config.OutfitSharing.distance, false)
     if #nearbyPlayers == 0 then
-        lib.notify({
+        Interface.notify({
             title = _L("outfits.share.noPlayers.title"),
             description = _L("outfits.share.noPlayers.description"),
             type = "error",
@@ -494,7 +494,7 @@ local function ShareOutfit(outfit)
             label = ("%s (%d)"):format(GetPlayerName(nearbyPlayers[i].id), serverID)
         }
     end
-    local response = lib.inputDialog(string.format(_L("outfits.share.dialogTitle"), outfit.name), {
+    local response = Interface.inputDialog(string.format(_L("outfits.share.dialogTitle"), outfit.name), {
         {
             type = "select",
             label = _L("outfits.share.playerLabel"),
@@ -539,12 +539,12 @@ local function RegisterChangeOutfitMenu(id, parent, outfits, mType)
     end)
 
     AddNoOutfitsOption(changeOutfitMenu)
-    lib.registerContext(changeOutfitMenu)
+    Interface.registerContext(changeOutfitMenu)
 end
 
 -- Asks before deleting: deleteEvent receives the outfit id
 local function ConfirmDeleteOutfit(outfit, deleteEvent)
-    local result = lib.alertDialog({
+    local result = Interface.alertDialog({
         header = _L("outfits.delete.confirm.title"),
         content = string.format(_L("outfits.delete.confirm.description"), outfit.name),
         centered = true,
@@ -583,7 +583,7 @@ local function RegisterDeleteOutfitMenu(id, parent, outfits, deleteEvent)
     end
 
     AddNoOutfitsOption(deleteOutfitMenu)
-    lib.registerContext(deleteOutfitMenu)
+    Interface.registerContext(deleteOutfitMenu)
 end
 
 RegisterNetEvent("illenium-appearance:client:OutfitManagementMenu", function(args)
@@ -620,8 +620,8 @@ RegisterNetEvent("illenium-appearance:client:OutfitManagementMenu", function(arg
 
     Management.AddBackMenuItem(managementMenu, args)
 
-    lib.registerContext(managementMenu)
-    lib.showContext(managementMenuID)
+    Interface.registerContext(managementMenu)
+    Interface.showContext(managementMenuID)
 end)
 
 RegisterNetEvent("illenium-appearance:client:SaveManagementOutfit", function(mType)
@@ -643,7 +643,7 @@ RegisterNetEvent("illenium-appearance:client:SaveManagementOutfit", function(mTy
         rankValues = Framework.GetRankInputValues("gang")
     end
 
-    local dialogResponse = lib.inputDialog(_L("outfits.save.managementTitle"), {
+    local dialogResponse = Interface.inputDialog(_L("outfits.save.managementTitle"), {
             {
                 label = _L("outfits.save.name.label"),
                 type = "input",
@@ -688,7 +688,7 @@ RegisterNetEvent("illenium-appearance:client:SaveManagementOutfit", function(mTy
     outfitData.MaxRank = tonumber(dialogResponse[4])
 
     if outfitData.MaxRank and outfitData.MinRank and outfitData.MaxRank < outfitData.MinRank then
-        lib.notify({
+        Interface.notify({
             title = _L("outfits.save.rank.invalid.title"),
             description = _L("outfits.save.rank.invalid.description"),
             type = "error",
@@ -731,7 +731,7 @@ local function RegisterWorkOutfitsListMenu(id, parent, menuData)
             end
         end
     end
-    lib.registerContext(menu)
+    Interface.registerContext(menu)
 end
 
 -- Asks the server to hand out a work outfit (an entry of GetPlayerJobOutfits) as an issued item; true when it did
@@ -797,7 +797,7 @@ function OpenMenu(isPedMenu, menuType, menuData, storeIndex)
             description = _L("outfits.change.pDescription"),
             onSelect = function()
                 if not inEditor or not client.openOutfitRoom("outfits") then
-                    lib.showContext(changeOutfitMenuID)
+                    Interface.showContext(changeOutfitMenuID)
                 end
             end
         }, "change"),
@@ -900,8 +900,8 @@ function OpenMenu(isPedMenu, menuType, menuData, storeIndex)
     end
     mainMenu.options = menuItems
 
-    lib.registerContext(mainMenu)
-    lib.showContext(mainMenuID)
+    Interface.registerContext(mainMenu)
+    Interface.showContext(mainMenuID)
 end
 
 RegisterNetEvent("illenium-appearance:client:openClothingShopMenu", function(isPedMenu)
@@ -931,7 +931,7 @@ RegisterNetEvent("illenium-appearance:client:changeOutfit", function(data)
                 client.setPlayerAppearance(appearance)
                 RestorePlayerStats()
             else
-                lib.notify({
+                Interface.notify({
                     title = _L("outfits.change.failure.title"),
                     description = _L("outfits.change.failure.description"),
                     type = "error",
@@ -978,7 +978,7 @@ end)
 
 RegisterNetEvent("illenium-appearance:client:DeleteManagementOutfit", function(id)
     TriggerServerEvent("illenium-appearance:server:deleteManagementOutfit", id)
-    lib.notify({
+    Interface.notify({
         title = _L("outfits.delete.management.success.title"),
         description = _L("outfits.delete.management.success.description"),
         type = "success",
@@ -988,7 +988,7 @@ end)
 
 RegisterNetEvent("illenium-appearance:client:deleteOutfit", function(id)
     TriggerServerEvent("illenium-appearance:server:deleteOutfit", id)
-    lib.notify({
+    Interface.notify({
         title = _L("outfits.delete.success.title"),
         description = _L("outfits.delete.success.description"),
         type = "success",
@@ -1006,7 +1006,7 @@ end
 
 RegisterNetEvent("illenium-appearance:client:reloadSkin", function(bypassChecks)
     if not bypassChecks and InCooldown() or Framework.CheckPlayerMeta() or cache.vehicle or IsPedFalling(cache.ped) then
-        lib.notify({
+        Interface.notify({
             title = _L("commands.reloadskin.failure.title"),
             description = _L("commands.reloadskin.failure.description"),
             type = "error",
@@ -1032,7 +1032,7 @@ end)
 
 RegisterNetEvent("illenium-appearance:client:ClearStuckProps", function()
     if InCooldown() or Framework.CheckPlayerMeta() then
-        lib.notify({
+        Interface.notify({
             title = _L("commands.clearstuckprops.failure.title"),
             description = _L("commands.clearstuckprops.failure.description"),
             type = "error",

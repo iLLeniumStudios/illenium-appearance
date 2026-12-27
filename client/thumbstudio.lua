@@ -608,7 +608,7 @@ local function restore()
     local state = studio
     studio = nil
     frame.ped, frame.pose, frame.posePending = nil, nil, false
-    lib.hideTextUI()
+    Interface.hideTextUI()
     if state.pose then
         RemoveAnimDict(state.pose.dict)
     end
@@ -758,7 +758,7 @@ local function report(run, progress)
     if run.onProgress then
         run.onProgress(progress)
     elseif progress.text then
-        lib.showTextUI(progress.text)
+        Interface.showTextUI(progress.text)
     end
 end
 
@@ -1026,7 +1026,7 @@ local function startRun(plan, hooks)
     else
         description = string.format(_L(run.cancelled and "thumbnails.cancelled" or "thumbnails.done"), run.shots, run.failed)
     end
-    lib.notify({
+    Interface.notify({
         title = _L("thumbnails.title"),
         description = description,
         type = (run.aborted or run.error) and "error" or (run.cancelled and "inform" or "success"),

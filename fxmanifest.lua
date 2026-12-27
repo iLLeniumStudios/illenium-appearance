@@ -64,6 +64,7 @@ client_scripts {
   "game/scale.lua",
   "game/nui.lua",
   "game/ui.lua",
+  "client/interface.lua",
   "client/outfits.lua",
   "client/common.lua",
   "client/editor.lua",

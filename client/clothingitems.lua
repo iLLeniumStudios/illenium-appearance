@@ -85,7 +85,7 @@ local function openWardrobe()
     -- Same checks as /reloadskin: never while cuffed, dead, in a vehicle or falling (the editor makes the ped invincible
     -- and clears its tasks on exit)
     if not client.hasItemInventory() or Framework.CheckPlayerMeta() or cache.vehicle or IsPedFalling(cache.ped) then
-        lib.notify({
+        Interface.notify({
             title = _L("clothingItems.menu.title"),
             description = _L("clothingItems.menu.wardrobeBlocked"),
             type = "error",
@@ -141,7 +141,7 @@ RegisterNetEvent("illenium-appearance:client:clothingItemsMenu", function()
             description = _L("clothingItems.pack.description"),
             icon = "box",
             onSelect = function()
-                local input = lib.inputDialog(_L("clothingItems.pack.title"), {
+                local input = Interface.inputDialog(_L("clothingItems.pack.title"), {
                     { type = "input", label = _L("clothingItems.pack.name"), required = true, max = 50 }
                 })
                 if input and input[1] then
@@ -150,8 +150,8 @@ RegisterNetEvent("illenium-appearance:client:clothingItemsMenu", function()
             end
         }
     end
-    lib.registerContext({ id = "illenium_appearance_clothing_items_menu", title = _L("clothingItems.menu.title"), options = options })
-    lib.showContext("illenium_appearance_clothing_items_menu")
+    Interface.registerContext({ id = "illenium_appearance_clothing_items_menu", title = _L("clothingItems.menu.title"), options = options })
+    Interface.showContext("illenium_appearance_clothing_items_menu")
 end)
 
 -- Put-on / take-off animations per slot (Config.ClothingItems.animations): { dict, clip, ms }

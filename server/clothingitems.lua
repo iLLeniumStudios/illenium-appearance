@@ -30,7 +30,7 @@ function ClothingItems.IsActive(model)
 end
 
 local function notify(src, key, notifyType, ...)
-    lib.notify(src, {
+    Notify(src, {
         title = _L(("clothingItems.%s.title"):format(key)),
         description = string.format(_L(("clothingItems.%s.description"):format(key)), ...),
         type = notifyType,
@@ -866,7 +866,7 @@ local function getActiveAppearance(src, citizenID)
         return
     end
     if IsAppearanceRequired(src) then
-        lib.notify(src, {
+        Notify(src, {
             title = _L("requiredAppearance.title"),
             description = _L("requiredAppearance.description"),
             type = "error",
@@ -908,7 +908,7 @@ local function changeSlots(src, citizenID, stored, pieces, preferredRef)
     if not ClothingItems.SaveLook(plan, result, citizenID) then
         ClothingItems.Rollback(src, plan)
         print(("^1[illenium-appearance] Failed to store the appearance of player %s (clothing item)^0"):format(src))
-        lib.notify(src, {
+        Notify(src, {
             title = _L("saveFailed.title"),
             description = _L("saveFailed.description"),
             type = "error",

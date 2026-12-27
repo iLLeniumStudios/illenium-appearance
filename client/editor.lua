@@ -239,7 +239,7 @@ RegisterNUICallback("appearance_get_starter_outfits", function(_, cb)
 end)
 
 local function addStarterOutfit()
-    local response = lib.inputDialog(_L("starterOutfits.add.title"), {
+    local response = Interface.inputDialog(_L("starterOutfits.add.title"), {
         { type = "input", label = _L("starterOutfits.add.name"), required = true, min = 1, max = MAX_OUTFIT_NAME_LENGTH }
     })
     if not response or not response[1] then
@@ -250,7 +250,7 @@ local function addStarterOutfit()
 end
 
 local function deleteStarterOutfit(outfit)
-    local result = lib.alertDialog({
+    local result = Interface.alertDialog({
         header = _L("starterOutfits.delete.title"),
         content = string.format(_L("starterOutfits.delete.description"), outfit.name),
         centered = true,
@@ -282,8 +282,8 @@ RegisterNetEvent("illenium-appearance:client:starterOutfitsMenu", function(outfi
             end
         }
     end
-    lib.registerContext({ id = "illenium_appearance_starter_outfits", title = _L("starterOutfits.title"), options = options })
-    lib.showContext("illenium_appearance_starter_outfits")
+    Interface.registerContext({ id = "illenium_appearance_starter_outfits", title = _L("starterOutfits.title"), options = options })
+    Interface.showContext("illenium_appearance_starter_outfits")
 end)
 
 -- Random outfit

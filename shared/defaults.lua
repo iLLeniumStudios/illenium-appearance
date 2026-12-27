@@ -5,6 +5,7 @@
 local defaults = {
     PurchaseRequiresStore = true,
     UI = "default",
+    Interface = { menus = "illenium", notices = "illenium", hints = "illenium", progress = "illenium" },
     EnableOrbitCamera = true,
     EnableRandomize = true,
     RandomOutfit = { enabled = false, components = { 4, 6, 8, 11 }, props = { 0, 1 }, propChance = 0.35 },
@@ -95,6 +96,7 @@ end
 -- Settings tables whose own keys are filled one by one (a config that has the table but misses a newer key). Their
 -- list and map values (components, prices, freePieces, ...) are never merged: the owner's list replaces the default.
 local settingsTables = {
+    Interface = true,
     RandomOutfit = true,
     Thumbnails = true,
     Layering = true,

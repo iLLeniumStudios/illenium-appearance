@@ -124,6 +124,10 @@ Config.StaffMode = { enabled = true, ace = "command.appearancestaff" }
 
 Config.UseTarget = false
 
+-- Who draws the menus and dialogs, notices, key hints and progress bars of this resource: "illenium" (its own page, in
+-- the look of shared/theme.lua) or "ox_lib"
+Config.Interface = { menus = "illenium", notices = "illenium", hints = "illenium", progress = "illenium" }
+
 Config.TextUIOptions = {
     position = "left-center"
 }

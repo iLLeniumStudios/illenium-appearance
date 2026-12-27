@@ -11,7 +11,7 @@ local GENDERS = { [joaat("mp_m_freemode_01") & 0xFFFFFFFF] = "Male", [joaat("mp_
 local MAX_NAME_LENGTH = 50
 
 local function notify(src, key, notifyType, ...)
-    lib.notify(src, {
+    Notify(src, {
         title = _L(("issuedOutfits.%s.title"):format(key)),
         description = string.format(_L(("issuedOutfits.%s.description"):format(key)), ...),
         type = notifyType,

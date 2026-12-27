@@ -62,7 +62,7 @@ function client.isAppearanceLocked()
     if not requiredAppearance then
         return false
     end
-    lib.notify({
+    Interface.notify({
         title = _L("requiredAppearance.title"),
         description = _L("requiredAppearance.description"),
         type = "error",

@@ -363,7 +363,7 @@ end
 
 local function tell(src, title, description, notifyType)
     if src > 0 then
-        lib.notify(src, { title = title, description = description, type = notifyType, position = Config.NotifyOptions.position })
+        Notify(src, { title = title, description = description, type = notifyType, position = Config.NotifyOptions.position })
     end
     print(("[illenium-appearance] %s: %s"):format(title, description))
 end

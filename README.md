@@ -26,6 +26,10 @@ Wardrobe with owned clothes, barber, outfits on live figures and the locker room
 <img src="docs/images/wardrobe-dark.webp" alt="Wardrobe" width="49%" /> <img src="docs/images/barber-bright.webp" alt="Barber" width="49%" />
 <img src="docs/images/outfits-dark.webp" alt="Outfits on live figures" width="49%" /> <img src="docs/images/locker-dark.webp" alt="Locker room" width="49%" />
 
+Menus and dialogs ([or ox_lib's](#menus-dialogs-and-notices)):
+
+<img src="docs/images/menu-dark.webp" alt="Outfit menu" width="49%" /> <img src="docs/images/dialog-dark.webp" alt="Dialog" width="49%" />
+
 Character creator and tattoo parlour:
 
 <img src="docs/images/creator-bright.webp" alt="Character creator" width="49%" /> <img src="docs/images/tattoos-dark.webp" alt="Tattoo parlour" width="49%" />
@@ -184,6 +188,18 @@ In a clothing store, players with the ace `command.appearancestaff` (`Config.Sta
 - **Outfits for sale**: under Outfits, N puts the look you wear on sale in this store, Del takes one off. Players see them above their own outfits, try them on and pay for the pieces they do not own; an outfit has no price of its own. One with a piece the store stopped selling, or that is only for other jobs, is not shown. Needs `Config.OutfitsInEditor` (or `setr illenium-appearance:outfitsInEditor true` in server.cfg, before the resource starts).
 
 Every change saves at once for all players, in `data/stock.json`, `data/pieces.json`, `data/storeoutfits.json` and `data/autoarms.json` (prices in the resource's KVP): keep the `data` folder when you update. Add-on pieces are remembered by their clothing pack, so they stay right when packs are added or removed. The stock works on top of `Config.Blacklist`, `Config.Whitelist` and the lists of the store, which staff mode cannot lift. Players keep and wear what they already own. A store is known by its type and place: moving it in `Config.Stores` starts its stock over. Nothing can be bought while staff mode is on.
+
+## Menus, dialogs and notices
+
+The menus and dialogs around the editor (outfits, `/pedmenu`, the boss menu's outfits, starter outfits, stealing), the notices, the key hints and the progress bar come from this resource's own page, in the colours of `shared/theme.lua`. `Config.Interface` gives each kind back to ox_lib:
+
+```lua
+Config.Interface = { menus = "ox_lib", notices = "ox_lib", hints = "ox_lib", progress = "ox_lib" }
+```
+
+- Menus work with the mouse, or with the arrows and Enter; Backspace goes back and Esc closes. Long ones have a search field.
+- ox_lib is still needed. It also draws everything while a UI variant runs that cannot (feature `interface`).
+- With illenium-framework the notices, key hints and progress bar go through its `illenium-overlay`, unless set to `"ox_lib"`.
 
 ## UI variants
 
