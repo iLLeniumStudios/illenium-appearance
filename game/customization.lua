@@ -1205,6 +1205,7 @@ function client.startPlayerCustomization(cb, conf)
         payload = {
             api = client.NUI_API_VERSION,
             menu = conf and conf.menu or nil,
+            staff = conf and conf.staffMode or nil,
             asynchronous = Config.AsynchronousLoading,
             camera = client.startCameraExtras(),
             features = client.getUIFeatures(),

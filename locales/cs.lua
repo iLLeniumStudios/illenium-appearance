@@ -972,6 +972,7 @@ Locales["cs"] = {
         }
     },
     textUI = {
+        open = "Otevřít",
         clothing = "Obchod s oblečením - Cena: $%d",
         barber = "Kadeřnictví - Cena: $%d",
         tattoo = "Tetovací salón - Cena: $%d",

@@ -972,6 +972,7 @@ Locales["ro-RO"] = {
         }
     },
     textUI = {
+        open = "Deschide",
         clothing = "Magazin de haine - Preț: %d$",
         barber = "Frizerie - Preț: %d$",
         tattoo = "Magazin de tatuaje - Preț: %d$",

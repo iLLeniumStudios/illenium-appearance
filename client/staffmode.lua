@@ -28,6 +28,15 @@ function client.setStaffPermission(allowed)
     permitted, active = allowed == true, false
 end
 
+---Whether this player may use staff mode, for menus before an editor opens (the server checks every change)
+function client.isShopStaff()
+    if not Config.StaffMode.enabled or not client.isUIFeatureActive("interface") or not client.isPedFreemodeModel(cache.ped) then
+        return false
+    end
+    local permissions = lib.callback.await("illenium-appearance:server:GetPlayerPermissions", false)
+    return permissions and permissions.staff == true
+end
+
 ---Whether the open editor offers staff mode: a clothing store, on a freemode ped
 function client.canUseStaffMode()
     local config = client.getConfig()

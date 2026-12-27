@@ -112,11 +112,11 @@ showOutfits = function(parent, outfits)
     OutfitMenu.shown = outfits
     local icon = OutfitMenu.withIcon
     local options = {
-        icon({ title = _L("outfits.save.menuTitle"), onSelect = function()
+        icon({ title = _L("outfits.save.menuTitle"), action = true, onSelect = function()
             local name = OutfitMenu.askName()
             showOutfits(parent, name and saveWorn({ name = name }) or nil)
         end }, "save"),
-        icon({ title = _L("outfits.import.menuTitle"), description = _L("outfits.import.description"), onSelect = function()
+        icon({ title = _L("outfits.import.menuTitle"), action = true, onSelect = function()
             OutfitMenu.import()
             showOutfits(parent)
         end }, "import"),
@@ -172,6 +172,12 @@ function OutfitMenu.openStore(isPedMenu, storeIndex)
             event = "illenium-appearance:client:openWardrobe"
         }, "change")
     end
+    -- The stock, arms, names and prices of this store (client/staffmode.lua)
+    if storeIndex and client.isShopStaff() then
+        options[#options + 1] = icon({ title = _L("UI.ui.staff.title"), action = true, onSelect = function()
+            OutfitMenu.openShop(false, storeIndex, true)
+        end }, "staff")
+    end
     show(MAIN, _L("clothing.options.title"), options)
 end
 
@@ -214,6 +220,7 @@ function OutfitMenu.openManagement(args, outfits)
         icon({
             title = _L("outfits.save.menuTitle"),
             description = string.format(_L("outfits.save.menuDescription"), args.type),
+            action = true,
             event = "illenium-appearance:client:SaveManagementOutfit",
             args = args.type
         }, "save")

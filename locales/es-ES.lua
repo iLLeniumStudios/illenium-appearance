@@ -972,6 +972,7 @@ Locales["es-ES"] = {
         }
     },
     textUI = {
+        open = "Abrir",
         clothing = "Tienda de ropa - Precio: $%d",
         barber = "Barbero - Precio: $%d",
         tattoo = "Tienda de tatuajes - Precio: $%d",

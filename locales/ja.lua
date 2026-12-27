@@ -972,6 +972,7 @@ Locales["ja"] = {
         }
     },
     textUI = {
+        open = "開く",
         clothing = "服飾店 - 価格: $%d",
         barber = "理髪店 - 価格: $%d",
         tattoo = "タトゥーショップ - 価格: $%d",

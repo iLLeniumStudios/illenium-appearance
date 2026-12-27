@@ -179,7 +179,7 @@ Keys (shown on the page): Q / E body part, arrows piece (Shift: ten at once), Z 
 
 ## Staff mode
 
-In a clothing store, players with the ace `command.appearancestaff` (`Config.StaffMode.ace`; `add_ace group.admin command allow` covers it) press **M**:
+In a clothing store, players with the ace `command.appearancestaff` (`Config.StaffMode.ace`; `add_ace group.admin command allow` covers it) press **K**, or choose "Staff mode" in the store's menu:
 
 - **Stock**: Space puts the chosen piece on sale in this store or takes it off; two buttons do it for everything the search and filters show, N shows only what is not sold. The arms and hair have no stock.
 - **Arms of a top**: with a top chosen, `,` and `.` step through the arms on your own character and Enter saves them. They then come with that top for everybody, before GTA's own data. "Back to the usual arms" forgets the choice.
@@ -200,6 +200,7 @@ Config.Interface = { menus = "ox_lib", notices = "ox_lib", hints = "ox_lib", pro
 - **Outfits** are managed from one list: pick an outfit, then wear, overwrite, rename, share, copy its code, pack or delete it. With `Config.OutfitsInEditor` the fitting room does this instead, on live figures. ox_lib's menus keep a list of actions.
 - Menus work with the mouse, or with the arrows and Enter; Backspace goes back and Esc closes. Long ones have a search field.
 - ox_lib is still needed. It also draws everything while a UI variant runs that cannot (feature `interface`).
+- With illenium-framework the stores, clothing rooms and outfit rooms are E prompts of its `illenium-interact`, with the player's own key and controller button.
 - With illenium-framework the notices, key hints and progress bar go through its `illenium-overlay`, unless set to `"ox_lib"`.
 
 ## UI variants

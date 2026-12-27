@@ -177,6 +177,8 @@ Outfits in menu `locker` carry `group`, `grade`, `gradeLabel` and `locked`; the 
 
 ## Staff mode (`staffMode`)
 
+`appearance_display.staff` is `true` when staff chose it in the store's menu: the editor opens in staff mode.
+
 Staff choose in an open clothing store which pieces it sells and which arms belong to a top. The feature is only on for
 players with the ace; the server checks it again on every change.
 

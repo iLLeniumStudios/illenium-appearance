@@ -20,8 +20,14 @@ local function load(options)
         end }),
         exports = { ["illenium-overlay"] = setmetatable({}, { __index = function(_, name)
             return function(_, ...) libCalls[#libCalls + 1] = { name = "overlay:" .. name, ... } end
-        end }) },
-        GetResourceState = function() return options.overlay and "started" or "missing" end,
+        end }), ["illenium-interact"] = {
+            registerPrompt = function(_, prompt) options.prompt = prompt end,
+            removePrompt = function() options.prompt = nil end,
+        } },
+        GetResourceState = function(name) return (options.overlay and name == "illenium-overlay" or options.interact and name == "illenium-interact") and "started" or "missing" end,
+        GetEntityCoords = function() return { x = 1, y = 2, z = 3 } end,
+        cache = { ped = 1 },
+        CreateThread = function(fn) fn() end,
         SendNUIMessage = function(message) sent[#sent + 1] = message end,
         SetNuiFocus = function(on) focus[#focus + 1] = on end,
         SetNuiFocusKeepInput = function() end,
@@ -146,5 +152,36 @@ describe("Config.Interface", function()
         assert.equals("overlay:notify", t.lib[3].name)
         assert.equals("overlay:showTextUI", t.lib[4].name)
         assert.equals("interface_menu", t.last().type)
+    end)
+
+    it("a place is an E prompt of illenium-interact, which reads the key itself", function()
+        local options, used = { interact = true }, 0
+        local t = load(options)
+        t.ui.enterPlace("Clothing Store", function() used = used + 1 end)
+        assert.equals("Clothing Store", options.prompt.label)
+        assert.is_false(t.ui.readsKey())
+        assert.is_true(options.prompt.canShow())
+        options.prompt.onSelect()
+        assert.equals(1, used)
+        menus(t, {})
+        t.ui.showContext("main")
+        assert.is_false(options.prompt.canShow())
+        t.ui.leavePlace()
+        assert.is_nil(options.prompt)
+        assert.is_false(t.ui.readsKey())
+    end)
+
+    it("without it, or when it stops, a place is the key hint and the key is read here", function()
+        local options = { interact = true }
+        local t = load(options)
+        t.ui.enterPlace("Barber", function() end)
+        options.interact = false
+        t.handlers.onClientResourceStop("illenium-interact")
+        assert.equals("[E] Barber", t.last().payload.text)
+        assert.is_true(t.ui.readsKey())
+        t = load({ interact = true, interface = { hints = "ox_lib" } })
+        t.ui.enterPlace("Barber", function() end)
+        assert.equals("showTextUI", t.lib[1].name)
+        assert.is_true(t.ui.readsKey())
     end)
 end)

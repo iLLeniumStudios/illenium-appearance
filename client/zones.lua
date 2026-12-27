@@ -30,6 +30,10 @@ local function lookupZoneIndexFromID(zones, id)
     end
 end
 
+local function openClothingRoom(index)
+    TriggerEvent("illenium-appearance:client:openJobOutfitsMenu", GetPlayerJobOutfits(Config.ClothingRooms[index].job))
+end
+
 local function onStoreEnter(data)
     local index = lookupZoneIndexFromID(Zones.Store, data.id)
     local store = Config.Stores[index]
@@ -41,9 +45,10 @@ local function onStoreEnter(data)
             index = index,
             isStore = true
         }
-        local prefix = Config.UseRadialMenu and "" or "[E] "
         if currentZone.name == "clothing" or currentZone.name == "barber" or currentZone.name == "tattoo" or currentZone.name == "surgeon" then
-            Interface.showTextUI(prefix .. string.format(_L("textUI." .. currentZone.name), GetShopCost(currentZone.name, index)), Config.TextUIOptions)
+            Interface.enterPlace(string.format(_L("textUI." .. currentZone.name), GetShopCost(currentZone.name, index)), function()
+                OpenStore(index)
+            end)
         end
         Radial.AddOption(currentZone)
     end
@@ -60,8 +65,9 @@ local function onClothingRoomEnter(data)
                 name = "clothingRoom",
                 index = index
             }
-            local prefix = Config.UseRadialMenu and "" or "[E] "
-            Interface.showTextUI(prefix .. _L("textUI.clothingRoom"), Config.TextUIOptions)
+            Interface.enterPlace(_L("textUI.clothingRoom"), function()
+                openClothingRoom(index)
+            end)
             Radial.AddOption(currentZone)
         end
     end
@@ -77,8 +83,9 @@ local function onPlayerOutfitRoomEnter(data)
             name = "playerOutfitRoom",
             index = index
         }
-        local prefix = Config.UseRadialMenu and "" or "[E] "
-        Interface.showTextUI(prefix .. _L("textUI.playerOutfitRoom"), Config.TextUIOptions)
+        Interface.enterPlace(_L("textUI.playerOutfitRoom"), function()
+            OpenOutfitRoom(playerOutfitRoom)
+        end)
         Radial.AddOption(currentZone)
     end
 end
@@ -86,7 +93,7 @@ end
 local function onZoneExit()
     currentZone = nil
     Radial.RemoveOption()
-    Interface.hideTextUI()
+    Interface.leavePlace()
 end
 
 local function SetupZone(store, onEnter, onExit)
@@ -151,23 +158,10 @@ local function ZonesLoop()
     Wait(1000)
     while true do
         local sleep = 1000
-        if currentZone then
+        if Interface.readsKey() then
             sleep = 5
             if IsControlJustReleased(0, 38) then
-                if currentZone.name == "clothingRoom" then
-                    local clothingRoom = Config.ClothingRooms[currentZone.index]
-                    local outfits = GetPlayerJobOutfits(clothingRoom.job)
-                    TriggerEvent("illenium-appearance:client:openJobOutfitsMenu", outfits)
-                elseif currentZone.name == "playerOutfitRoom" then
-                    local outfitRoom = Config.PlayerOutfitRooms[currentZone.index]
-                    OpenOutfitRoom(outfitRoom)
-                elseif currentZone.isStore then
-                    -- Own thread: the clothing menu awaits server callbacks, which must not stop this loop
-                    local storeIndex = currentZone.index
-                    CreateThread(function()
-                        OpenStore(storeIndex)
-                    end)
-                end
+                Interface.usePlace()
             end
         end
         Wait(sleep)
@@ -189,9 +183,7 @@ AddEventHandler("onResourceStop", function(resource)
 end)
 
 RegisterNetEvent("illenium-appearance:client:OpenClothingRoom", function()
-    local clothingRoom = Config.ClothingRooms[currentZone.index]
-    local outfits = GetPlayerJobOutfits(clothingRoom.job)
-    TriggerEvent("illenium-appearance:client:openJobOutfitsMenu", outfits)
+    openClothingRoom(currentZone.index)
 end)
 
 RegisterNetEvent("illenium-appearance:client:OpenPlayerOutfitRoom", function()

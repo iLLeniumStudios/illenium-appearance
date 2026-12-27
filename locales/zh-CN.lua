@@ -972,6 +972,7 @@ Locales["zh-CN"] = {
         }
     },
     textUI = {
+        open = "打开",
         clothing = "服装商店 - 价格：%d$",
         barber = "理发店 - 价格：%d$",
         tattoo = "纹身店 - 价格：%d$",

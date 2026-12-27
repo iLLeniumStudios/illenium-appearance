@@ -972,6 +972,7 @@ Locales["nl"] = {
         }
     },
     textUI = {
+        open = "Openen",
         clothing = "Kledingwinkel - Prijs: $%d",
         barber = "Kapper - Prijs: $%d",
         tattoo = "Tattooshop - Prijs: $%d",

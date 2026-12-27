@@ -268,6 +268,7 @@ RegisterNetEvent("illenium-appearance:client:starterOutfitsMenu", function(outfi
             title = _L("starterOutfits.add.title"),
             description = _L("starterOutfits.add.description"),
             icon = "plus",
+            action = true,
             onSelect = addStarterOutfit
         }
     }

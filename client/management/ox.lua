@@ -50,6 +50,7 @@ function Management.AddBackMenuItem(managementMenu, args)
     managementMenu.options[#managementMenu.options + 1] = {
         title = _L("menu.returnTitle"),
         icon = "fa-solid fa-angle-left",
+        action = true,
         onSelect = function()
             exports[Management.ResourceName]:OpenBossMenu(groupType)
         end

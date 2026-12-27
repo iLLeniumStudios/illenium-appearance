@@ -176,7 +176,8 @@ function OpenShop(config, isPedMenu, shopType, storeIndex)
             })
             return
         end
-        if not hasMoney and not isPedMenu then
+        -- Staff change the store, they do not shop; a purchase after that is refused by the server
+        if not hasMoney and not isPedMenu and not config.staffMode then
             Interface.notify({
                 title = "Cannot Enter Shop",
                 description = "Not enough cash. Need $" .. money,
@@ -218,8 +219,10 @@ function OpenShop(config, isPedMenu, shopType, storeIndex)
     end, shopType, storeIndex)
 end
 
-local function OpenClothingShop(isPedMenu, storeIndex)
+-- staff: the editor opens in staff mode
+local function OpenClothingShop(isPedMenu, storeIndex, staff)
     local config = GetDefaultConfig()
+    config.staffMode = staff == true or nil
     config.components = true
     config.props = true
 
@@ -399,7 +402,8 @@ local OUTFIT_MENU_ICONS = {
     pack = "fa-solid fa-suitcase",
     delete = "fa-solid fa-trash-can",
     work = "fa-solid fa-briefcase",
-    civilian = "fa-solid fa-user"
+    civilian = "fa-solid fa-user",
+    staff = "fa-solid fa-sliders"
 }
 
 -- Sets the icon and its colour (Config.OutfitMenuIconColors) of an outfit menu action on a context menu option

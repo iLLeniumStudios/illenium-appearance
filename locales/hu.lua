@@ -972,6 +972,7 @@ Locales["hu"] = {
         }
     },
     textUI = {
+        open = "Megnyitás",
         clothing = "Ruhabolt - Ár: $%d",
         barber = "Fodrászat - Ár: $%d",
         tattoo = "Tetováló Szalon - Ár: $%d",

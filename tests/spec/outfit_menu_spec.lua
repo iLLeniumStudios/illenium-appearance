@@ -9,6 +9,7 @@ local function load(options)
         client = {
             getPedModel = function() return "m" end, getPedComponents = function() return {} end, getPedProps = function() return {} end,
             hasItemInventory = function() return true end,
+            isShopStaff = function() return options.staff == true end,
             openOutfitRoom = function() calls[#calls + 1] = "room" return options.room == true end,
         },
         cache = { ped = 1 },
@@ -67,6 +68,16 @@ describe("Outfit menu", function()
             "outfits.generate.title", "outfits.pack.title", "outfits.delete.title" }, t.titles())
         t.pick("UI.outfits.apply")
         assert.same({ name = "illenium-appearance:client:changeOutfit", args = 1 }, t.events[1])
+    end)
+
+    it("staff open a store in staff mode from its menu, not from the ped menu", function()
+        local t, opened = load({ staff = true }), nil
+        t.menu.openShop = function(...) opened = { ... } end
+        t.menu.openStore(true)
+        assert.equals(2, #t.titles())
+        t.menu.openStore(false, 7)
+        t.pick("UI.ui.staff.title")
+        assert.same({ false, 7, true }, opened)
     end)
 
     it("the fitting room takes over where it can: not to pack, and not for outfits of another ped", function()

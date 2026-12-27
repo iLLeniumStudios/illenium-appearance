@@ -140,6 +140,7 @@ RegisterNetEvent("illenium-appearance:client:clothingItemsMenu", function()
             title = _L("clothingItems.pack.title"),
             description = _L("clothingItems.pack.description"),
             icon = "box",
+            action = true,
             onSelect = function()
                 local input = Interface.inputDialog(_L("clothingItems.pack.title"), {
                     { type = "input", label = _L("clothingItems.pack.name"), required = true, max = 50 }

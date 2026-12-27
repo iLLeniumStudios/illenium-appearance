@@ -9,6 +9,7 @@ All notable changes to illenium-appearance are documented here. The format follo
 
 - Menus, dialogs, notices, key hints and the progress bar are drawn by the resource's own page, in the look of the
   fitting room, instead of ox_lib. `Config.Interface` gives each kind back to ox_lib (`"ox_lib"`).
+- With illenium-framework the stores and rooms use the E prompts of `illenium-interact`.
 - On that page the outfit menus are grouped: pick an outfit (player, work or managed), then what to do with it. In a store
   and in `/pedmenu`, "Outfits" opens the fitting room when `Config.OutfitsInEditor` is on.
 - The clothing store, barber, tattoo parlour, surgeon, wardrobe and character creator are one fitting room: the body on
@@ -36,7 +37,7 @@ All notable changes to illenium-appearance are documented here. The format follo
 
 ### Added
 
-- Staff mode in the clothing stores (`Config.StaffMode`, key M, ace `command.appearancestaff`): choose piece by piece, or
+- Staff mode in the clothing stores (`Config.StaffMode`, key K, ace `command.appearancestaff`): choose piece by piece, or
   for everything shown, what this store sells, and set the arms of a top on your own character. Key C gives a piece
   its own name, price and colour (for the colour filter, also without pictures) and keeps it for some jobs and gangs, in every store. Under Outfits staff put the look they wear on
   sale: players try it on and pay for the pieces they do not own. Works with pictures and with numbers, with

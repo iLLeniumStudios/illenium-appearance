@@ -96,6 +96,7 @@ function Interface.showContext(id)
             icon = option.icon,
             iconColor = option.iconColor,
             disabled = option.disabled or nil,
+            action = option.action or nil, -- Shown as a button under the list: not one of the things to choose from
             opens = option.menu ~= nil or option.arrow or nil,
         }
     end
@@ -258,6 +259,75 @@ function Interface.showTextUI(text, options)
         lib.showTextUI(text, options)
     end
 end
+
+-- Places: what E does in the zone the player stands in
+
+local INTERACT = "illenium-interact" -- illenium framework: the E prompts of every resource, with the player's own key
+local PROMPT = "place"
+
+local place -- { text, onUse, prompted }
+
+local function promptShows()
+    return not openMenu and not openDialog and not client.isPlayerCustomizing()
+end
+
+local function showPlace()
+    place.prompted = Config.Interface.hints ~= "ox_lib" and not Config.UseRadialMenu and GetResourceState(INTERACT) == "started"
+    if not place.prompted then
+        Interface.showTextUI((Config.UseRadialMenu and "" or "[E] ") .. place.text, Config.TextUIOptions)
+        return
+    end
+    -- The zone decides when it is there: the prompt itself reaches further than any zone and floats at the player
+    local coords = GetEntityCoords(cache.ped)
+    exports[INTERACT]:registerPrompt({
+        id = PROMPT,
+        coords = { x = coords.x, y = coords.y, z = coords.z },
+        radius = 100.0,
+        height = 100.0,
+        area = true,
+        when = "foot",
+        label = place.text,
+        action = _L("textUI.open"),
+        canShow = promptShows,
+        onSelect = function()
+            Interface.usePlace()
+        end
+    })
+end
+
+function Interface.enterPlace(text, onUse)
+    place = { text = text, onUse = onUse }
+    showPlace()
+end
+
+function Interface.leavePlace()
+    if place and place.prompted and GetResourceState(INTERACT) == "started" then
+        exports[INTERACT]:removePrompt(PROMPT)
+    end
+    place = nil
+    Interface.hideTextUI()
+end
+
+-- In its own thread: a menu awaits server callbacks, which must not hold up the caller
+function Interface.usePlace()
+    if place then
+        CreateThread(place.onUse)
+    end
+end
+
+-- Whether this resource has to look for the key itself
+function Interface.readsKey()
+    return place ~= nil and not place.prompted
+end
+
+local function interactChanged(resource)
+    if resource == INTERACT and place then
+        Interface.hideTextUI()
+        showPlace()
+    end
+end
+AddEventHandler("onClientResourceStart", interactChanged)
+AddEventHandler("onClientResourceStop", interactChanged)
 
 -- Progress
 
