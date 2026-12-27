@@ -22,6 +22,8 @@ All notable changes to illenium-appearance are documented here. The format follo
   changed.
 - With `Config.OutfitsInEditor` outfit rooms and clothing rooms open in the fitting room instead of a menu: outfits on the
   character and on figures beside it, uniforms by grade with the ones above yours named but locked.
+- The editor turns the character towards the room when it opens at a wardrobe or a wall, and figures stand only where there
+  is room for them.
 - No clothing images ship with the resource: `thumbnails/**/*` left `files`, so players no longer download the captured
   set (over 100 MB) on join. `thumbnails/` stays the capture studio's server-side folder. Images reach players from a
   media host (`Config.Thumbnails.publish`) or the new opt-in `illenium-appearance-thumbnails` resource, written by

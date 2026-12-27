@@ -1172,6 +1172,7 @@ function client.startPlayerCustomization(cb, conf)
     client.setStaffPermission(permissions.staff)
 
     playerAppearance = client.getPedAppearance(cache.ped)
+    client.faceRoom()
     playerHeading = GetEntityHeading(cache.ped)
 
     BackupPlayerStats()

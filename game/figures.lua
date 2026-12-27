@@ -65,6 +65,13 @@ function client.showFigures(wanted)
     for i = #wanted, Config.OutfitFigures.count + 1, -1 do
         wanted[i] = nil
     end
+    -- Nobody stands in a wall or a wardrobe: that outfit stays in the list only
+    for i = #wanted, 1, -1 do
+        local place = wanted[i].place
+        if not client.hasRoom(client.getHeading() + (place > 0 and 90 or -90), math.abs(place) * APART) then
+            table.remove(wanted, i)
+        end
+    end
 
     local standing = {}
     for _, figure in pairs(figures) do

@@ -56,6 +56,7 @@ client_scripts {
   "game/constants.lua",
   "game/util.lua",
   "game/customization.lua",
+  "game/room.lua",
   "game/camera.lua",
   "game/controller.lua",
   "game/figures.lua",
